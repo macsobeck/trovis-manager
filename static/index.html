@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TROVIS · 5573-1</title><link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/native-config.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="frame bar">
+    <a class="brand" href="#overview" aria-label="TROVIS 5573-1">
+      <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>TROVIS <strong>5573-1</strong></span>
+    </a>
+    <div class="bar-right"><span id="modeBadge" class="pill">…</span><label class="sr" for="language" data-t="language"></label><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></div>
+  </div></header>
+  <div class="navwrap"><nav class="frame" aria-label="Navigation">
+    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a>
+  </nav></div>
+  <main class="frame">
+    <div id="serviceError" class="notice error" role="alert" hidden></div>
+    <div id="message" class="notice" role="status" hidden></div>
+    <section id="overview" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="overviewTitle"></h1></div><button type="button" class="primary read" data-t="readAll"></button></div>
+      <div class="freshline"><span id="connectionDot" class="dot"></span><strong id="connectionStatus">…</strong><span class="divider">/</span><span id="lastRead">—</span></div>
+      <div class="metrics" id="metrics"></div>
+      <article class="panel trend"><div class="panelhead"><div><div class="kicker" id="historySource" data-t="monitoring"></div><h2 data-t="history"></h2></div><div id="windows" class="segment" role="group"><button data-hours="6">6 h</button><button data-hours="24">24 h</button><button data-hours="48">48 h</button></div></div>
+        <div class="plot"><canvas id="chart" role="img"></canvas><div id="plotMessage" class="plotmessage"></div></div>
+        <div id="legend" class="legend"></div>
+      </article>
+      <article id="otherValues" class="panel" hidden><div class="panelhead"><h2 data-t="moreValues"></h2></div><div id="readings" class="readinglist"></div></article>
+    </section>
+    <section id="parameters" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="parameters"></h1></div><button type="button" class="primary read" data-t="readAll"></button></div>
+      <div class="panel paramPanel"><div class="panelhead"><h2 data-t="deviceValues"></h2><label class="check"><input type="checkbox" id="onlyWritable"><span data-t="onlyWritable"></span></label></div>
+        <div id="params"></div>
+        <div class="panelactions"><span id="changeCount"></span><button id="review" class="primary" data-t="review" disabled></button></div>
+      </div>
+      <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
+    </section>
+    <section id="records" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="records"></h1></div></div>
+      <article class="panel config-panel">
+        <div class="panelhead"><h2 data-t="configFiles"></h2><button id="backupConfig" class="primary" type="button" data-t="configBackup" disabled></button></div>
+        <p id="configScope" class="muted"></p>
+        <p id="backupStatus" class="config-status" role="status" aria-live="polite"></p>
+        <div id="backupFiles"></div>
+      </article>
+      <article class="panel config-panel" id="configImportPanel">
+        <h2 data-t="configImport"></h2>
+        <form id="configFileForm" class="formrow">
+          <label><span data-t="configFile"></span><input id="configFile" type="file" accept=".json,.trovis-config.json,application/json" required></label>
+          <button type="submit" id="previewConfig" data-t="configCheck" disabled></button>
+        </form>
+        <p id="configStatus" class="config-status" role="status" aria-live="polite"></p>
+        <div id="configPreview" hidden>
+          <h3 data-t="configComparison"></h3>
+          <p id="configSource"></p><p id="configSummary"></p>
+          <div id="configDifferences"></div>
+          <label class="check" id="skipBlockedLabel" hidden><input type="checkbox" id="skipBlocked"><span data-t="configSkip"></span></label>
+          <div class="panelactions"><button type="button" id="applyConfig" class="primary" data-t="configApply" disabled></button></div>
+        </div>
+      </article>
+      <section id="native-config" class="panel"></section>
+      <div class="panel"><div class="panelhead"><h2 data-t="savedSets"></h2></div><p class="muted" data-t="lastComplete"></p><form id="snapshotForm" class="formrow"><label><span data-t="snapshotName"></span><input id="snapshotName" maxlength="80" required></label><button class="primary" data-t="saveSnapshot"></button></form>
+      <p class="muted" id="snapEmpty" data-t="needTwo"></p><form class="formrow compareform" id="compareForm"><label><span data-t="setA"></span><select id="setA"></select></label><label><span data-t="setB"></span><select id="setB"></select></label><button data-t="compare"></button></form><div id="compareResults"></div></div>
+    </section>
+    <section id="connection" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="connection"></h1></div></div>
+      <div class="panel connectPanel"><div class="panelhead"><h2 data-t="profile"></h2></div><form id="profileForm"><div class="formgrid">
+        <label><span data-t="mode"></span><select id="mode"><option value="demo" data-t="demo"></option><option value="proxy">Modbus TCP · Proxy</option></select></label>
+        <label><span data-t="host"></span><input id="host" autocomplete="off"></label>
+        <label><span data-t="port"></span><input id="port" type="number" min="1" max="65535" step="1"></label>
+        <label><span data-t="unitId"></span><input id="unit" type="number" min="1" max="247" step="1"></label>
+        <label><span data-t="timeout"></span><input id="timeout" type="number" min="0.1" step="any"></label>
+        <label><span data-t="pollSeconds"></span><input id="pollSeconds" type="number" min="0" step="1"></label></div>
+        <div class="panelactions"><button class="primary" data-t="saveProfile"></button></div></form></div>
+      <div class="panelactions"><button type="button" id="quit" data-t="quit"></button></div>
+    </section>
+    <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 data-t="jobs"></h2></div></div><div id="jobs"></div></aside>
+  </main>
+</body></html>

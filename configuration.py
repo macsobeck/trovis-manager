@@ -1,0 +1,474 @@
+"""Versioned configuration backups with controller-side baselines and verified restore plans."""
+
+import hashlib
+import hmac
+import json
+import time
+import uuid
+from datetime import datetime, timezone
+
+from modbus import ModbusException, ModbusError
+from registers import batches, decode, encode
+from schedule_rules import intervals, points as schedule_points, validate_schedule
+
+FORMAT = "trovis-web.configuration"
+MODEL = "5573-1"
+ALLOWED_MODELS = {5573, 55731}
+
+
+def digest(data):
+    payload = json.dumps(
+        data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def point_info(point):
+    return {k: point[k] for k in ("id", "de", "en", "unit", "writeGroup") if k in point}
+
+
+def invalid_value(point, raw):
+    if not point.get("write") or not point.get("liveWrite", True):
+        return "READ_ONLY"
+    if point.get("manualRestore"):
+        return "DEPENDENCY"
+    value = decode(point, raw)
+    if value is None or "min" not in point or "max" not in point:
+        return "INVALID_VALUE"
+    try:
+        if encode(point, value) != raw:
+            return "INVALID_VALUE"
+    except (ValueError, TypeError):
+        return "INVALID_VALUE"
+    if "allowedRaw" in point and raw not in point["allowedRaw"]:
+        return "INVALID_VALUE"
+    return None
+
+
+class ConfigurationStore:
+    def __init__(self, service, catalog_path):
+        self.app = service
+        self.catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        self.catalog["points"].extend(schedule_points())
+        self.points = {p["id"]: p for p in self.catalog["points"]}
+        if not self.points or len(self.points) != len(self.catalog["points"]):
+            raise ValueError("Invalid configuration inventory")
+        # A file is bound to the field definitions used for its raw values.
+        self.fields = {
+            p["id"]: [p["kind"], p["address"], str(p["scale"]), p["signed"]]
+            for p in self.points.values()
+        }
+        self.layout = digest(self.fields)
+        self.previews = {}
+        self.groups = {}
+        for p in self.points.values():
+            if p.get("writeGroup"):
+                self.groups.setdefault(p["writeGroup"], []).append(p)
+        for group in self.groups.values():
+            group.sort(key=lambda p: p["address"])
+            if [p["address"] for p in group] != list(
+                range(group[0]["address"], group[0]["address"] + len(group))
+            ):
+                raise ValueError("Invalid configuration group")
+        addresses = {(p["kind"], p["address"]) for p in self.points.values()}
+        if len(addresses) != len(self.points):
+            raise ValueError("Duplicate configuration address")
+        self.app.db.execute("""CREATE TABLE IF NOT EXISTS config_files
+            (id TEXT PRIMARY KEY, site TEXT NOT NULL, ts REAL NOT NULL, mode TEXT NOT NULL,
+             count INTEGER NOT NULL, missing_count INTEGER NOT NULL, payload TEXT NOT NULL)""")
+
+    def index(self):
+        rows = self.app.db.execute(
+            """SELECT id,ts,mode,count,missing_count FROM config_files
+                                    WHERE site=? ORDER BY ts DESC""",
+            (self.app.site(),),
+        )
+        return [
+            dict(id=key, ts=ts, mode=m, count=c, missingCount=n, complete=(n == 0))
+            for key, ts, m, c, n in rows
+        ]
+
+    def file(self, key):
+        row = self.app.db.execute(
+            "SELECT payload FROM config_files WHERE site=? AND id=?",
+            (self.app.site(), key),
+        ).fetchone()
+        if not row:
+            raise KeyError(key)
+        return json.loads(row[0])
+
+    def _read_fields(self, job):
+        # Exclude live telemetry. The device sees only documented addresses.
+        values, missing = {}, {}
+        began = utc()
+
+        def read_block(block):
+            p = block[0]
+            try:
+                words = self.app._read(
+                    job, "configuration-read", p["kind"], p["address"], len(block)
+                )
+            except ModbusException as exc:
+                if len(block) > 1 and exc.code in (2, 3):
+                    half = len(block) // 2
+                    read_block(block[:half])
+                    read_block(block[half:])
+                    return
+                for field in block:
+                    missing[field["id"]] = str(exc)
+            else:
+                for field, raw in zip(block, words):
+                    values[field["id"]] = raw
+            with self.app.lock:
+                job["captureDone"] = len(values) + len(missing)
+                if job["type"] != "config-restore":
+                    job["done"] = job["captureDone"]
+
+        for block in batches(self.points.values()):
+            read_block(block)
+        return values, missing, began
+
+    def _document(self, identity, values, missing, began):
+        body = dict(
+            format=FORMAT,
+            version=1,
+            model=MODEL,
+            identity=identity,
+            sourceMode=self.app.cfg["mode"],
+            catalog=self.layout,
+            scope="direct-registers",
+            readStartedAt=began,
+            capturedAt=utc(),
+            values=values,
+            missing=missing,
+            fields=self.fields,
+            missingFields={pid: point_info(self.points[pid]) for pid in missing},
+        )
+        return dict(body, sha256=digest(body))
+
+    def _store_file(self, key, document):
+        with self.app.lock:
+            self.app.db.execute(
+                "INSERT INTO config_files VALUES (?,?,?,?,?,?,?)",
+                (
+                    key,
+                    self.app.site(),
+                    time.time(),
+                    self.app.cfg["mode"],
+                    len(document["values"]),
+                    len(document["missing"]),
+                    json.dumps(document, ensure_ascii=False),
+                ),
+            )
+            self.app.db.commit()
+
+    def validate(self, doc):
+        if (
+            not isinstance(doc, dict)
+            or doc.get("format") != FORMAT
+            or type(doc.get("version")) is not int
+            or doc["version"] != 1
+        ):
+            raise ValueError("CONFIG_FILE_FORMAT")
+        identity = doc.get("identity")
+        if (
+            doc.get("model") != MODEL
+            or not isinstance(identity, dict)
+            or any(
+                type(identity.get(k)) is not int
+                for k in ("model", "firmware", "system")
+            )
+            or identity["model"] not in ALLOWED_MODELS
+            or identity["firmware"] != 311
+            or identity["system"] != 21
+        ):
+            raise ValueError("CONFIG_FILE_PROFILE")
+        if doc.get("sourceMode") not in ("demo", "proxy") or (
+            self.app.cfg["mode"] == "proxy" and doc["sourceMode"] == "demo"
+        ):
+            raise ValueError("CONFIG_FILE_SOURCE")
+        checksum = doc.get("sha256")
+        if (
+            not isinstance(checksum, str)
+            or len(checksum) != 64
+            or not checksum.isascii()
+            or not hmac.compare_digest(
+                checksum, digest({k: v for k, v in doc.items() if k != "sha256"})
+            )
+        ):
+            raise ValueError("CONFIG_FILE_INTEGRITY")
+        fields = doc.get("fields")
+        # A later catalog can add fields while still accepting an older backup
+        # of matching definitions. The local definitions always drive device I/O.
+        if (
+            doc.get("scope") != "direct-registers"
+            or not isinstance(fields, dict)
+            or not fields
+            or not set(fields) <= set(self.fields)
+            or digest(fields) != doc.get("catalog")
+            or any(encoding != self.fields[key] for key, encoding in fields.items())
+        ):
+            raise ValueError("CONFIG_CATALOG_MISMATCH")
+        raw, missing = doc.get("values"), doc.get("missing")
+        if (
+            not isinstance(raw, dict)
+            or not raw
+            or not isinstance(missing, dict)
+            or set(raw) & set(missing)
+            or (set(raw) | set(missing)) != set(fields)
+        ):
+            raise ValueError("CONFIG_FILE_INCOMPLETE")
+        for key, value in raw.items():
+            limit = 1 if self.points[key]["kind"] == "coil" else 65535
+            if type(value) is not int or not 0 <= value <= limit:
+                raise ValueError("CONFIG_FILE_VALUE")
+        return raw
+
+    def backup(self, job, identity):
+        values, missing, began = self._read_fields(job)
+        self._store_file(job["id"], self._document(identity, values, missing, began))
+        with self.app.lock:
+            job.update(
+                backupAvailable=True, available=len(values), missingCount=len(missing)
+            )
+        return "partial" if missing else "done"
+
+    def preview(self, job, payload):
+        native = payload.get("native")
+        if native is None:
+            doc = payload["file"]
+            target = self.validate(doc)
+            source = doc["sourceMode"]
+        else:
+            target = native["values"]
+            source = "native"
+        current, missing, _ = self._read_fields(job)
+        invalid_groups = set()
+        for key, group in self.groups.items():
+            ids = [p["id"] for p in group]
+            if any(pid in target for pid in ids) and (
+                not all(pid in target and pid in current for pid in ids)
+                or not validate_schedule(key, [target[pid] for pid in ids])
+            ):
+                invalid_groups.add(key)
+        differences, blocked = [], []
+        unchanged = 0
+        for pid, desired in target.items():
+            p = self.points[pid]
+            old = current.get(pid)
+            if old == desired:
+                unchanged += 1
+                continue
+            reason = "UNAVAILABLE" if pid in missing else invalid_value(p, desired)
+            if p.get("writeGroup") in invalid_groups:
+                reason = "DEPENDENCY"
+            item = dict(
+                point_info(p),
+                old=None if old is None else decode(p, old),
+                value=decode(p, desired),
+            )
+            if old is not None and item["old"] is None:
+                reason = "UNAVAILABLE"
+            if (
+                not reason
+                and p.get("rangeFrom")
+                and not self._in_current_limits(p, item["value"], current)
+            ):
+                reason = "DEPENDENCY"
+            if reason:
+                blocked.append(dict(item, reason=reason))
+            else:
+                differences.append(item)
+        if native is None:
+            for pid in sorted(set(self.points) - set(target)):
+                p = self.points[pid]
+                blocked.append(
+                    dict(
+                        point_info(p),
+                        old=decode(p, current[pid]) if pid in current else None,
+                        value=None,
+                        reason="UNAVAILABLE",
+                    )
+                )
+        # Keep the exported and current raw data on the server. Apply never accepts
+        # register addresses, arbitrary Modbus requests or client-supplied baselines.
+        schedules = []
+        changed_groups = {change.get("writeGroup") for change in differences}
+        for key in sorted(changed_groups - {None}):
+            group = self.groups[key]
+            schedules.append(
+                dict(
+                    id=key,
+                    de=group[0]["deGroup"],
+                    en=group[0]["enGroup"],
+                    old=list(intervals([current[p["id"]] for p in group])),
+                    value=list(intervals([target[p["id"]] for p in group])),
+                )
+            )
+        result = dict(
+            changes=differences,
+            blocked=blocked,
+            unchanged=unchanged,
+            sourceMode=source,
+            schedules=schedules,
+            nativeOmitted=native["omittedCount"] if native else 0,
+            coverage=self.catalog["coverage"].get("de", ""),
+            coverageEn=self.catalog["coverage"].get("en", ""),
+            canRestore=bool(differences),
+        )
+        with self.app.lock:
+            self.previews[job["id"]] = dict(
+                site=self.app.site(),
+                created=time.monotonic(),
+                result=result,
+                baseline=current,
+                target=target,
+                claimed=None,
+            )
+            self.prune()
+            job["changeCount"] = len(differences)
+            job["blockedCount"] = len(blocked)
+        return "done"
+
+    def _in_current_limits(self, point, value, raw):
+        bounds = [
+            decode(self.points[pid], raw[pid]) if pid in raw else None
+            for pid in point["rangeFrom"]
+        ]
+        return (
+            all(bound is not None for bound in bounds)
+            and bounds[0] <= value <= bounds[1]
+        )
+
+    def check_live_limits(self, job, point, value):
+        if not point.get("rangeFrom"):
+            return True
+        raw = {}
+        for pid in point["rangeFrom"]:
+            bound = self.points[pid]
+            raw[pid] = self.app._read(
+                job, "parameter-limit", bound["kind"], bound["address"], 1
+            )[0]
+        return self._in_current_limits(point, value, raw)
+
+    def prune(self):
+        now = time.monotonic()
+        for key, entry in list(self.previews.items()):
+            if now - entry["created"] > 1200 or len(self.previews) > 24:
+                del self.previews[key]
+
+    def get_preview(self, key):
+        self.prune()
+        entry = self.previews.get(key) if isinstance(key, str) else None
+        if not entry or entry["site"] != self.app.site():
+            raise ValueError("CONFIG_PREVIEW_EXPIRED")
+        return entry
+
+    def restore(self, job, plan, identity):
+        self._phase(job, "configVerifyBaseline")
+        current, missing, began = self._read_fields(job)
+        if current != plan["baseline"]:
+            raise ValueError("CONFIG_PREVIEW_STALE")
+        rollback = uuid.uuid4().hex
+        self._store_file(rollback, self._document(identity, current, missing, began))
+        with self.app.lock:
+            job["beforeBackupId"] = rollback
+            self.app._save_write(job)
+            self.app.db.commit()
+        self._phase(job, "configWriting")
+        by_id = {r["id"]: r for r in job["results"]}
+        pending = {}
+        for change in plan["result"]["changes"]:
+            group = self.points[change["id"]].get("writeGroup")
+            pending.setdefault(group or change["id"], []).append(change)
+        for key, changes in pending.items():
+            rows = [by_id[c["id"]] for c in changes]
+            if key in self.groups:
+                complete = self._write_group(job, key, rows, plan)
+            else:
+                complete = self.app._write_job(job, changes, rows) == "done"
+            if not complete:
+                return "partial"
+        # A change in one function block can affect another already checked setting.
+        self._phase(job, "configVerifyAfter")
+        final, _, _ = self._read_fields(job)
+        excluded = {b["id"] for b in plan["result"]["blocked"]}
+        mismatches = [
+            key
+            for key, raw in plan["target"].items()
+            if key not in excluded and final.get(key) != raw
+        ]
+        if mismatches:
+            with self.app.lock:
+                job["error"] = "CONFIG_POSTCHECK_DIFFERENCE"
+                for key in mismatches:
+                    job["log"].append(
+                        dict(
+                            ts=time.time(),
+                            phase="configuration-final-read",
+                            point=key,
+                            error="READBACK_MISMATCH",
+                        )
+                    )
+            return "partial"
+        return "done"
+
+    def _phase(self, job, phase):
+        with self.app.lock:
+            job.update(phase=phase, captureDone=0, captureTotal=len(self.points))
+
+    def _write_group(self, job, key, rows, plan):
+        app = self.app
+        group = self.groups[key]
+        ids = [p["id"] for p in group]
+        addr = group[0]["address"]
+        old = [plan["baseline"][pid] for pid in ids]
+        desired = [plan["target"][pid] for pid in ids]
+        current = app._read(job, "group-preflight", "holding", addr, len(group))
+        if current != old or not validate_schedule(key, desired):
+            with app.lock:
+                for row in rows:
+                    row.update(state="conflict", value=current[ids.index(row["id"])])
+                job["done"] += len(rows)
+            return False
+        with app.lock:
+            for row in rows:
+                pid = row["id"]
+                app.db.execute(
+                    "INSERT INTO uncertain VALUES (?,?,?,?)",
+                    (app.site(), pid, job["id"], plan["target"][pid]),
+                )
+                row["state"] = "unknown"
+            app._save_write(job)
+            app.db.commit()
+        rejected = None
+        try:
+            app._io(job, "group-write", "holding", addr, desired, True)
+        except ModbusException as exc:
+            if exc.code in (1, 2, 3):
+                rejected = str(exc)
+            else:
+                app._identity(job)
+        except (ModbusError, OSError):
+            app._identity(job)
+        final = app._read(job, "group-readback", "holding", addr, len(group))
+        ok = not rejected and final == desired
+        with app.lock:
+            for row in rows:
+                pid = row["id"]
+                row.update(
+                    state="verified" if ok else "failed", value=final[ids.index(pid)]
+                )
+                if not ok:
+                    row["error"] = rejected or "READBACK_MISMATCH"
+                app.db.execute(
+                    "DELETE FROM uncertain WHERE site=? AND point=?", (app.site(), pid)
+                )
+            job["done"] += len(rows)
+            app._save_write(job)
+            app.db.commit()
+        return ok

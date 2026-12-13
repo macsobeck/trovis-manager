@@ -1,0 +1,86 @@
+# Testprotokoll · 13. Dezember 2026
+
+## Konfigurationssicherung · Version 0.2.0
+
+- Der reale 5573-1 mit Firmware 3.11 und Anlage 2.1 lieferte über den vorhandenen Proxy alle 465 Katalogwerte. Der Referenzlauf dauerte 12,13 Sekunden bei 55 Modbus-Anfragen ohne Wiederholung oder Timeout.
+- Alle 27 automatisierten Tests bestanden. Die neuen Tests decken persistent herunterladbare Sicherungen, unveränderte TROVIS-VIEW-Originale, eine veraltete Vorschau, die Integritätsprüfung, fehlende und schreibgeschützte Felder, abhängige Sollwertgrenzen und die Rücklesekontrolle für FC16-Tagesprogramme mit verlorener Empfangsbestätigung ab.
+- Firefox 153 im Playwright-Testbuild lud die Sicherung nach einem Seitenreload herunter, verglich sie nach einer simulierten Änderung und stellte den Ausgangswert wieder her. Eine abgebrochene Bestätigung löste keinen Schreibauftrag aus.
+- Der Schreibtest lief am Simulator. Details zu den erfassten und direkt einspielbaren Einstellungen stehen im [Konfigurationsumfang](COVERAGE.md).
+
+**Umgebung** · macOS 14.8.9 auf Apple Silicon. Die Funktionsprüfungen verwendeten einen lokalen Modbus-Simulator. Alle Schreibzugriffe in diesen Prüfungen betrafen simulierte Werte.
+
+## Hardwareprüfung · Erkennung und zweites Auslesen
+
+Der physische 5573-1 meldete via Modbus TCP auf Port 7113 und Unit-ID 247 die Identitätswörter 5573, 21 und 311. Mit dem korrigierten Profil wurden zweimal unmittelbar hintereinander alle 13 unterstützten Datenpunkte gelesen. Beide Aufträge sendeten je 12 Anfragen über dieselbe Verbindung. Dauer 2,22 und 2,25 Sekunden, je null Retries, Timeouts und Neuverbindungen. Der Hardwaretest war rein lesend.
+
+## Anwendung und Transport
+
+Im gemeinsamen Abschlusslauf mit Python 3.12.16 bestanden alle 21 Tests. Das sind 19 Anwendungs- und Transporttests sowie zwei Integrationstests mit dem tatsächlichen TROVIS-Proxy 1.2.6. Die beiden Proxytests sind in einer Installation ohne dessen Quellcode optional.
+
+| Prüfung | Beobachtung |
+|---|---|
+| 100 vollständige Auslesevorgänge über die HTTP-API | 13 Profilpunkte pro Auftrag, jeder Lauf sendete frische Modbus-Anfragen. Eine durchgehende Verbindung zum Simulator. |
+| Fragmentierung, verspätete Antwort, Verbindungsabbruch und falsche Transaktionsnummer | Passende Antworten wurden geprüft. Ungültige Streams wurden geschlossen. Nachfolgende Aufträge konnten weiterlaufen. |
+| Profilprüfung | Ein abweichendes Firmwarewort verhinderte den Schreibzugriff. |
+| Schreiben und Wiederherstellen | Vorwertprüfung und Rücklesen erfolgreich. Ein Konflikt mit dem aktuellen Wert führte zum Abbruch. |
+| Verlorene Schreibbestätigung | Genau eine Mutation im Simulator. Der Dienst stellte den übernommenen Wert durch Auslesen fest. Bei zunächst unmöglichem Rücklesen konnte der nächste Auftrag den Zustand aufklären. |
+| Neuladen und doppelte Bestätigung während eines Schreibvorgangs | Derselbe Auftrag blieb abfragbar. Erneutes Absenden mit derselben Auftragskennung erzeugte keinen zweiten Schreibzugriff. |
+| Neustart und Profilwechsel | Schreibbelege und Parametersätze blieben erhalten. Simulatorwerte wurden dem Proxy-Profil nicht zugeordnet. |
+
+### Durch den tatsächlichen Proxy
+
+Die Anwendung lief im **Proxy-Modus**. Die Netzverbindungen blieben auf dem Testrechner. Zwei vollständige Lesevorgänge (je 12 frische Anfragen für Identität und 13 Punkte) und zwei Schreibvorgänge (20,0 → 20,5 → 20,0 °C, jeweils zurückgelesen) verwendeten je Test dieselbe Controllerverbindung. In beiden Durchläufen ergaben sich insgesamt 32 Telegramme und jeweils null Timeouts und null Retries.
+
+| Transport hinter dem Proxy | Dauer der beiden Vollauslesungen im Test |
+|---|---|
+| Modbus TCP | 0,070 s und 0,068 s |
+| RTU over TCP mit fragmentierten Antworten | 0,091 s und 0,089 s |
+
+Die Zeiten stammen aus einer Loopback-Simulation. Die interne Ursache des zweiten fehlgeschlagenen Lesevorgangs in der Windows-Referenzsoftware ist weiterhin offen.
+
+## Browser
+
+| Umgebung auf macOS 14.8.9 | Tatsächlicher Test |
+|---|---|
+| Google Chrome 158.0.8127.108 | Produkttest. Zweifaches Auslesen, Schreiben mit Rücklesen, Tab neu laden, Parametersätze vergleichen, Deutsch/Englisch und schmale Ansicht bestanden. |
+| Vivaldi 8.1.4087.64 | Derselbe Produkttest im Vivaldi-Fenster bestanden. |
+| Opera 131.0 | Derselbe Produkttest bestanden. |
+| Firefox 153.0 | Playwright-Testbuild. Zweifaches Auslesen, Schreiben, Rücklesen, Neuladen, Sprachwechsel, 48-Stunden-Verlauf und Ansicht mit 390 px bestanden. |
+| WebKit von macOS | Isolierte WKWebView. Lesen, Schreiben, Rücklesen, Parametersatzvergleich, beide Sprachen und schmale Ansicht bestanden. |
+| Safari 26.6.1 | Im Safari-Produkt nicht automatisiert. Safari-WebDriver war deaktiviert. |
+| Windows 10/11 und Intel-Mac | Produkt- und Browserabnahme auf diesen Systemen offen. |
+
+## Startpakete
+
+- **macOS Universal 2** · Archiv entpackt, lokale Ad-hoc-Signatur geprüft, beide Architekturen vorhanden. Je zwei vollständige Lesevorgänge aus dem Paket unter arm64 und unter x86_64 via Rosetta, jeweils ohne Timeout oder Retry. Beide Architekturen schrieben im entpackten Paket den Tagsollwert auf 20,5 °C und zurück auf 20,0 °C, jeweils mit bestätigtem Rücklesen. Ein zweiter Start erreichte dieselbe Instanz. Das Beenden über die lokale API funktionierte. Eine Apple-Notarisierung und ein Lauf auf physischer Intel-Hardware stehen aus.
+- **Windows x64** · Python 3.14.11 inklusive SQLite und VC-Laufzeit mitgeliefert. Offizieller Python-Archivhash, PE-Architektur, Start- und Importpfade, ZIP-Integrität und Übereinstimmung der Anwendungsdateien geprüft. Der Offline-Build wurde zweimal byteidentisch erstellt. Ein physischer oder virtueller Windows-Testlauf steht aus.
+
+## Reproduzieren
+
+Aus dem Quellcodeordner heraus:
+
+```sh
+python3 -B -m unittest -v
+```
+
+Der optionale Proxy-Test benötigt dessen Python-Umgebung, einschließlich Abhängigkeiten, und den Pfad zum Proxy-Quellcode (Python 3.12+):
+
+```sh
+PYTHONPATH=/pfad/trovis-proxy/src python3 -B -m unittest -v test_proxy_integration
+```
+
+Der optionale Browsertest startet eine neue, isolierte Simulatorinstanz. Er benötigt Node.js, das Entwicklungspaket `playwright-core` und den passenden Testbrowser. In einer vorbereiteten Playwright-Umgebung:
+
+```sh
+node browser_smoke.cjs firefox
+node browser_smoke.cjs chromium
+node browser_smoke.cjs webkit
+```
+
+`BROWSER_EXE` kann für einen Chromium-Produkttest auf dessen Programmdatei zeigen, `PYTHON` auf das gewünschte Python. Für den rein lesenden Zweifachtest über den eigenen Proxy siehe [Startanleitung](README.md).
+
+## English summary
+
+The application and wire-level tests passed on an Apple Silicon Mac. One hundred consecutive complete reads used fresh requests on one simulated controller connection. Tests through the real proxy passed with both Modbus TCP and fragmented RTU-over-TCP downstream traffic. Simulated writes were verified by readback, including loss of a write acknowledgement.
+
+Chrome, Vivaldi and Opera were tested as products. Firefox was tested using a Playwright build, and the system WebKit engine using WKWebView. Safari product automation was disabled. Two consecutive full reads passed on the physical controller through the proxy. Native Windows and Intel Mac execution and physical controller write permissions remain to be verified.

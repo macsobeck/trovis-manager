@@ -1,0 +1,278 @@
+import http.client
+import json
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from app import Handler, HttpServer
+from modbus import ModbusConnectionError
+from service import DEFAULT, Service
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.app = Service(self.temp.name)
+        self.app.configure(dict(DEFAULT, pollSeconds=0, timeout=0.15))
+        self.server = HttpServer(("127.0.0.1", 0), Handler)
+        self.server.application = self.app
+        self.thread = threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.03},
+            daemon=True,
+        )
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.app.close()
+        self.temp.cleanup()
+
+    def api(self, path, payload=None, extra_headers=None):
+        headers = {"Content-Type": "application/json"}
+        headers.update(extra_headers or {})
+        conn = http.client.HTTPConnection(
+            "127.0.0.1", self.server.server_port, timeout=5
+        )
+        try:
+            conn.request(
+                "GET" if payload is None else "POST",
+                path,
+                json.dumps(payload) if payload is not None else None,
+                headers,
+            )
+            res = conn.getresponse()
+            return res.status, json.load(res)
+        finally:
+            conn.close()
+
+    def execute(self, path, payload=None):
+        status, body = self.api(path, payload or {})
+        self.assertEqual(status, 202, body)
+        self.app.q.join()
+        status, job = self.api("/api/jobs/" + body["id"])
+        self.assertEqual(status, 200)
+        return job
+
+    def change(self, old=None):
+        state = self.api("/api/state")[1]
+        point = next(p for p in state["points"] if p["write"])
+        value = state["values"][point["id"]]["v"] if old is None else old
+        step = point.get("step", point["scale"])
+        target = value + step if value + step <= point["max"] else value - step
+        return dict(id=point["id"], old=value, value=target)
+
+    def test_100_complete_fresh_reads(self):
+        before = 0
+        for run in range(100):
+            with self.subTest(run=run):
+                job = self.execute("/api/read")
+                self.assertEqual(job["status"], "done", job)
+                self.assertEqual(job["done"], len(self.app.points))
+                self.assertTrue(all(r["state"] == "read" for r in job["results"]))
+                self.assertGreaterEqual(job["metrics"]["requests"], 2)
+                requests = self.app.sim.requests
+                self.assertEqual(requests - before, job["metrics"]["requests"])
+                before = requests
+        self.assertEqual(self.app.sim.connections, 1)
+        self.assertTrue(self.api("/api/history?hours=48")[1]["samples"])
+        self.assertEqual(
+            self.app.db.execute(
+                "SELECT COUNT(*) FROM samples WHERE site='demo'"
+            ).fetchone()[0],
+            100,
+        )
+
+    def test_change_conflict_restore_and_snapshots(self):
+        self.execute("/api/read")
+        _, snap = self.api("/api/snapshots", {"name": "Before"})
+        change = self.change()
+        payload = dict(requestId="1", changes=[change])
+        job = self.execute("/api/write", payload)
+        self.assertEqual(job["results"][0]["state"], "verified")
+        self.assertEqual(self.app.sim.writes, 1)
+        self.assertEqual(self.api("/api/write", payload)[1]["id"], job["id"])
+        self.assertEqual(self.app.sim.writes, 1)
+        conflict = self.execute("/api/write", dict(requestId="2", changes=[change]))
+        self.assertEqual(conflict["results"][0]["state"], "conflict")
+        self.execute("/api/read")
+        self.assertEqual(
+            self.api("/api/snapshots/" + snap["id"])[1]["values"][change["id"]],
+            change["old"],
+        )
+        restore = dict(id=change["id"], old=change["value"], value=change["old"])
+        self.assertEqual(
+            self.execute("/api/write", dict(requestId="3", changes=[restore]))[
+                "status"
+            ],
+            "done",
+        )
+        self.assertEqual(self.app.sim.writes, 2)
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+
+    def test_lost_ack_and_next_read(self):
+        self.execute("/api/read")
+        self.app.sim.fault_next("lost_write_ack")
+        job = self.execute(
+            "/api/write", dict(requestId="lost", changes=[self.change()])
+        )
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(self.app.sim.writes, 1)
+        self.assertEqual(job["results"][0]["state"], "verified")
+        self.assertTrue(any(event["phase"] == "write" for event in job["log"]))
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+
+    def test_reload_and_retry_while_write_is_running(self):
+        self.execute("/api/read")
+        payload = dict(requestId="double-click", changes=[self.change()])
+        waiting, release = threading.Event(), threading.Event()
+        write = self.app.client.write
+
+        def delayed(*args):
+            waiting.set()
+            if not release.wait(5):
+                raise TimeoutError("test timed out waiting for page reload")
+            return write(*args)
+
+        with patch.object(self.app.client, "write", side_effect=delayed):
+            status, first = self.api("/api/write", payload)
+            self.assertEqual(status, 202)
+            try:
+                self.assertTrue(waiting.wait(3))
+                state = self.api("/api/state")[1]
+                self.assertEqual(state["jobs"][0]["id"], first["id"])
+                self.assertEqual(state["jobs"][0]["status"], "running")
+                self.assertEqual(self.api("/api/write", payload)[1], first)
+                self.assertEqual(self.api("/api/quit", {})[1]["error"], "JOB_ACTIVE")
+                self.assertEqual(
+                    self.api("/api/profile", dict(DEFAULT, pollSeconds=0))[0], 400
+                )
+            finally:
+                release.set()
+            self.app.q.join()
+        self.assertEqual(self.api("/api/jobs/" + first["id"])[1]["status"], "done")
+        self.assertEqual(self.app.sim.writes, 1)
+
+    def test_partial_batch_does_not_repeat_completed_changes(self):
+        self.execute("/api/read")
+        first = self.change()
+        second = dict(id="rk1.room.night", old=0, value=17)
+        payload = dict(requestId="batch", changes=[first, second])
+        job = self.execute("/api/write", payload)
+        self.assertEqual(job["status"], "partial")
+        self.assertEqual([r["state"] for r in job["results"]], ["verified", "conflict"])
+        self.assertEqual(self.api("/api/write", payload)[1]["id"], job["id"])
+        self.assertEqual(self.app.sim.writes, 1)
+
+    def test_reconcile_after_unavailable_readback(self):
+        self.execute("/api/read")
+        change = self.change()
+        self.app.sim.fault_next("lost_write_ack")
+        identity = self.app._identity
+
+        def unreachable_after_write(job, retry=True):
+            if self.app.sim.writes:
+                raise ModbusConnectionError("test disconnect")
+            return identity(job, retry)
+
+        with patch.object(self.app, "_identity", side_effect=unreachable_after_write):
+            job = self.execute("/api/write", dict(requestId="lost2", changes=[change]))
+        self.assertEqual(job["results"][0]["state"], "unknown", job)
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+        self.assertEqual(
+            self.api("/api/jobs/" + job["id"])[1]["results"][0]["state"], "verified"
+        )
+        self.assertEqual(self.app.sim.writes, 1)
+
+    def test_live_identity_and_legacy_model_code(self):
+        self.execute("/api/read")
+        registers = self.app.sim._data["holding"]
+        for model in (5573, 55731):
+            with self.subTest(model=model):
+                registers.update({0: model, 1: 21, 2: 311})
+                job = self.execute("/api/read")
+                self.assertEqual((job["status"], job["done"]), ("done", 13))
+
+    def test_profile_mismatch_blocks_writes(self):
+        self.execute("/api/read")
+        for model, system, firmware in (
+            (5573, 21, 309),
+            (5573, 20, 311),
+            (5578, 21, 311),
+        ):
+            with self.subTest(identity=(model, system, firmware)):
+                self.app.sim._data["holding"].update({0: model, 1: system, 2: firmware})
+                job = self.execute(
+                    "/api/write",
+                    dict(
+                        requestId=f"mismatch-{model}-{system}-{firmware}",
+                        changes=[self.change()],
+                    ),
+                )
+                self.assertEqual(job["status"], "error")
+                self.assertEqual(
+                    job["error"],
+                    f"PROFILE_MISMATCH model={model} system={system} firmware={firmware}",
+                )
+                self.assertEqual(job["metrics"]["requests"], 1)
+                self.assertEqual(self.app.sim.writes, 0)
+
+    def test_stream_faults_and_following_job(self):
+        self.execute("/api/read")
+        for fault in ("fragment", "late", "disconnect", "wrong_transaction"):
+            with self.subTest(fault=fault):
+                self.app.sim.fault_next(fault)
+                job = self.execute("/api/read")
+                self.assertEqual(job["status"], "done", job)
+                self.assertEqual(self.execute("/api/read")["status"], "done")
+
+    def test_profile_isolation_and_persistence(self):
+        self.execute("/api/read")
+        key = self.api("/api/snapshots", {"name": "Demo"})[1]["id"]
+        payload = dict(requestId="stable", changes=[self.change()])
+        job = self.execute("/api/write", payload)
+        self.app.configure(dict(DEFAULT, mode="proxy", pollSeconds=0))
+        state = self.app.state()
+        self.assertEqual(
+            (state["values"], state["snapshots"], state["jobs"]), ({}, [], [])
+        )
+        self.assertEqual(self.api("/api/snapshots/" + key)[0], 404)
+        self.app.configure(dict(DEFAULT, pollSeconds=0))
+        self.app.close()
+        self.app = Service(self.temp.name)
+        self.server.application = self.app
+        self.assertEqual(self.api("/api/write", payload)[1]["id"], job["id"])
+        self.assertEqual(self.api("/api/jobs/" + job["id"])[1]["status"], "done")
+        self.assertEqual(self.api("/api/snapshots/" + key)[1]["name"], "Demo")
+
+    def test_local_origin_and_input_validation(self):
+        self.assertEqual(
+            self.api("/api/read", {}, {"Origin": "https://example.test"})[0], 403
+        )
+        self.assertEqual(
+            self.api("/api/state", extra_headers={"Host": "example.test"})[0], 403
+        )
+        self.assertEqual(
+            self.api("/api/read", {}, {"Content-Type": "text/plain"})[0], 415
+        )
+        self.execute("/api/read")
+        change = self.change()
+        wrong = dict(
+            requestId="wrong-profile",
+            expectedProfile={"mode": "proxy"},
+            changes=[change],
+        )
+        self.assertEqual(self.api("/api/write", wrong)[1]["error"], "PROFILE_CHANGED")
+        invalid = dict(change, value=999999)
+        self.assertEqual(
+            self.api("/api/write", dict(requestId="invalid", changes=[invalid]))[0], 400
+        )
+        self.assertEqual(self.app.sim.writes, 0)
+        self.assertEqual(self.api("/api/history?hours=100")[0], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

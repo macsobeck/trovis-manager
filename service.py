@@ -1,0 +1,744 @@
+"""Serialized device jobs, device-specific history and verified parameter changes."""
+
+import copy
+import hashlib
+import json
+import math
+import queue
+import sqlite3
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
+from simulator import Simulator
+from registers import numeric, decode, encode, batches
+from configuration import ConfigurationStore
+
+
+BASE = Path(__file__).resolve().parent
+DEFAULT = dict(
+    mode="demo", host="localhost", port=7112, unit=247, timeout=2.0, pollSeconds=60
+)
+
+
+class Service:
+    def __init__(self, directory):
+        self.lock = threading.RLock()
+        self.document = json.loads((BASE / "profile.json").read_text(encoding="utf-8"))
+        self.points = {p["id"]: p for p in self.document["points"]}
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(
+            directory / "monitor.sqlite3", check_same_thread=False
+        )
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS samples (site TEXT, ts REAL, payload TEXT);
+            CREATE INDEX IF NOT EXISTS sample_time ON samples(site,ts);
+            CREATE INDEX IF NOT EXISTS sample_expiry ON samples(ts);
+            CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, site TEXT,name TEXT, ts REAL,payload TEXT);
+            CREATE TABLE IF NOT EXISTS latest (site TEXT, point TEXT, value REAL, ts REAL, PRIMARY KEY(site,point));
+            CREATE TABLE IF NOT EXISTS write_jobs (request TEXT PRIMARY KEY, digest TEXT, site TEXT,
+                                                   id TEXT UNIQUE, payload TEXT);
+            CREATE TABLE IF NOT EXISTS uncertain (site TEXT, point TEXT, job TEXT, raw INTEGER,
+                                                  PRIMARY KEY(site,point));
+        """)
+        row = self.db.execute("SELECT payload FROM settings WHERE id=1").fetchone()
+        self.cfg = self.validate_profile(json.loads(row[0]) if row else DEFAULT.copy())
+        self.configuration = ConfigurationStore(self, BASE / "config_catalog.json")
+        self.all_points = {**self.points, **self.configuration.points}
+        self.jobs = {}
+        self._restore_writes()
+        self.q = queue.Queue()
+        self.stop = threading.Event()
+        self.sim = None
+        self.client = None
+        self.connected = False
+        self.last_success = None
+        self.next_poll = time.monotonic() + 1
+        self.worker = threading.Thread(
+            target=self._worker, name="modbus-jobs", daemon=True
+        )
+        self.worker.start()
+
+    def initialize_demo_history(self):
+        """Supply a clearly simulated first-run trend, isolated from every proxy endpoint."""
+        with self.lock:
+            if (
+                self.cfg["mode"] != "demo"
+                or self.db.execute(
+                    "SELECT 1 FROM samples WHERE site='demo' LIMIT 1"
+                ).fetchone()
+            ):
+                return
+            now = int(time.time() // 60) * 60
+            records = []
+            for minute in range(-48 * 60, 0):
+                angle = minute * 2 * math.pi / 1440
+                weather = math.sin(angle)
+                load = math.sin(angle * 12)
+                target = round(44.5 - 4.5 * weather, 1)
+                values = {
+                    "sensor.af1": round(5.4 + 3.2 * weather, 1),
+                    "heating.flow.target": target,
+                    "sensor.vf1": round(target - 1.3 + load * 1.6, 1),
+                    "sensor.ruef1": round(32.1 - 2.8 * weather + 0.6 * load, 1),
+                    "sensor.rf1": round(19.9 + 0.4 * weather, 1),
+                    "sensor.sf1": round(49.1 + 1.5 * math.sin(angle * 6), 1),
+                    "hotwater.target": 50,
+                }
+                records.append(("demo", now + minute * 60, json.dumps(values)))
+            self.db.executemany("INSERT INTO samples VALUES (?,?,?)", records)
+            self.db.commit()
+
+    @staticmethod
+    def validate_profile(cfg):
+        mode, host = cfg.get("mode"), cfg.get("host")
+        if (
+            mode not in ("demo", "proxy")
+            or not isinstance(host, str)
+            or not host.strip()
+            or len(host) > 253
+        ):
+            raise ValueError("INVALID_PROFILE")
+        for key, low, high in (
+            ("port", 1, 65535),
+            ("unit", 1, 247),
+            ("pollSeconds", 0, 86400),
+        ):
+            if type(cfg.get(key)) is not int or not low <= cfg[key] <= high:
+                raise ValueError("INVALID_" + key.upper())
+        if cfg["pollSeconds"] and cfg["pollSeconds"] < 5:
+            raise ValueError("MINIMUM_POLL_5_SECONDS")
+        if not numeric(cfg.get("timeout")) or not 0.1 <= cfg["timeout"] <= 30:
+            raise ValueError("INVALID_TIMEOUT")
+        return {key: (host.strip() if key == "host" else cfg[key]) for key in DEFAULT}
+
+    def site(self):
+        if self.cfg["mode"] == "demo":
+            return "demo"
+        return json.dumps(
+            [self.cfg["host"].lower(), self.cfg["port"], self.cfg["unit"]]
+        )
+
+    def _restore_writes(self):
+        rows = self.db.execute(
+            "SELECT payload FROM write_jobs WHERE site=? ORDER BY rowid DESC LIMIT 100",
+            (self.site(),),
+        ).fetchall()
+        for (payload,) in reversed(rows):
+            job = json.loads(payload)
+            if job["status"] in ("queued", "running"):
+                pending = {
+                    r[0]
+                    for r in self.db.execute(
+                        "SELECT point FROM uncertain WHERE job=?", (job["id"],)
+                    )
+                }
+                for r in job["results"]:
+                    if r["id"] in pending:
+                        r["state"] = "unknown"
+                    elif r["state"] == "pending":
+                        r["state"] = "skipped"
+                job.update(
+                    status="partial", error="SERVICE_RESTARTED", ended=time.time()
+                )
+                self._save_write(job)
+            self.jobs[job["id"]] = job
+        self.db.commit()
+
+    def _save_write(self, job):
+        if job["type"] in ("write", "config-restore"):
+            self.db.execute(
+                "UPDATE write_jobs SET payload=? WHERE id=?",
+                (json.dumps(job), job["id"]),
+            )
+
+    def _active(self):
+        return [
+            p
+            for p in self.points.values()
+            if self.cfg["mode"] == "demo" or p.get("live", True)
+        ]
+
+    def _close_link(self):
+        if self.client:
+            self.client.close()
+            self.client = None
+        if self.sim:
+            self.sim.close()
+            self.sim = None
+
+    def configure(self, cfg):
+        validated = self.validate_profile(cfg)
+        with self.lock:
+            if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
+                raise ValueError("JOB_ACTIVE")
+            self._close_link()
+            self.cfg = validated
+            self.connected = False
+            self.last_success = None
+            self.jobs.clear()
+            self.configuration.previews.clear()
+            self._restore_writes()
+            self.db.execute(
+                "INSERT OR REPLACE INTO settings VALUES (1,?)", (json.dumps(validated),)
+            )
+            self.db.commit()
+            self.next_poll = time.monotonic() + 1
+
+    def _link(self):
+        if self.client is None:
+            host, port = self.cfg["host"], self.cfg["port"]
+            if self.cfg["mode"] == "demo":
+                self.sim = Simulator(
+                    dict(self.document, points=list(self.all_points.values())),
+                    unit=self.cfg["unit"],
+                )
+                self.sim.start()
+                host, port = "127.0.0.1", self.sim.port
+            self.client = ModbusClient(
+                host, port, self.cfg["unit"], self.cfg["timeout"]
+            )
+        return self.client
+
+    def _values(self):
+        rows = self.db.execute(
+            "SELECT point,value,ts FROM latest WHERE site=?", (self.site(),)
+        )
+        return {k: {"v": v, "ts": ts} for k, v, ts in rows}
+
+    def state(self):
+        with self.lock:
+            snaps = self.db.execute(
+                "SELECT id,name,ts FROM snapshots WHERE site=? ORDER BY ts DESC",
+                (self.site(),),
+            )
+            return dict(
+                mode=self.cfg["mode"],
+                profile=self.cfg.copy(),
+                pollSeconds=self.cfg["pollSeconds"],
+                connected=self.connected,
+                lastSuccess=self.last_success,
+                values=self._values(),
+                points=[
+                    dict(
+                        p,
+                        write=p["write"]
+                        and (self.cfg["mode"] == "demo" or p.get("liveWrite", True)),
+                    )
+                    for p in self._active()
+                ],
+                jobs=copy.deepcopy(list(reversed(self.jobs.values()))[:15]),
+                snapshots=[dict(id=k, name=n, ts=t) for k, n, t in snaps],
+                configBackups=self.configuration.index(),
+                configCoverage=dict(
+                    self.configuration.catalog["coverage"],
+                    count=len(self.configuration.points),
+                ),
+            )
+
+    def history(self, hours):
+        if hours not in (6, 24, 48):
+            raise ValueError("INVALID_HISTORY_WINDOW")
+        with self.lock:
+            # At most about 2,880 chart points. SQLite returns the payload of the
+            # row containing MAX(ts) within each display bucket.
+            bucket = max(1, hours * 3600 // 2880)
+            rows = self.db.execute(
+                """SELECT MAX(ts),payload FROM samples WHERE site=? AND ts>=?
+                                      GROUP BY CAST(ts/? AS INTEGER) ORDER BY MAX(ts)""",
+                (self.site(), time.time() - hours * 3600, bucket),
+            )
+            return {
+                "interval": bucket,
+                "samples": [dict(ts=t, values=json.loads(p)) for t, p in rows],
+            }
+
+    def snapshot(self, name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 100:
+            raise ValueError("INVALID_NAME")
+        with self.lock:
+            if not self.last_success or not self.connected:
+                raise ValueError("COMPLETE_READ_REQUIRED")
+            # Freeze exactly the last successful complete read, including its timestamp.
+            row = self.db.execute(
+                "SELECT payload FROM samples WHERE site=? AND ts=?",
+                (self.site(), self.last_success),
+            ).fetchone()
+            if not row:
+                raise ValueError("COMPLETE_READ_REQUIRED")
+            key = uuid.uuid4().hex
+            self.db.execute(
+                "INSERT INTO snapshots VALUES (?,?,?,?,?)",
+                (key, self.site(), name.strip(), self.last_success, row[0]),
+            )
+            self.db.commit()
+            return {"id": key}
+
+    def get_snapshot(self, key):
+        with self.lock:
+            row = self.db.execute(
+                "SELECT name,ts,payload FROM snapshots WHERE site=? AND id=?",
+                (self.site(), key),
+            ).fetchone()
+            if row is None:
+                raise KeyError(key)
+            return dict(id=key, name=row[0], ts=row[1], values=json.loads(row[2]))
+
+    def submit(self, op, payload=None):
+        with self.lock:
+            if self.stop.is_set():
+                raise ValueError("SERVICE_STOPPING")
+            changes = []
+            payload = payload or {}
+            expected = {k: self.cfg[k] for k in ("mode", "host", "port", "unit")}
+            if (
+                "expectedProfile" in payload
+                or op in ("config-preview", "config-restore")
+            ) and payload.get("expectedProfile") != expected:
+                raise ValueError("PROFILE_CHANGED")
+            if op in ("write", "config-restore"):
+                key = payload.get("requestId")
+                if not isinstance(key, str) or not 1 <= len(key) <= 128:
+                    raise ValueError("REQUEST_ID_REQUIRED")
+                changes = payload.get("changes") if op == "write" else []
+                digest = hashlib.sha256(
+                    json.dumps(
+                        [self.site(), changes]
+                        if op == "write"
+                        else [
+                            self.site(),
+                            op,
+                            payload.get("previewId"),
+                            payload.get("skipBlocked", False),
+                        ],
+                        sort_keys=True,
+                    ).encode()
+                ).hexdigest()
+                receipt = self.db.execute(
+                    "SELECT id,digest FROM write_jobs WHERE request=?", (key,)
+                ).fetchone()
+                if receipt:
+                    existing, fingerprint = receipt
+                    if fingerprint != digest:
+                        raise ValueError("REQUEST_ID_CONFLICT")
+                    return {"id": existing}
+                if op == "config-restore":
+                    plan = self.configuration.get_preview(payload.get("previewId"))
+                    result = plan["result"]
+                    if plan.get("claimed"):
+                        raise ValueError("CONFIG_PREVIEW_STALE")
+                    if not result["changes"]:
+                        raise ValueError("CONFIG_NO_CHANGES")
+                    if not result["canRestore"] or (
+                        (result["blocked"] or result.get("nativeOmitted"))
+                        and payload.get("skipBlocked") is not True
+                    ):
+                        raise ValueError("CONFIG_RESTORE_BLOCKED")
+                    changes = result["changes"]
+                if not isinstance(changes, list) or not 1 <= len(changes) <= len(
+                    self.all_points
+                ):
+                    raise ValueError("INVALID_CHANGES")
+                ids = set()
+                for change in changes:
+                    if not isinstance(change, dict):
+                        raise ValueError("INVALID_CHANGE")
+                    p = (
+                        self.points if op == "write" else self.configuration.points
+                    ).get(change.get("id"))
+                    if (
+                        not p
+                        or not p["write"]
+                        or p["id"] in ids
+                        or (
+                            self.cfg["mode"] == "proxy"
+                            and (
+                                not p.get("live", True) or not p.get("liveWrite", True)
+                            )
+                        )
+                    ):
+                        raise ValueError("PARAMETER_NOT_WRITABLE")
+                    if not numeric(change.get("old")):
+                        raise ValueError("BASELINE_REQUIRED")
+                    encode(p, change.get("value"))
+                    ids.add(p["id"])
+            elif op == "config-preview":
+                if "nativeId" in payload:
+                    from native_config import mapped_native
+
+                    changes = {"native": mapped_native(self, payload["nativeId"])}
+                else:
+                    self.configuration.validate(payload.get("file"))
+                    changes = {"file": payload["file"]}
+            elif op not in ("read", "config-backup"):
+                raise ValueError("INVALID_OPERATION")
+            if self.q.qsize() >= 24:
+                raise ValueError("QUEUE_FULL")
+            job_id = uuid.uuid4().hex
+            writing = op in ("write", "config-restore")
+            items = changes if writing else (self._active() if op == "read" else [])
+            results = [dict(id=i["id"], state="pending") for i in items]
+            if writing:
+                for r, c in zip(results, changes):
+                    r.update(old=c["old"], target=c["value"])
+                    if op == "config-restore":
+                        r.update({k: c[k] for k in ("de", "en", "unit")})
+            job = dict(
+                id=job_id,
+                type=op,
+                status="queued",
+                done=0,
+                total=len(self.configuration.points)
+                if op in ("config-preview", "config-backup")
+                else len(items),
+                results=results,
+                metrics=dict(
+                    requests=0, retries=0, timeouts=0, reconnects=0, duration=0
+                ),
+                log=[],
+            )
+            if writing:
+                self.db.execute(
+                    "INSERT INTO write_jobs VALUES (?,?,?,?,?)",
+                    (key, digest, self.site(), job_id, json.dumps(job)),
+                )
+                self.db.commit()
+            if op == "config-restore":
+                plan["claimed"] = job_id
+                changes = plan
+            self.jobs[job_id] = job
+            if len(self.jobs) > 100:
+                self.jobs.pop(next(iter(self.jobs)))
+            self.q.put((job, changes))
+            return {"id": job_id}
+
+    def _io(self, job, phase, kind, addr, count_or_value, write=False):
+        client = self._link()
+        before = client.connects
+        with self.lock:
+            job["metrics"]["requests"] += 1
+        try:
+            if write:
+                if isinstance(count_or_value, list):
+                    return client.write_words(addr, count_or_value)
+                return client.write(kind, addr, count_or_value)
+            return client.read(kind, addr, count_or_value)
+        except (ModbusError, OSError) as exc:
+            with self.lock:
+                if isinstance(exc, ModbusTimeout):
+                    job["metrics"]["timeouts"] += 1
+                job["log"].append(
+                    dict(
+                        ts=time.time(),
+                        phase=phase,
+                        kind=kind,
+                        address=addr,
+                        count=(
+                            len(count_or_value)
+                            if isinstance(count_or_value, list)
+                            else 1
+                        )
+                        if write
+                        else count_or_value,
+                        error=str(exc),
+                    )
+                )
+            raise
+        finally:
+            with self.lock:
+                job["metrics"]["reconnects"] += max(0, client.connects - max(before, 1))
+
+    def _identity(self, job, retry=True):
+        ident = self.document["identity"]
+        if set(ident) != {"model", "firmware", "system"}:
+            raise ValueError("MISSING_IDENTITY_DEFINITION")
+        fields = list(ident.values())
+        lo, hi = min(f["address"] for f in fields), max(f["address"] for f in fields)
+        try:
+            words = self._io(job, "identity", "holding", lo, hi - lo + 1)
+        except (ModbusError, OSError) as exc:
+            if not retry or isinstance(exc, ModbusException):
+                raise
+            with self.lock:
+                job["metrics"]["retries"] += 1
+            return self._identity(job, False)
+        observed = {key: words[field["address"] - lo] for key, field in ident.items()}
+        for key, field in ident.items():
+            allowed = field["raw"] if isinstance(field["raw"], list) else [field["raw"]]
+            if observed[key] not in allowed:
+                details = " ".join(
+                    f"{name}={observed[name]}"
+                    for name in ("model", "system", "firmware")
+                )
+                raise ValueError(f"PROFILE_MISMATCH {details}")
+        return observed
+
+    def _read(self, job, phase, kind, addr, count):
+        try:
+            return self._io(job, phase, kind, addr, count)
+        except (ModbusError, OSError) as exc:
+            if isinstance(exc, ModbusException):
+                raise
+            with self.lock:
+                job["metrics"]["retries"] += 1
+            self._identity(job, False)
+            return self._io(job, phase, kind, addr, count)
+
+    def _record(self, point_id, value, ts):
+        if point_id not in self.points:
+            return
+        self.db.execute(
+            "INSERT OR REPLACE INTO latest VALUES (?,?,?,?)",
+            (self.site(), point_id, value, ts),
+        )
+
+    def _reconcile(self, job):
+        """Resolve interrupted writes using a fresh read before issuing new device work."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT point,job,raw FROM uncertain WHERE site=?", (self.site(),)
+            ).fetchall()
+        for pid, old_id, expected in rows:
+            p = self.all_points[pid]
+            actual = self._read(job, "reconcile", p["kind"], p["address"], 1)[0]
+            with self.lock:
+                previous = self.jobs.get(old_id)
+                if previous is None:
+                    row = self.db.execute(
+                        "SELECT payload FROM write_jobs WHERE id=?", (old_id,)
+                    ).fetchone()
+                    previous = json.loads(row[0])
+                item = next(r for r in previous["results"] if r["id"] == pid)
+                item.update(
+                    value=decode(p, actual),
+                    state="verified" if actual == expected else "failed",
+                )
+                if actual != expected:
+                    item["error"] = "READBACK_MISMATCH"
+                previous["done"] = sum(
+                    r["state"] not in ("unknown", "pending", "skipped")
+                    for r in previous["results"]
+                )
+                if previous["type"] == "write" and all(
+                    r["state"] == "verified" for r in previous["results"]
+                ):
+                    previous.update(status="done", ended=time.time())
+                    previous.pop("error", None)
+                previous["log"].append(
+                    dict(ts=time.time(), phase="reconciled", point=pid)
+                )
+                self._record(pid, item["value"], time.time())
+                self._save_write(previous)
+                self.db.execute(
+                    "DELETE FROM uncertain WHERE site=? AND point=?", (self.site(), pid)
+                )
+                self.db.commit()
+
+    def _read_job(self, job):
+        sample = {}
+        by_id = {r["id"]: r for r in job["results"]}
+        for block in batches(self._active()):
+            try:
+                raw = self._read(
+                    job, "block", block[0]["kind"], block[0]["address"], len(block)
+                )
+            except ModbusException as exc:
+                with self.lock:
+                    for p in block:
+                        by_id[p["id"]].update(state="failed", error=str(exc))
+                    job["done"] += len(block)
+                continue
+            with self.lock:
+                ts = time.time()
+                for p, word in zip(block, raw):
+                    v = decode(p, word)
+                    sample[p["id"]] = v
+                    self._record(p["id"], v, ts)
+                    by_id[p["id"]].update(state="read", value=v)
+                self.db.commit()
+                job["done"] += len(block)
+        with self.lock:
+            ts = time.time()
+            self.db.execute(
+                "INSERT INTO samples VALUES (?,?,?)",
+                (self.site(), ts, json.dumps(sample)),
+            )
+            self.db.execute("DELETE FROM samples WHERE ts<?", (ts - 3 * 86400,))
+            self.db.commit()
+            if sample and len(sample) == job["total"]:
+                self.last_success = ts
+                return "done"
+            return "partial" if sample else "error"
+
+    def _write_job(self, job, changes, results=None):
+        if results is None:
+            results = job["results"]
+        for result, change in zip(results, changes):
+            p = (self.points if job["type"] == "write" else self.configuration.points)[
+                change["id"]
+            ]
+            value = change["value"]
+            target = encode(p, value)
+
+            def read_one(phase):
+                return self._read(job, phase, p["kind"], p["address"], 1)[0]
+
+            current = read_one("preflight")
+            if decode(p, current) != change["old"]:
+                with self.lock:
+                    result.update(state="conflict", value=decode(p, current))
+                    self._record(p["id"], decode(p, current), time.time())
+                    self.db.commit()
+                    job["done"] += 1
+                break
+            if job[
+                "type"
+            ] == "config-restore" and not self.configuration.check_live_limits(
+                job, p, value
+            ):
+                with self.lock:
+                    result.update(
+                        state="conflict", value=decode(p, current), error="DEPENDENCY"
+                    )
+                    job["done"] += 1
+                break
+            try:
+                if current != target:
+                    with self.lock:
+                        self.db.execute(
+                            "INSERT INTO uncertain VALUES (?,?,?,?)",
+                            (self.site(), p["id"], job["id"], target),
+                        )
+                        result.update(state="unknown")
+                        self._save_write(job)
+                        self.db.commit()
+                    self._io(job, "write", p["kind"], p["address"], target, True)
+            except ModbusException as exc:
+                if exc.code in (1, 2, 3):
+                    with self.lock:
+                        result.update(state="failed", error=str(exc))
+                        job["done"] += 1
+                        self.db.execute(
+                            "DELETE FROM uncertain WHERE site=? AND point=?",
+                            (self.site(), p["id"]),
+                        )
+                        self._save_write(job)
+                        self.db.commit()
+                    break
+                self._identity(job)
+            except (ModbusError, OSError):
+                # Write may already have reached the device. Never issue it again.
+                with self.lock:
+                    result.update(state="unknown")
+                self._identity(job)
+            with self.lock:
+                result.update(state="unknown")
+            actual = read_one("readback")
+            with self.lock:
+                v = decode(p, actual)
+                result.update(
+                    state="verified" if actual == target else "failed", value=v
+                )
+                if actual != target:
+                    result["error"] = "READBACK_MISMATCH"
+                self._record(p["id"], v, time.time())
+                job["done"] += 1
+                self.db.execute(
+                    "DELETE FROM uncertain WHERE site=? AND point=?",
+                    (self.site(), p["id"]),
+                )
+                self._save_write(job)
+                self.db.commit()
+            if actual != target:
+                break
+        return "done" if all(r["state"] == "verified" for r in results) else "partial"
+
+    def _run(self, job, changes):
+        started = time.monotonic()
+        with self.lock:
+            job.update(status="running", started=time.time())
+        try:
+            identity = self._identity(job)
+            self._reconcile(job)
+            operation = job["type"]
+            if operation == "read":
+                status = self._read_job(job)
+            elif operation == "write":
+                status = self._write_job(job, changes)
+            elif operation == "config-backup":
+                status = self.configuration.backup(job, identity)
+            elif operation == "config-preview":
+                status = self.configuration.preview(job, changes)
+            else:
+                status = self.configuration.restore(job, changes, identity)
+            with self.lock:
+                self.connected = True
+        except Exception as exc:
+            with self.lock:
+                self.connected = False
+                job["error"] = str(exc) or type(exc).__name__
+                if self.client:
+                    self.client.close()
+                status = (
+                    "partial"
+                    if job["done"]
+                    or any(r["state"] == "unknown" for r in job["results"])
+                    else "error"
+                )
+        finally:
+            with self.lock:
+                for r in job["results"]:
+                    if r["state"] == "pending":
+                        r.update(state="skipped")
+                job["metrics"]["duration"] = round(time.monotonic() - started, 4)
+                job.update(status=status, ended=time.time())
+                self._save_write(job)
+                self.db.commit()
+
+    def job(self, key):
+        with self.lock:
+            if key in self.jobs:
+                return copy.deepcopy(self.jobs[key])
+            row = self.db.execute(
+                "SELECT payload FROM write_jobs WHERE site=? AND id=?",
+                (self.site(), key),
+            ).fetchone()
+            if row:
+                return json.loads(row[0])
+            raise KeyError(key)
+
+    def _worker(self):
+        while not self.stop.is_set():
+            try:
+                job, changes = self.q.get(timeout=0.25)
+            except queue.Empty:
+                with self.lock:
+                    if (
+                        self.cfg["pollSeconds"]
+                        and not self.stop.is_set()
+                        and time.monotonic() >= self.next_poll
+                        and self.q.empty()
+                    ):
+                        self.submit("read")
+                        self.next_poll = time.monotonic() + self.cfg["pollSeconds"]
+                continue
+            self._run(job, changes)
+            with self.lock:
+                self.next_poll = time.monotonic() + self.cfg["pollSeconds"]
+            self.q.task_done()
+
+    def request_shutdown(self):
+        with self.lock:
+            if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
+                raise ValueError("JOB_ACTIVE")
+            self.stop.set()
+
+    def close(self):
+        self.stop.set()
+        self.worker.join()
+        self._close_link()
+        self.db.close()

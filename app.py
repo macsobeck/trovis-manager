@@ -1,0 +1,235 @@
+"""Local TROVIS web application. Python 3.9 or later, standard library only."""
+
+import argparse
+import http.client
+import json
+import mimetypes
+import os
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import native_config
+from service import BASE, Service
+
+
+class HttpServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = sys.platform != "win32"
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "TROVIS-local/1"
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
+    def log_message(self, fmt, *args):
+        if getattr(self.server, "verbose", False):
+            super().log_message(fmt, *args)
+
+    def send_body(self, status, body, mime, extra_headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        for key, value in (extra_headers or {}).items():
+            self.send_header(key, value)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; img-src 'self' data:",
+        )
+        self.end_headers()
+        self.wfile.write(body)
+
+    def reply(self, status, data):
+        self.send_body(
+            status,
+            json.dumps(data, ensure_ascii=False, allow_nan=False).encode(),
+            "application/json; charset=utf-8",
+        )
+
+    def dispatch(self, post):
+        port = self.server.server_port
+        permitted = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if port == 80:
+            permitted.update(["127.0.0.1", "localhost"])
+        host = self.headers.get("Host", "").lower()
+        origin = self.headers.get("Origin")
+        if host not in permitted or (origin and origin != "http://" + host):
+            return self.reply(403, {"error": "LOCAL_ORIGIN_REQUIRED"})
+        path = urlsplit(self.path)
+        app = self.server.application
+        if path.path == native_config.PREFIX or path.path.startswith(
+            native_config.PREFIX + "/"
+        ):
+            return native_config.handle(self, app, path, post)
+        if post:
+            if self.headers.get_content_type() != "application/json":
+                return self.reply(415, {"error": "JSON_REQUIRED"})
+            length = int(self.headers.get("Content-Length", "0"))
+            limit = 4 * 1024 * 1024 if path.path == "/api/config/preview" else 65536
+            if not 0 < length <= limit:
+                return self.reply(400, {"error": "INVALID_BODY"})
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("JSON_OBJECT_REQUIRED")
+            if path.path in ("/api/read", "/api/write"):
+                return self.reply(202, app.submit(path.path.rsplit("/", 1)[1], payload))
+            if path.path in (
+                "/api/config/backup",
+                "/api/config/preview",
+                "/api/config/restore",
+            ):
+                return self.reply(
+                    202, app.submit("config-" + path.path.rsplit("/", 1)[1], payload)
+                )
+            if path.path == "/api/quit":
+                app.request_shutdown()
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return self.reply(200, {"ok": True})
+            if path.path == "/api/profile":
+                app.configure(payload)
+                return self.reply(200, {"ok": True})
+            if path.path == "/api/snapshots":
+                return self.reply(201, app.snapshot(payload.get("name")))
+        else:
+            if path.path == "/api/health":
+                return self.reply(
+                    200, {"app": "trovis-web-5573", "version": 1, "release": "0.2.0"}
+                )
+            if path.path == "/api/state":
+                return self.reply(200, app.state())
+            if path.path.startswith("/api/jobs/"):
+                return self.reply(200, app.job(path.path.split("/")[-1]))
+            if path.path.startswith("/api/config/files/"):
+                with app.lock:
+                    item = app.configuration.file(path.path.rsplit("/", 1)[1])
+                stamp = item["capturedAt"][:19].replace(":", "-")
+                filename = f"trovis-5573-1_fw3.11_{stamp}_{item['sourceMode']}.trovis-config.json"
+                return self.send_body(
+                    200,
+                    json.dumps(item, indent=2, ensure_ascii=False).encode(),
+                    "application/json; charset=utf-8",
+                    {"Content-Disposition": f'attachment; filename="{filename}"'},
+                )
+            if path.path.startswith("/api/config/previews/"):
+                with app.lock:
+                    data = app.configuration.get_preview(path.path.rsplit("/", 1)[1])[
+                        "result"
+                    ]
+                return self.reply(200, data)
+            if path.path == "/api/history":
+                hours = int(parse_qs(path.query).get("hours", ["24"])[0])
+                return self.reply(200, app.history(hours))
+            if path.path.startswith("/api/snapshots/"):
+                return self.reply(200, app.get_snapshot(path.path.split("/")[-1]))
+            assets = {
+                "/": "index.html",
+                "/static/app.css": "app.css",
+                "/static/app.js": "app.js",
+                "/static/native-config.js": "native-config.js",
+            }
+            if path.path in assets:
+                asset = BASE / "static" / assets[path.path]
+                mime = (
+                    "text/javascript"
+                    if asset.suffix == ".js"
+                    else mimetypes.guess_type(str(asset))[0]
+                )
+                return self.send_body(200, asset.read_bytes(), mime + "; charset=utf-8")
+        self.reply(404, {"error": "NOT_FOUND"})
+
+    def handle_api(self, post):
+        try:
+            self.dispatch(post)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        except (ValueError, TypeError) as exc:
+            self.reply(400, {"error": str(exc)})
+        except KeyError:
+            self.reply(404, {"error": "NOT_FOUND"})
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+            self.reply(500, {"error": "SERVER_ERROR"})
+
+    def do_GET(self):
+        self.handle_api(False)
+
+    def do_POST(self):
+        self.handle_api(True)
+
+
+def default_directory():
+    if sys.platform == "win32":
+        return (
+            Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+            / "TrovisWeb"
+        )
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "TrovisWeb"
+    return (
+        Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        / "trovis-web"
+    )
+
+
+def is_our_instance(port):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        conn.request("GET", "/api/health")
+        response = conn.getresponse()
+        return (
+            response.status == 200
+            and json.loads(response.read(256)).get("app") == "trovis-web-5573"
+        )
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="TROVIS 5573-1 web monitor")
+    parser.add_argument("--port", type=int, default=8791)
+    parser.add_argument("--data-dir", type=Path, default=default_directory())
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--verbose", action="store_true")
+    args = parser.parse_args()
+    url = f"http://127.0.0.1:{args.port}/"
+    try:
+        server = HttpServer(("127.0.0.1", args.port), Handler)
+    except OSError:
+        if not is_our_instance(args.port):
+            parser.exit(
+                1, f"Cannot open local port {args.port}. Select another with --port.\n"
+            )
+        if not args.no_browser:
+            webbrowser.open(url)
+        print(url)
+        return
+    with server:
+        app = server.application = Service(args.data_dir)
+        app.initialize_demo_history()
+        server.verbose = args.verbose
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(url, flush=True)
+        if not args.no_browser:
+            threading.Timer(0.25, lambda: webbrowser.open(url)).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            app.close()
+
+
+if __name__ == "__main__":
+    main()

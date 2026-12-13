@@ -1,0 +1,250 @@
+"""Exercise backup and restore through the application's normal HTTP endpoints."""
+
+import http.client
+import io
+import json
+import tempfile
+import threading
+import unittest
+import zipfile
+from xml.etree import ElementTree as ET
+
+from app import Handler, HttpServer
+from configuration import digest
+from service import DEFAULT, Service
+
+
+def original(firmware="311"):
+    controller = ET.Element("Trovis_View_File")
+    header = ET.SubElement(controller, "Header")
+    ET.SubElement(header, "Database").text = "5573_1"
+    ET.SubElement(header, "Version").text = firmware
+    data = ET.SubElement(controller, "Data")
+    ET.SubElement(data, "ConsistentDataset").text = "True"
+    for key, value in [
+        (5, "21"),
+        (1130, "19.5"),
+        (1801, "000080FFFFFFFFFFFFFFFF03"),
+        (9999, "00ff"),
+        (2350, "2"),
+    ]:
+        param = ET.SubElement(controller, "Parameter")
+        ET.SubElement(param, "Item").text = str(key)
+        ET.SubElement(param, "Value").text = value
+        ET.SubElement(param, "StateEx").text = "device"
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("compressedData", ET.tostring(controller, encoding="utf-8"))
+    return stream.getvalue()
+
+
+class ConfigurationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.app = Service(self.tmp.name)
+        self.app.configure(dict(DEFAULT, pollSeconds=0, timeout=0.25))
+        self.server = HttpServer(("127.0.0.1", 0), Handler)
+        self.server.application = self.app
+        self.thread = threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.025},
+            daemon=True,
+        )
+        self.thread.start()
+        self.profile = {
+            key: self.app.cfg[key] for key in ("mode", "host", "port", "unit")
+        }
+        self.initial_read = self.job("/api/config/backup", {})
+        self.assertEqual(self.initial_read["status"], "done")
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.app.close()
+        self.tmp.cleanup()
+
+    def request(self, path, payload=None):
+        conn = http.client.HTTPConnection(
+            "127.0.0.1", self.server.server_port, timeout=4
+        )
+        try:
+            is_json = isinstance(payload, dict)
+            body = json.dumps(payload).encode() if is_json else payload
+            conn.request(
+                "GET" if body is None else "POST",
+                path,
+                body,
+                {
+                    "Content-Type": "application/json"
+                    if is_json
+                    else "application/octet-stream"
+                },
+            )
+            res = conn.getresponse()
+            return res.status, res.getheader("Content-Disposition"), res.read()
+        finally:
+            conn.close()
+
+    def api(self, path, payload=None, code=200):
+        status, _, body = self.request(path, payload)
+        self.assertEqual(status, code, body)
+        return json.loads(body)
+
+    def job(self, path, payload):
+        key = self.api(path, payload, 202)["id"]
+        self.app.q.join()
+        return self.api("/api/jobs/" + key)
+
+    def file(self, key=None):
+        status, filename, body = self.request(
+            "/api/config/files/" + (key or self.initial_read["id"])
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(".trovis-config.json", filename)
+        return json.loads(body)
+
+    def raw(self, key):
+        p = self.app.configuration.points[key]
+        return self.app.sim._data[p["kind"]][p["address"]]
+
+    def set_raw(self, key, value):
+        p = self.app.configuration.points[key]
+        self.app.sim._data[p["kind"]][p["address"]] = value
+
+    def preview(self, **payload):
+        job = self.job(
+            "/api/config/preview", dict(expectedProfile=self.profile, **payload)
+        )
+        self.assertEqual(job["status"], "done", job)
+        return job["id"], self.api("/api/config/previews/" + job["id"])
+
+    def restore(self, key, **options):
+        return dict(
+            previewId=key,
+            requestId="restore-" + key,
+            expectedProfile=self.profile,
+            **options,
+        )
+
+    def test_roundtrip_scalars_and_day_with_lost_confirmation(self):
+        doc = self.file()
+        self.assertEqual(len(doc["values"]), 465)
+        self.assertEqual(doc["missing"], {})
+        pc = "rk1.room.day"
+        hour = "week.hk1.mon.1"
+        self.set_raw(pc, 210)
+        self.set_raw(hour, 0xF000)
+        self.set_raw("week.hk1.mon.2", 0x000F)
+        key, result = self.preview(file=doc)
+        self.assertEqual(result["schedules"][0]["old"], [[420, 540]])
+        self.assertEqual(result["schedules"][0]["value"], [])
+        self.assertEqual(len(result["changes"]), 3)
+        # A lost acknowledgement on the six-word FC16 must not replay the write.
+        original_write = self.app.client.write_words
+
+        def drop_confirmation(*args):
+            self.app.sim.fault_next("lost_write_ack")
+            return original_write(*args)
+
+        from unittest.mock import patch
+
+        request = self.restore(key)
+        with patch.object(
+            self.app.client, "write_words", side_effect=drop_confirmation
+        ):
+            job = self.job("/api/config/restore", request)
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(self.api("/api/config/restore", request, 202)["id"], job["id"])
+        self.assertEqual(self.app.sim.writes, 2)
+        self.assertEqual(self.raw(pc), doc["values"][pc])
+        self.assertEqual(self.raw(hour), doc["values"][hour])
+        self.assertEqual(self.file(job["beforeBackupId"])["values"][pc], 210)
+
+    def test_conflict_after_preview_and_checksum_mismatch(self):
+        doc = self.file()
+        p = "rk1.room.day"
+        self.set_raw(p, 210)
+        key, plan = self.preview(file=doc)
+        self.assertEqual(len(plan["changes"]), 1)
+        self.set_raw(p, 220)
+        result = self.job("/api/config/restore", self.restore(key))
+        self.assertEqual(result["error"], "CONFIG_PREVIEW_STALE")
+        self.assertEqual(self.app.sim.writes, 0)
+        doc["values"][p] = 205
+        result = self.api(
+            "/api/config/preview", dict(file=doc, expectedProfile=self.profile), 400
+        )
+        self.assertEqual(result["error"], "CONFIG_FILE_INTEGRITY")
+
+    def test_older_catalogue_file_and_blocked_changes(self):
+        doc = self.file()
+        p = "rk1.room.day"
+        ro = "communication.station"
+        doc["fields"] = {key: doc["fields"][key] for key in (p, ro)}
+        doc["values"] = {p: 195, ro: 200}
+        doc["catalog"] = digest(doc["fields"])
+        del doc["sha256"]
+        doc["sha256"] = digest(doc)
+        key, plan = self.preview(file=doc)
+        self.assertEqual([x["id"] for x in plan["changes"]], [p])
+        self.assertTrue(
+            any(x["id"] == ro and x["reason"] == "READ_ONLY" for x in plan["blocked"])
+        )
+        self.assertEqual(
+            self.api("/api/config/restore", self.restore(key), 400)["error"],
+            "CONFIG_RESTORE_BLOCKED",
+        )
+        job = self.job("/api/config/restore", self.restore(key, skipBlocked=True))
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(self.raw(ro), 247)
+        self.assertEqual(self.raw(p), 195)
+
+    def test_partial_read_and_schedule_validation(self):
+        self.set_raw("week.hk1.mon.0", 0x0055)  # Four separate quarter-hour periods.
+        self.app.sim._data["holding"].pop(3499)
+        job = self.job("/api/config/backup", {})
+        self.assertEqual(job["status"], "partial")
+        doc = self.file(job["id"])
+        self.assertIn("holiday.1", doc["missing"])
+        self.set_raw("week.hk1.mon.0", 0)
+        self.set_raw("rk1.room.day", 210)
+        key, plan = self.preview(file=doc)
+        self.assertEqual(len(plan["changes"]), 1)
+        blocked = {item["id"]: item["reason"] for item in plan["blocked"]}
+        self.assertEqual(blocked["holiday.1"], "UNAVAILABLE")
+        self.assertEqual(blocked["week.hk1.mon.0"], "DEPENDENCY")
+        self.assertEqual(
+            self.api("/api/config/restore", self.restore(key), 400)["error"],
+            "CONFIG_RESTORE_BLOCKED",
+        )
+        self.assertEqual(self.app.sim.writes, 0)
+
+    def test_native_roundtrip_and_preview(self):
+        original_data = original()
+        site = self.api("/api/native-config")["site"]
+        native = self.api(
+            "/api/native-config?site=" + site + "&filename=sample.tro_55xx",
+            original_data,
+            201,
+        )
+        status, disposition, body = self.request(
+            "/api/native-config/" + native["id"] + "/file"
+        )
+        self.assertEqual((status, body), (200, original_data))
+        self.assertIn("sample.tro_55xx", disposition)
+        _, plan = self.preview(nativeId=native["id"])
+        self.assertEqual(plan["nativeOmitted"], 3)
+        self.assertEqual(plan["schedules"][0]["value"], [[345, 1350]])
+        self.assertEqual(self.app.sim.writes, 0)
+
+    def test_dynamic_limits_block_incompatible_hot_water_setpoint(self):
+        doc = self.file()
+        self.set_raw("dhw.setpoint.maximum", 450)
+        self.set_raw("hotwater.target", 420)
+        _, plan = self.preview(file=doc)
+        self.assertIn(
+            ("hotwater.target", "DEPENDENCY"),
+            [(x["id"], x["reason"]) for x in plan["blocked"]],
+        )
+        self.assertEqual(self.app.sim.writes, 0)

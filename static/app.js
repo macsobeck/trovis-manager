@@ -1,0 +1,1255 @@
+'use strict';
+const byId = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const dictionaries = {
+  language: ['Sprache', 'Language'],
+  overview: ['Übersicht', 'Overview'],
+  overviewTitle: ['Anlagenübersicht', 'Plant overview'],
+  parameters: ['Parameter', 'Parameters'],
+  records: ['Parametersätze', 'Snapshots'],
+  connection: ['Verbindung', 'Connection'],
+  profileLine: ['FW 3.11  /  Anlage 2.1', 'FW 3.11  /  System 2.1'],
+  readAll: ['Vollständig auslesen', 'Read all parameters'],
+  monitoring: ['Temperaturen', 'Temperatures'],
+  history: ['Temperaturverlauf', 'Temperature history'],
+  deviceValues: ['Reglerwerte', 'Controller values'],
+  onlyWritable: ['Nur schreibbare Parameter', 'Writable parameters only'],
+  review: ['Änderungen prüfen', 'Review changes'],
+  confirmation: ['Schreibauftrag', 'Write request'],
+  reviewTitle: ['Änderungen bestätigen', 'Confirm changes'],
+  back: ['Zurück', 'Back'],
+  send: ['Änderungen an Regler senden', 'Send changes to controller'],
+  savedSets: ['Lokale Parametersätze', 'Local snapshots'],
+  snapshotName: ['Name des Parametersatzes', 'Snapshot name'],
+  saveSnapshot: ['Aktuelle Werte speichern', 'Save current values'],
+  needTwo: ['Zum Vergleichen zwei Parametersätze speichern.', 'Save two snapshots to compare them.'],
+  setA: ['Ausgangsstand', 'Baseline'],
+  setB: ['Vergleichsstand', 'Comparison'],
+  compare: ['Vergleichen', 'Compare'],
+  profile: ['Verbindungsprofil', 'Connection profile'],
+  mode: ['Betriebsart', 'Operating mode'],
+  demo: ['Simulator', 'Simulator'],
+  host: ['Proxy-Host', 'Proxy host'],
+  port: ['TCP-Port', 'TCP port'],
+  unitId: ['Geräteadresse', 'Unit ID'],
+  timeout: ['Zeitlimit (s)', 'Timeout (s)'],
+  pollSeconds: ['Abfrageintervall (s, 0 = aus)', 'Polling interval (s, 0 = off)'],
+  saveProfile: ['Profil übernehmen', 'Apply profile'],
+  diagnostics: ['Diagnose', 'Diagnostics'],
+  jobs: ['Geräteaufträge', 'Device jobs'],
+  noJobs: ['Bisher keine Geräteaufträge.', 'No device jobs yet.'],
+  noReading: ['Noch kein Messwert', 'No reading yet'],
+  waiting: ['Verbindung ausstehend', 'Awaiting connection'],
+  connected: ['Verbindung bestätigt', 'Connection verified'],
+  offline: ['Verbindung unterbrochen', 'Connection unavailable'],
+  lastRead: ['Letzter Erfolg', 'Last successful read'],
+  stale: ['Veraltet', 'Stale'],
+  notRead: ['Noch nicht gelesen', 'Not read yet'],
+  read: ['Gelesen', 'Read'],
+  verified: ['Bestätigt', 'Verified'],
+  conflict: ['Konflikt', 'Conflict'],
+  unknown: ['Ausgang ungeklärt', 'Outcome unknown'],
+  failed: ['Fehlgeschlagen', 'Failed'],
+  pending: ['Ausstehend', 'Pending'],
+  skipped: ['Übersprungen', 'Skipped'],
+  queued: ['In Warteschlange', 'Queued'],
+  running: ['Läuft', 'Running'],
+  done: ['Abgeschlossen', 'Completed'],
+  partial: ['Teilweise abgeschlossen', 'Partially completed'],
+  error: ['Fehler', 'Error'],
+  readJob: ['Auslesen', 'Read'],
+  writeJob: ['Schreiben', 'Write'],
+  pollJob: ['Hintergrundabfrage', 'Background poll'],
+  requests: ['Anfragen', 'Requests'],
+  retries: ['Wiederholungen', 'Retries'],
+  reconnects: ['Neuaufbauten', 'Reconnects'],
+  timeouts: ['Zeitüberschreitungen', 'Timeouts'],
+  duration: ['Dauer', 'Duration'],
+  noHistory: ['Noch keine Temperaturmessungen in diesem Zeitraum.',
+    'No temperature samples in this period yet.'
+  ],
+  loadHistory: ['Verlauf wird geladen …', 'Loading history …'],
+  range: ['Zeitraum', 'Time window'],
+  noSeries: ['Mindestens eine Messreihe auswählen.', 'Select a temperature series.'],
+  service: ['Lokaler Dienst nicht erreichbar', 'Local service unavailable'],
+  requestError: ['Anfrage fehlgeschlagen', 'Request failed'],
+  submitted: ['Auftrag angelegt', 'Job submitted'],
+  saved: ['Gespeichert', 'Saved'],
+  changes: ['Änderungen', 'Changes'],
+  fieldError: ['Wertebereich oder Schrittweite prüfen.', 'Check the permitted range and increment.'],
+  old: ['Bisher', 'Previous'],
+  target: ['Gewünscht', 'Requested'],
+  actual: ['Gelesen', 'Read back'],
+  same: ['Die gespeicherten Werte sind identisch.', 'The saved values match.'],
+  missing: ['Fehlt', 'Missing'],
+  distinct: ['Zwei verschiedene Parametersätze wählen.', 'Select two different snapshots.'],
+  noWritable: ['Keine passenden Parameter im Profil.', 'No matching parameters in this profile.'],
+  on: ['Ein', 'On'],
+  off: ['Aus', 'Off'],
+  newValue: ['Neuer Wert', 'New value'],
+  changedProfile: ['Verbindungsprofil geändert. Bitte Werte erneut prüfen.',
+    'Connection profile changed. Please review values again.'
+  ],
+  noMetrics: ['Für dieses Profil sind noch keine Live-Messpunkte verfügbar.',
+    'Live measurements are not yet available for this profile.'
+  ],
+  details: ['Einzelwerte', 'Individual values'],
+  measured: ['Messstand', 'Reading as of'],
+  current: ['Reglerwert', 'Controller value'],
+  name: ['Parameter', 'Parameter'],
+  noData: ['Keine Werte verfügbar', 'No values available']
+};
+Object.assign(dictionaries, {
+  configFiles: ['Konfigurationsdateien', 'Configuration files'],
+  configBackup: ['Auslesen und Sicherung erstellen', 'Read configuration and create backup'],
+  configImport: ['Konfiguration wiederherstellen', 'Restore configuration'],
+  configFile: ['Sicherungsdatei (JSON)', 'Backup file (JSON)'],
+  configCheck: ['Mit Regler vergleichen', 'Compare with controller'],
+  configComparison: ['Vorschau der Wiederherstellung', 'Restore preview'],
+  configApply: ['Änderungen wiederherstellen', 'Apply configuration changes'],
+  configSkip: ['Ausgelassene und gesperrte Einträge akzeptieren. Nur die aufgeführten anwendbaren Änderungen schreiben.',
+    'Accept the omitted and blocked entries and write only the listed eligible changes.'],
+  configDownload: ['JSON herunterladen', 'Download JSON'],
+  configBackupEmpty: ['Für diese Verbindung liegt noch keine Sicherungsdatei vor.',
+    'No backup files for this connection yet.'],
+  configFilePartial: ['Teilsicherung', 'Partial backup'],
+  configProfileFields: ['Profilfelder', 'Profile fields'],
+  configStored: ['Gesichert', 'Saved'], configMissing: ['Fehlend', 'Missing'],
+  configMissingWhy: ['Fehlende Felder und Gründe', 'Missing fields and reasons'],
+  configLoading: ['Wird geladen …', 'Loading …'],
+  configOtherJob: ['Der laufende Konfigurationsauftrag muss zuerst abgeschlossen werden.', 'Wait for the current configuration job to finish.'],
+  configFileSource: ['Dateiquelle', 'Backup source'], configDestination: ['Ziel', 'Target'],
+  configFileValue: ['Wert in Datei', 'File value'], configDeviceValue: ['Wert am Regler', 'Controller value'],
+  configUnchanged: ['Unverändert', 'Unchanged'], configBlocked: ['Gesperrt', 'Blocked'],
+  configNativeOmitted: ['Ausgelassene Einträge der TROVIS-VIEW-Datei', 'Omitted TROVIS-VIEW entries'],
+  configReason: ['Grund', 'Reason'], configChanges: ['Anwendbare Änderungen', 'Eligible changes'],
+  configConfirm: ['Diese Änderungen jetzt an das angezeigte Ziel schreiben?', 'Write these changes to the displayed target now?'],
+  configNoApply: ['Diese Datei kann nicht wiederhergestellt werden.', 'This file cannot be restored.'],
+  configInvalidJson: ['Die Datei enthält kein gültiges JSON.', 'The file does not contain valid JSON.'],
+  configWait: ['Auftrag wird übermittelt …', 'Submitting request …'],
+  'config-backup': ['Konfiguration sichern', 'Configuration backup'],
+  'config-preview': ['Sicherung vergleichen', 'Backup comparison'],
+  'config-restore': ['Konfiguration wiederherstellen', 'Configuration restore'],
+  READ_ONLY: ['Schreibgeschütztes Feld', 'Read-only field'],
+  INVALID_VALUE: ['Ungültiger Wert', 'Invalid value'],
+  UNAVAILABLE: ['Wert nicht lesbar', 'Value unavailable'],
+  DEPENDENCY: ['Abhängige Einstellung verhindert das Schreiben', 'A dependent setting prevents writing'],
+  CONFIG_FILE_FORMAT: ['Unbekanntes Sicherungsformat.', 'Unrecognized backup format.'],
+  CONFIG_FILE_PROFILE: ['Die Sicherung gehört zu einem anderen Geräteprofil.', 'The backup belongs to a different controller profile.'],
+  CONFIG_FILE_SOURCE: ['Die Quelle dieser Sicherung passt nicht zum gewählten Ziel.', 'The backup source is incompatible with the selected target.'],
+  CONFIG_FILE_INTEGRITY: ['Die Integritätsprüfung der Datei ist fehlgeschlagen.', 'File integrity verification failed.'],
+  CONFIG_CATALOG_MISMATCH: ['Die Sicherung verwendet einen abweichenden Feldkatalog.', 'The backup uses a different field catalog.'],
+  CONFIG_FILE_INCOMPLETE: ['Die Sicherungsdatei enthält keine konsistente Liste ihrer Felder.', 'The backup file has an inconsistent list of fields.'],
+  CONFIG_FILE_VALUE: ['Die Datei enthält einen ungültigen Feldwert.', 'The file contains an invalid field value.'],
+  CONFIG_PREVIEW_EXPIRED: ['Die Vorschau ist abgelaufen. Die Datei erneut vergleichen.', 'This preview expired. Compare the file again.'],
+  CONFIG_PREVIEW_STALE: ['Der Reglerstand hat sich geändert. Die Datei erneut vergleichen.', 'The controller values changed. Compare the file again.'],
+  CONFIG_RESTORE_BLOCKED: ['Die Auswahl enthält gesperrte Einträge.', 'The selection contains blocked entries.'],
+  CONFIG_NO_CHANGES: ['Es liegen keine anwendbaren Änderungen vor.', 'There are no eligible changes.'],
+  CONFIG_POSTCHECK_DIFFERENCE: ['Die abschließende Prüfung meldet abweichende Werte. Details stehen im Auftrag.',
+    'Final verification found differences. See the job details.'],
+  configVerifyBaseline: ['Reglerstand und Sicherung vor der Wiederherstellung', 'Checking and backing up the current controller settings'],
+  configWriting: ['Änderungen werden übertragen', 'Writing the changes'],
+  configVerifyAfter: ['Ergebnis wird zurückgelesen', 'Verifying the result'],
+  configBeforeBackup: ['Sicherung vor der Wiederherstellung', 'Backup made before restoring'],
+  NATIVE_PROFILE_MISMATCH: ['Firmware, Anlage oder Datenbestand der Originaldatei passt nicht zum aktiven Profil.',
+    'The original file has a different firmware, system number or data consistency status.'],
+  NOT_FOUND: ['Eintrag nicht mehr verfügbar. Die Datei erneut vergleichen.', 'This record is no longer available. Compare the file again.']
+});
+Object.assign(dictionaries, {
+  quit: ['Lokalen Dienst beenden', 'Quit local service'],
+  confirmQuit: ['Lokalen Dienst für alle Tabs beenden?', 'Quit the local service for all tabs?'],
+  stopped: ['Dienst beendet. Zum Öffnen die Anwendung erneut starten.', 'Service stopped. Launch the application to open it again.'],
+  simulatedHistory: ['Simulierter Verlauf', 'Simulated history'],
+  unavailable: ['Nicht verfügbar', 'Unavailable'],
+  moreValues: ['Weitere Anlagenwerte', 'Additional plant readings'],
+  actuators: ['Speicher, Pumpen und Meldungen', 'Storage, pumps and alarms'],
+  lastComplete: ['Gespeichert wird der zuletzt vollständig gelesene Parametersatz.',
+    'Saves the most recent complete read.'
+  ],
+  PROFILE_CHANGED: ['Das Verbindungsprofil wurde geändert. Bitte den Schreibauftrag neu prüfen.',
+    'The connection profile changed. Review the write request again.'
+  ],
+  PROFILE_MISMATCH: ['Geräteprofil weicht ab', 'Controller profile mismatch'],
+  COMPLETE_READ_REQUIRED: ['Bitte erst einen vollständigen Lesevorgang abschließen.',
+    'Complete a full read first.'
+  ],
+  INVALID_PROFILE: ['Das Verbindungsprofil ist ungültig.', 'Invalid connection profile.'],
+  INVALID_TIMEOUT: ['Zeitlimit zwischen 0,1 und 30 Sekunden eingeben.',
+    'Enter a timeout between 0.1 and 30 seconds.'
+  ],
+  MINIMUM_POLL_5_SECONDS: ['Abfrageintervall auf mindestens 5 Sekunden oder 0 setzen.',
+    'Set polling to at least 5 seconds or 0.'
+  ],
+  JOB_ACTIVE: ['Vor dem Profilwechsel laufende Aufträge abschließen lassen.',
+    'Wait for active jobs to finish before changing the profile.'
+  ],
+  PARAMETER_NOT_WRITABLE: ['Dieser Parameter ist im aktiven Profil schreibgeschützt.',
+    'This parameter is read-only in the active profile.'
+  ],
+  READBACK_MISMATCH: ['Der gelesene Wert weicht vom Sollwert ab.',
+    'Readback differs from the requested value.'
+  ],
+  VALUE_OUT_OF_RANGE: ['Wert außerhalb des zulässigen Bereichs.', 'Value outside permitted range.'],
+  INVALID_STEP: ['Schrittweite prüfen.', 'Check the permitted increment.'],
+  QUEUE_FULL: ['Warteschlange voll. Bitte einen Auftrag abschließen lassen.',
+    'The queue is full. Wait for a job to finish.'
+  ],
+  SERVICE_RESTARTED: ['Der lokale Dienst wurde neu gestartet.', 'The local service restarted.']
+});
+const colors = ['#b95630', '#16766f', '#53669a', '#976490', '#76761c', '#346b88', '#92662e'];
+let language = (() => {
+  try {
+    return localStorage.getItem('trovis-language') === 'en' ? 'en' : 'de';
+  } catch {
+    return 'de';
+  }
+})();
+const t = key => dictionaries[key]?.[language === 'en' ? 1 : 0] || key;
+
+function deviceError(message) {
+  const identity = /^PROFILE_MISMATCH model=(\d+) system=(\d+) firmware=(\d+)$/.exec(message);
+  if (!identity) return t(message);
+  const [, model, systemWord, firmwareWord] = identity;
+  const system = (Number(systemWord) / 10).toFixed(1);
+  const firmware = (Number(firmwareWord) / 100).toFixed(2);
+  if (language === 'en') {
+    return `Controller profile mismatch. Reported model code ${model}, firmware ${firmware}, system ${system}. Expected model code 5573 or 55731, firmware 3.11, system 2.1.`;
+  }
+  return `Geräteprofil weicht ab. Gemeldet wurden Modellkennung ${model}, Firmware ${firmware} und Anlage ${system}. Erwartet werden Modellkennung 5573 oder 55731, Firmware 3.11 und Anlage 2.1.`;
+}
+let state = null,
+  page = 'overview',
+  hours = 24,
+  samples = [],
+  historyError = '',
+  historyEpoch = 0,
+  lastHistory = 0;
+let historyInterval = 0;
+let stateEpoch = 0,
+  refreshing = false,
+  profileKey = '',
+  paramKey = '',
+  snapKey = '',
+  compareData = null,
+  profileDirty = false;
+let drafts = new Map(),
+  reviewChanges = [],
+  writeToken = '',
+  sending = false,
+  readBusy = false;
+const disabledSeries = new Set(['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']);
+const el = (tag, cls, value) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (value !== undefined) e.textContent = value;
+  return e;
+};
+const label = p => p?.[language] || p?.id || '—';
+const point = id => state?.points?.find(p => p.id === id);
+const fmt = value => new Intl.NumberFormat(language, {
+  maximumFractionDigits: 4
+}).format(value);
+const dateTime = ts => ts ? new Date(ts * 1000).toLocaleString(language === 'de' ? 'de-DE' : 'en-GB', {
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+}) : '—';
+const shortTime = ts => new Date(ts * 1000).toLocaleTimeString(language === 'de' ? 'de-DE' : 'en-GB', {
+  hour: '2-digit',
+  minute: '2-digit'
+});
+const boolPoint = p => /bool|coil/i.test(p?.kind || '') && !p?.unit;
+
+function display(p, v, unit = true) {
+  if (v === null) return t('unavailable');
+  if (v === undefined || !Number.isFinite(Number(v))) return '—';
+  if (boolPoint(p)) return t(Number(v) ? 'on' : 'off');
+  return fmt(Number(v)) + (unit && p?.unit ? ' ' + p.unit : '');
+}
+
+function ageTag(row) {
+  if (!row?.ts) return t('notRead');
+  const stale = !state.connected || Date.now() / 1000 - row.ts > Math.max(120, 3 * (state.pollSeconds || 0));
+  return (stale ? t('stale') + ' · ' : '') + dateTime(row.ts);
+}
+async function api(path, body) {
+  const options = {
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json'
+    }
+  };
+  if (body !== undefined) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, options);
+  let result;
+  try {
+    result = await res.json();
+  } catch {
+    throw Error(t('requestError') + ' (HTTP ' + res.status + ')');
+  }
+  if (!res.ok) {
+    const error = Error(typeof result.error === 'string' ? deviceError(result.error) : (result.detail ||
+      t('requestError') + ' (HTTP ' + res.status + ')'));
+    error.status = res.status;
+    throw error;
+  }
+  return result;
+}
+
+function notice(msg, bad = false) {
+  const box = byId('message');
+  box.textContent = msg;
+  box.hidden = !msg;
+  box.classList.toggle('error', bad);
+}
+
+function route() {
+  const requested = location.hash.slice(1);
+  page = ['overview', 'parameters', 'records', 'connection'].includes(requested) ? requested : 'overview';
+  all('.page').forEach(section => {
+    section.hidden = section.id !== page;
+  });
+  all('[data-nav]').forEach(a => {
+    if (a.dataset.nav === page) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (state && page === 'overview') {
+    drawChart();
+    if (Date.now() - lastHistory > 15000) loadHistory();
+  }
+  if (state && page === 'parameters') renderParams();
+  if (state && page === 'records') updateConfigFiles();
+}
+
+function translate() {
+  document.documentElement.lang = language;
+  byId('language').value = language;
+  all('[data-t]').forEach(item => {
+    item.textContent = t(item.dataset.t);
+  });
+  byId('windows').setAttribute('aria-label', t('range'));
+  byId('chart').setAttribute('aria-label', t('history'));
+  paramKey = '';
+  snapKey = '';
+  if (state) {
+    renderState();
+    if (reviewChanges.length) renderReview();
+    if (compareData) renderComparison();
+    drawChart();
+  }
+}
+
+function presentState(s) {
+  const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit]);
+  if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
+  if (profileKey && profileKey !== next) {
+    drafts.clear();
+    cancelReview();
+    compareData = null;
+    byId('compareResults').replaceChildren();
+    samples = [];
+    historyEpoch++;
+    lastHistory = 0;
+    paramKey = '';
+    snapKey = '';
+    disabledSeries.clear();
+    for (const id of ['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']) disabledSeries.add(id);
+    notice(t('changedProfile'));
+  }
+  const changedConnection = profileKey !== next;
+  profileKey = next;
+  state = s;
+  if (changedConnection) loadConfigSession();
+  if (changedConnection) window.dispatchEvent(new CustomEvent('trovis-profile-changed',{detail:next}));
+  renderState();
+}
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  const epoch = ++stateEpoch;
+  try {
+    const s = await api('/api/state');
+    if (epoch !== stateEpoch) return;
+    byId('serviceError').hidden = true;
+    presentState(s);
+  } catch (e) {
+    const err = byId('serviceError');
+    err.textContent = t('service') + ' · ' + e.message;
+    err.hidden = false;
+    if (state) {
+      state.connected = false;
+      renderStatus();
+      renderMetrics();
+      if (page === 'parameters') renderParams();
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+function renderState() {
+  renderStatus();
+  renderMetrics();
+  if (page === 'parameters') renderParams();
+  renderJobs();
+  renderSnapshots();
+  if (page === 'records') updateConfigFiles();
+  if (!profileDirty) syncProfileForm();
+  if (page === 'overview' && Date.now() - lastHistory > 15000) loadHistory();
+}
+
+function renderStatus() {
+  byId('historySource').textContent = t(state.mode === 'demo' ? 'simulatedHistory' : 'monitoring');
+  const badge = byId('modeBadge');
+  badge.textContent = state.mode === 'demo' ? t('demo') : 'Modbus TCP';
+  badge.classList.toggle('proxy', state.mode === 'proxy');
+  const failed = !state.connected && (Boolean(state.lastSuccess) || state.jobs.some(j => ['partial', 'error']
+    .includes(j.status)));
+  const dot = byId('connectionDot');
+  dot.className = 'dot ' + (state.connected ? 'ok' : failed ? 'warn' : '');
+  byId('connectionStatus').textContent = t(state.connected ? 'connected' : failed ? 'offline' : 'waiting');
+  byId('lastRead').textContent = t('lastRead') + ' · ' + dateTime(state.lastSuccess);
+}
+const heatPoint = p => /°c|celsius/i.test(p.unit || '');
+const measureOrder = ['sensor.vf1', 'heating.flow.target', 'sensor.ruef1', 'sensor.af1', 'sensor.rf1',
+  'sensor.sf1', 'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'system.alarm'
+];
+
+function telemetry() {
+  return measureOrder.map(point).filter(Boolean);
+}
+
+function series() {
+  return telemetry().filter(heatPoint);
+}
+
+function renderMetrics() {
+  const points = telemetry();
+  const cards = points.map((p, i) => {
+    const row = state.values[p.id],
+      card = el('article', i < 4 ? 'metric mainmetric' : 'metric secondary');
+    card.style.setProperty('--tone', colors[i % colors.length]);
+    card.append(el('h3', '', label(p)));
+    const number = el('div', 'number', display(p, row?.v, false) + ' ');
+    if (row?.v === null) number.classList.add('notAvailable');
+    if (p.unit && row?.v != null) number.append(el('small', '', p.unit));
+    card.append(number, el('div', 'sub', ageTag(row)));
+    return card;
+  });
+  byId('metrics').replaceChildren(...(cards.length ? cards.slice(0, 4) : [el('p', 'muted', t('noMetrics'))]));
+  byId('readings').replaceChildren(...cards.slice(4));
+  byId('otherValues').hidden = cards.length <= 4;
+}
+
+function syncProfileForm() {
+  byId('mode').value = state.mode;
+  for (const k of ['host', 'port', 'unit', 'timeout']) byId(k).value = state.profile[k] ?? '';
+  byId('pollSeconds').value = state.pollSeconds;
+  toggleProxyFields();
+}
+
+function toggleProxyFields() {
+  const proxy = byId('mode').value === 'proxy';
+  for (const k of ['host', 'port', 'unit', 'timeout']) {
+    byId(k).disabled = !proxy;
+    byId(k).required = proxy;
+  }
+}
+async function submitProfile(e) {
+  e.preventDefault();
+  const mode = byId('mode').value;
+  const body = {
+    mode,
+    host: byId('host').value.trim(),
+    pollSeconds: Number(byId('pollSeconds').value)
+  };
+  for (const k of ['port', 'unit', 'timeout']) body[k] = Number(byId(k).value);
+  try {
+    await api('/api/profile', body);
+    profileDirty = false;
+    await refresh();
+    notice(t('saved'));
+  } catch (err) {
+    notice(err.message, true);
+  }
+}
+async function loadHistory() {
+  if (!state) return;
+  const epoch = ++historyEpoch;
+  lastHistory = Date.now();
+  try {
+    const data = await api('/api/history?hours=' + hours);
+    if (epoch !== historyEpoch) return;
+    samples = data.samples || [];
+    historyInterval = Number(data.interval) || 0;
+    historyError = '';
+  } catch (err) {
+    if (epoch !== historyEpoch) return;
+    samples = [];
+    historyError = err.message;
+  }
+  drawChart();
+}
+
+function drawChart() {
+  if (!state || page !== 'overview') return;
+  all('[data-hours]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === hours)));
+  const lines = series();
+  const nodes = lines.map((p, i) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(!disabledSeries.has(p.id)));
+    const s = el('span', 'swatch');
+    s.style.background = colors[measureOrder.indexOf(p.id) % colors.length];
+    b.append(s, document.createTextNode(label(p)));
+    b.onclick = () => {
+      if (disabledSeries.has(p.id)) disabledSeries.delete(p.id);
+      else disabledSeries.add(p.id);
+      drawChart();
+    };
+    return b;
+  });
+  byId('legend').replaceChildren(...nodes);
+  const c = byId('chart'),
+    rect = c.getBoundingClientRect();
+  if (!rect.width) return;
+  const w = Math.round(rect.width),
+    h = Math.round(rect.height),
+    dpr = window.devicePixelRatio || 1;
+  c.width = w * dpr;
+  c.height = h * dpr;
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const now = Date.now() / 1000,
+    start = now - hours * 3600,
+    rows = samples.filter(r => r.ts >= start && r.ts <= now + 1);
+  const visible = lines.filter(p => !disabledSeries.has(p.id));
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const p of visible)
+    for (const r of rows) {
+      const v = r.values[p.id];
+      if (Number.isFinite(v)) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+    }
+  const msg = byId('plotMessage');
+  msg.textContent = historyError || (!visible.length && lines.length ? t('noSeries') : !Number.isFinite(lo) ? t(
+    'noHistory') : '');
+  if (msg.textContent) return;
+  lo = Math.floor((lo - 1) / 5) * 5;
+  hi = Math.ceil((hi + 1) / 5) * 5;
+  const left = 42,
+    right = w - 12,
+    top = 12,
+    bottom = h - 28;
+  const x = ts => left + (ts - start) / (now - start) * (right - left),
+    y = v => bottom - (v - lo) / (hi - lo) * (bottom - top);
+  ctx.font = '12px system-ui';
+  ctx.lineWidth = 1;
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 5; i++) {
+    const val = lo + (hi - lo) * i / 4,
+      pos = y(val);
+    ctx.strokeStyle = '#d9dfd6';
+    ctx.fillStyle = '#596860';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmt(val) + '°', left - 7, pos);
+    ctx.beginPath();
+    ctx.moveTo(left, pos);
+    ctx.lineTo(right, pos);
+    ctx.stroke();
+  }
+  const ticks = w < 450 ? 3 : 5;
+  for (let i = 0; i < ticks; i++) {
+    const ts = start + (now - start) * i / (ticks - 1);
+    ctx.textAlign = i === ticks - 1 ? 'right' : i === 0 ? 'left' : 'center';
+    const date = new Date(ts * 1000);
+    const axis = hours > 24 ? date.toLocaleDateString(language, {
+      day: '2-digit',
+      month: '2-digit'
+    }) + ' ' + shortTime(ts) : shortTime(ts);
+    ctx.fillText(axis, x(ts), bottom + 16);
+  }
+  const sampleCadence = Math.max(historyInterval, state.pollSeconds || 0, state.mode === 'demo' ? 60 : 0);
+  const maxGap = Math.max(sampleCadence * 2.5, 20);
+  visible.forEach(p => {
+    ctx.strokeStyle = ctx.fillStyle = colors[measureOrder.indexOf(p.id) % colors.length];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const isolated = [];
+    let previous = null;
+    for (const r of rows) {
+      const v = r.values[p.id];
+      if (!Number.isFinite(v)) {
+        previous = null;
+        continue;
+      }
+      if (previous === null || r.ts - previous > maxGap) {
+        ctx.moveTo(x(r.ts), y(v));
+        isolated.push(r);
+      } else ctx.lineTo(x(r.ts), y(v));
+      previous = r.ts;
+    }
+    ctx.stroke();
+    {
+      for (const r of rows.length <= 250 ? rows : isolated) {
+        const v = r.values[p.id];
+        if (Number.isFinite(v)) {
+          ctx.beginPath();
+          ctx.arc(x(r.ts), y(v), 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  });
+}
+
+function writable(p) {
+  return p.write && (state.mode === 'demo' || (p.live !== false && p.liveWrite !== false));
+}
+
+function renderParams() {
+  const show = state.points.filter(p => !byId('onlyWritable').checked || writable(p));
+  const signature = JSON.stringify([language, state.mode, show.map(p => [p.id, writable(p)])]);
+  if (signature !== paramKey) {
+    const fragment = document.createDocumentFragment(),
+      groups = new Map();
+    for (const p of show) {
+      const g = p.group || '';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(p);
+    }
+    for (const [g, list] of groups) {
+      if (g) {
+        const known = {
+          'identity': ['Gerät', 'Device'],
+          'measurements': ['Messwerte', 'Measurements'],
+          'temperatures': ['Temperaturen', 'Temperatures'],
+          'configuration': ['Konfiguration', 'Configuration'],
+          'parameters': ['Parameter', 'Parameters'],
+          'status': ['Status', 'Status'],
+          'heating': ['Heizkreis', 'Heating circuit'],
+          'dhw': ['Trinkwarmwasser', 'Domestic hot water'],
+          'hotwater': ['Trinkwarmwasser', 'Domestic hot water'],
+          'settings': ['Einstellungen', 'Settings'],
+          'system': ['Anlage', 'System']
+        };
+        fragment.append(el('h3', 'group', known[String(g).toLowerCase()]?.[language === 'en' ? 1 : 0] || g));
+      }
+      for (const p of list) {
+        const row = el('div', 'paramrow');
+        row.dataset.id = p.id;
+        const name = el('div', '', label(p));
+        const address = p.reference || ((p.kind === 'holding' ? 'HR' : 'Coil') + ' · PDU ' + p.address);
+        name.append(el('small', 'meta', address));
+        row.append(name, el('div', 'paramvalue'));
+        if (writable(p)) {
+          const input = el('input');
+          input.dataset.id = p.id;
+          input.type = 'number';
+          input.inputMode = 'decimal';
+          input.step = p.step || p.scale || 'any';
+          if (p.min !== undefined) input.min = p.min;
+          if (p.max !== undefined) input.max = p.max;
+          input.setAttribute('aria-label', label(p) + ' · ' + t('newValue'));
+          input.setAttribute('autocomplete', 'off');
+          input.value = drafts.get(p.id)?.text || '';
+          input.addEventListener('input', () => {
+            if (sending) return;
+            cancelReview();
+            const old = drafts.has(p.id) ? drafts.get(p.id).old : state.values[p.id]?.v;
+            if (!input.value && !input.validity.badInput) drafts.delete(p.id);
+            else drafts.set(p.id, {
+              old,
+              text: input.value,
+              invalid: !input.validity.valid
+            });
+            updateCount();
+          });
+          row.append(input);
+        } else row.append(el('span'));
+        fragment.append(row);
+      }
+    }
+    if (!show.length) fragment.append(el('p', 'muted', t('noWritable')));
+    byId('params').replaceChildren(fragment);
+    paramKey = signature;
+  }
+  for (const row of all('.paramrow')) {
+    const p = point(row.dataset.id),
+      current = state.values[p.id],
+      value = row.querySelector('.paramvalue');
+    value.replaceChildren(document.createTextNode(display(p, current?.v)), el('small', 'meta', ageTag(
+    current)));
+    const input = row.querySelector('input');
+    if (input) {
+      input.disabled = !current || current.v === null || sending;
+      input.placeholder = '—';
+    }
+  }
+  updateCount();
+}
+
+function changes() {
+  const result = [];
+  for (const [id, draft] of drafts) {
+    const p = point(id);
+    if (!p || !writable(p)) continue;
+    const value = Number(draft.text);
+    if (draft.invalid || !draft.text || !Number.isFinite(value) || !Number.isFinite(draft.old)) throw Error(
+      label(p) + ' · ' + t('fieldError'));
+    if (value !== draft.old) result.push({
+      id,
+      old: draft.old,
+      value
+    });
+  }
+  return result;
+}
+
+function updateCount() {
+  const count = drafts.size;
+  byId('changeCount').textContent = count + ' ' + t('changes');
+  byId('review').disabled = !count || sending;
+}
+
+function cancelReview() {
+  reviewChanges = [];
+  writeToken = '';
+  byId('reviewPanel').hidden = true;
+}
+
+function beginReview() {
+  try {
+    const items = changes();
+    if (!items.length) {
+      notice('0 ' + t('changes'));
+      return;
+    }
+    reviewChanges = items;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    writeToken = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+    renderReview();
+    byId('reviewPanel').scrollIntoView({
+      block: 'center'
+    });
+  } catch (e) {
+    notice(e.message, true);
+  }
+}
+
+function renderReview() {
+  byId('reviewPanel').hidden = false;
+  byId('reviewRows').replaceChildren(...reviewChanges.map(item => {
+    const p = point(item.id),
+      row = el('div', 'diffrow');
+    row.append(el('strong', '', label(p)), el('span', '', t('old') + ' · ' + display(p, item.old)), el(
+      'span', '', t('target') + ' · ' + display(p, item.value)));
+    return row;
+  }));
+}
+async function sendWrite() {
+  if (sending || !reviewChanges.length) return;
+  sending = true;
+  byId('send').disabled = true;
+  byId('cancel').disabled = true;
+  renderParams();
+  try {
+    const {
+      host,
+      port,
+      unit
+    } = state.profile;
+    const expectedProfile = {
+      mode: state.mode,
+      host,
+      port,
+      unit
+    };
+    const job = await api('/api/write', {
+      changes: reviewChanges,
+      requestId: writeToken,
+      expectedProfile
+    });
+    drafts.clear();
+    cancelReview();
+    paramKey = '';
+    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    await refresh();
+  } catch (e) {
+    notice(e.message, true);
+  } finally {
+    sending = false;
+    byId('send').disabled = false;
+    byId('cancel').disabled = false;
+    if (state) renderParams();
+  }
+}
+async function readAll() {
+  if (readBusy) return;
+  readBusy = true;
+  all('.read').forEach(b => b.disabled = true);
+  try {
+    const job = await api('/api/read', {});
+    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    await refresh();
+    lastHistory = 0;
+  } catch (e) {
+    notice(e.message, true);
+  } finally {
+    readBusy = false;
+    all('.read').forEach(b => b.disabled = false);
+  }
+}
+let jobKey = '';
+
+function renderJobs() {
+  const next = JSON.stringify([language, state.jobs]);
+  if (next === jobKey) return;
+  jobKey = next;
+  const container = byId('jobs'),
+    open = new Set([...container.querySelectorAll('details[open]')].map(e => e.dataset.id));
+  const jobs = state.jobs || [];
+  const items = jobs.map(job => {
+    const d = el('details');
+    d.dataset.id = job.id;
+    d.open = open.has(job.id);
+    const s = el('summary'),
+      r = el('span', 'jobrow');
+    const typeLabel = {read: 'readJob', write: 'writeJob', poll: 'pollJob'}[job.type] || job.type;
+    r.append(el('strong', '', t(typeLabel)), el('span', 'status ' + (['partial', 'error'].includes(job.status) ? 'bad' : ''), t(
+      job.status)), el('span', 'sub', job.done + ' / ' + job.total), el('span', 'sub', dateTime(job
+      .started || job.ended)));
+    s.append(r);
+    if (job.error?.startsWith('PROFILE_MISMATCH')) {
+      r.append(el('strong', 'stale', t('PROFILE_MISMATCH')));
+    }
+    d.append(s);
+    const body = el('div', 'jobdetails');
+    body.append(el('p', '', job.id));
+    const metrics = job.metrics || {};
+    body.append(el('p', '', ['requests', 'retries', 'timeouts', 'reconnects', 'duration'].filter(k =>
+      metrics[k] !== undefined).map(k => t(k) + ' ' + fmt(metrics[k]) + (k === 'duration' ? ' s' :
+      '')).join(' · ')));
+    if (job.error) body.append(el('p', 'stale', deviceError(job.error)));
+    if (job.beforeBackupId) {
+      const backup=el('a','',t('configBeforeBackup'));
+      backup.href='/api/config/files/'+encodeURIComponent(job.beforeBackupId);
+      backup.download='';
+      body.append(backup);
+    }
+    for (const entry of job.log || []) {
+      const address=entry.address === undefined ? entry.point : entry.address+' × '+entry.count;
+      body.append(el('p', 'stale', [dateTime(entry.ts), entry.phase, entry.kind, address, deviceError(entry.error)].filter(Boolean).join(' · ')));
+    }
+    const ul = el('ul');
+    for (const rr of job.results || []) {
+      const p = point(rr.id) || (rr[language] ? rr : null);
+      const info = [p ? label(p) : rr.id, t(rr.state)];
+      for (const [k, key] of [
+          ['old', 'old'],
+          ['target', 'target'],
+          ['value', 'actual']
+        ])
+        if (rr[k] !== undefined) info.push(t(key) + ' ' + display(p, rr[k]));
+      if (rr.error) info.push(deviceError(rr.error));
+      ul.append(el('li', '', info.join(' · ')));
+    }
+    body.append(ul);
+    d.append(body);
+    return d;
+  });
+  const focused = document.activeElement?.closest?.('#jobs details')?.dataset.id;
+  container.replaceChildren(...(items.length ? items : [el('p', 'muted', t('noJobs'))]));
+  if (focused) items.find(e => e.dataset.id === focused)?.querySelector('summary')?.focus({
+    preventScroll: true
+  });
+}
+
+function renderSnapshots() {
+  const sets = state.snapshots || [];
+  byId('snapshotForm').querySelector('button').disabled = !state.connected || !state.lastSuccess;
+  const enough = sets.length >= 2;
+  byId('snapEmpty').hidden = enough;
+  byId('compareForm').hidden = !enough;
+  const key = JSON.stringify([language, sets]);
+  if (snapKey === key) return;
+  snapKey = key;
+  for (const [id, index] of [
+      ['setA', 1],
+      ['setB', 0]
+    ]) {
+    const select = byId(id),
+      was = select.value;
+    select.replaceChildren(...sets.map(s => {
+      const o = el('option', '', s.name + ' · ' + dateTime(s.ts));
+      o.value = s.id;
+      return o;
+    }));
+    if (sets.some(s => s.id === was)) select.value = was;
+    else if (sets[index]) select.value = sets[index].id;
+  }
+  if (enough && byId('setA').value === byId('setB').value) {
+    byId('setA').value = sets[1].id;
+    byId('setB').value = sets[0].id;
+  }
+}
+async function saveSnapshot(e) {
+  e.preventDefault();
+  const name = byId('snapshotName').value.trim();
+  if (!name) return;
+  try {
+    await api('/api/snapshots', {
+      name
+    });
+    byId('snapshotName').value = '';
+    notice(t('saved'));
+    await refresh();
+  } catch (err) {
+    notice(err.message, true);
+  }
+}
+async function compareSnapshots(e) {
+  e.preventDefault();
+  const a = byId('setA').value,
+    b = byId('setB').value,
+    context = profileKey;
+  if (a === b) {
+    notice(t('distinct'), true);
+    return;
+  }
+  try {
+    const data = await Promise.all([a, b].map(id => api('/api/snapshots/' + encodeURIComponent(id))));
+    if (context === profileKey) {
+      compareData = data;
+      renderComparison();
+    }
+  } catch (err) {
+    notice(err.message, true);
+  }
+}
+
+function renderComparison() {
+  const [a, b] = compareData;
+  const values = [a.values, b.values];
+  const ids = new Set([...Object.keys(a.values), ...Object.keys(b.values)]);
+  const rows = [];
+  for (const id of ids) {
+    const [prior, next] = values.map(v => v[id]);
+    if (prior === next) continue;
+    const p = point(id),
+      row = el('div', 'diffrow');
+    row.append(el('strong', '', p ? label(p) : id), ...[prior, next].map(v => el('span', '', v === undefined ?
+      t('missing') : display(p, v))));
+    rows.push(row);
+  }
+  if (rows.length) {
+    const header = el('div', 'diffrow');
+    header.append(el('strong', '', t('name')), el('strong', '', a.name), el('strong', '', b.name));
+    rows.unshift(header);
+  }
+  byId('compareResults').replaceChildren(...(rows.length ? rows : [el('p', 'muted', t('same'))]));
+}
+// A tab remembers the current job ID; the service owns the file and executes each device operation.
+let configJob = null, configCatalogKey = '', configViewKey = '';
+function configTarget() {
+  const {host, port, unit} = state.profile;
+  return {mode: state.mode, host, port, unit};
+}
+function targetName() {
+  return state.mode === 'demo' ? t('demo') : state.profile.host + ':' + state.profile.port + ' · ' + t('unitId') + ' ' + state.profile.unit;
+}
+function rememberConfigJob() {
+  const key = 'trovis-config-job/' + profileKey;
+  try {
+    if (configJob?.id) sessionStorage.setItem(key, JSON.stringify({
+      id: configJob.id, type: configJob.type, file: configJob.file, requestId: configJob.requestId
+    }));
+    else sessionStorage.removeItem(key);
+  } catch {}
+}
+function loadConfigSession() {
+  configJob = null;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem('trovis-config-job/' + profileKey));
+    if (stored?.id && ['config-backup','config-preview','config-restore'].includes(stored.type)) {
+      configJob = {...stored, status:'queued'};
+    }
+  } catch {}
+  configCatalogKey = ''; configViewKey = '';
+  byId('configFile').value = '';
+  byId('skipBlocked').checked = false;
+}
+function configPending() {
+  return configJob && ['submitting','queued','running'].includes(configJob.status);
+}
+function updateConfigFiles() {
+  renderConfig();
+  const op = configJob;
+  if (!op?.id || !configPending() || op.polling) return;
+  op.polling = true;
+  (async () => {
+    try {
+      const current = await api('/api/jobs/' + encodeURIComponent(op.id));
+      if (configJob !== op) return;
+      if (op.type === 'config-preview' && current.status === 'done') {
+        const preview = await api('/api/config/previews/' + encodeURIComponent(op.id));
+        if (configJob !== op) return;
+        op.preview = preview;
+      }
+      Object.assign(op, {status: current.status, done: current.done, total: current.total, error: current.error || '',
+        phase:current.phase,captureDone:current.captureDone,captureTotal:current.captureTotal});
+    } catch (error) {
+      if (configJob !== op) return;
+      op.error = error.message;
+      // When a restarted service has discarded a preview, allow a new comparison.
+      if (error.status >= 400 && error.status < 500) op.status = 'error';
+    } finally {
+      op.polling = false;
+      if (configJob === op) renderConfig();
+    }
+  })();
+}
+async function submitConfig(type, endpoint, payload, fileName) {
+  const previous = configJob;
+  const op = {type, file:fileName || '', status:'submitting'};
+  configJob = op;
+  byId('skipBlocked').checked = false;
+  renderConfig();
+  try {
+    const job = await api(endpoint, payload);
+    if (configJob !== op) return;
+    op.id = job.id; op.status = 'queued';
+    rememberConfigJob();
+    updateConfigFiles();
+    await refresh();
+  } catch (error) {
+    if (configJob !== op) return;
+    if (type === 'config-restore' && previous?.preview && (!error.status || error.status >= 500)) {
+      // Reusing the same request ID makes a retry safe if the response was lost.
+      configJob = previous;
+      previous.error = error.message;
+      renderConfig();
+      return;
+    }
+    op.status = 'error'; op.error = error.message;
+    renderConfig();
+  }
+}
+function renderConfig() {
+  if (!state) return;
+  const op = configJob, pending = Boolean(configPending());
+  const scope = state.configCoverage;
+  byId('configScope').textContent = [scope?.[language], scope?.count === undefined ? '' : (t('configProfileFields') + ' · ' + fmt(scope.count)), t('configDestination') + ' · ' + targetName()].filter(Boolean).join('  /  ');
+  byId('backupConfig').disabled = pending;
+  byId('configFile').disabled = pending;
+  byId('previewConfig').disabled = pending || !byId('configFile').files.length;
+  const capture = pending && op?.phase && op.phase!=='configWriting';
+  const status = !op ? '' : [t(op.type), op.file, op.status === 'submitting' ? t('configWait') : t(op.status),
+    pending && op.phase && t(op.phase),
+    capture ? op.captureDone + ' / ' + op.captureTotal : Number.isInteger(op.total) ? op.done + ' / ' + op.total : '',
+    op.error && deviceError(op.error)].filter(Boolean).join(' · ');
+  for (const [id, backup] of [['backupStatus', true], ['configStatus', false]]) {
+    const box = byId(id), line = (op?.type === 'config-backup') === backup ? status : '';
+    if (box.textContent !== line) box.textContent = line;
+    box.classList.toggle('bad', Boolean(line && (op?.error || ['partial','error'].includes(op?.status))));
+  }
+  const files = state.configBackups || [], catalog = JSON.stringify([language, files]);
+  if (configCatalogKey !== catalog) {
+    configCatalogKey = catalog;
+    const rows = files.map(item => {
+      const row = el('div', 'backup-row'), meta = el('div','backup-meta');
+      meta.append(el('strong','',dateTime(item.ts)), el('span','pill',item.mode === 'demo' ? t('demo') : 'Modbus TCP'));
+      if (!item.complete) meta.append(el('strong','config-omitted',t('configFilePartial')));
+      meta.append(el('span','muted',t('configStored') + ' ' + fmt(item.count) + ' · ' + t('configMissing') + ' ' + fmt(item.missingCount)));
+      const download = el('a','',t('configDownload'));
+      download.href = '/api/config/files/' + encodeURIComponent(item.id);
+      download.download = '';
+      row.append(meta, download);
+      if (item.missingCount > 0) row.append(missingDetails(item));
+      return row;
+    });
+    byId('backupFiles').replaceChildren(...(rows.length ? rows : [el('p','muted',t('configBackupEmpty'))]));
+  }
+  const preview = op?.preview;
+  byId('configPreview').hidden = !preview;
+  if (!preview) {configViewKey = '';return;}
+  const changes = preview.changes || [], blocked = preview.blocked || [];
+  const key = JSON.stringify([language, op.id]);
+  if (configViewKey !== key) {
+    configViewKey = key;
+    const source = {demo:t('demo'), proxy:'Modbus TCP', native:'TROVIS-VIEW'}[preview.sourceMode] || preview.sourceMode;
+    byId('configSource').textContent = [op.file, t('configFileSource') + ' · ' + source, t('configDestination') + ' · ' + targetName()].filter(Boolean).join('  /  ');
+    const displayChanges = [...(preview.schedules || []), ...changes.filter(item=>!item.writeGroup)];
+    const counts = [t('configChanges') + ' ' + displayChanges.length, t('configUnchanged') + ' ' + preview.unchanged, t('configBlocked') + ' ' + blocked.length];
+    const coverage = language === 'en' ? (preview.coverageEn || preview.coverage) : preview.coverage;
+    if (coverage) counts.push(coverage);
+    if (preview.nativeOmitted > 0) counts.push(t('configNativeOmitted') + ' ' + fmt(preview.nativeOmitted));
+    if (preview.canRestore === false && (changes.length || blocked.length)) counts.push(t('configNoApply'));
+    byId('configSummary').textContent = counts.join(' · ');
+    const content = [];
+    if (displayChanges.length) content.push(configTable(displayChanges,false));
+    if (blocked.length) {
+      const detail = el('details');detail.open = true;
+      detail.append(el('summary','config-omitted',t('configBlocked')+' · '+blocked.length),configTable(blocked,true));
+      content.push(detail);
+    }
+    byId('configDifferences').replaceChildren(...content);
+  }
+  const omissions = blocked.length > 0 || preview.nativeOmitted > 0;
+  const partialChoice = omissions && changes.length > 0 && preview.canRestore !== false;
+  byId('skipBlockedLabel').hidden = !partialChoice;
+  byId('applyConfig').disabled = pending || !changes.length || preview.canRestore === false || (omissions && !byId('skipBlocked').checked);
+}
+function missingDetails(item) {
+  const details = el('details','missing-details'), info = el('div','muted');
+  details.append(el('summary','',t('configMissingWhy')),info);
+  let fetched = false;
+  details.ontoggle = async () => {
+    if (!details.open || fetched) return;
+    fetched = true;
+    info.textContent = t('configLoading');
+    try {
+      const doc = await api('/api/config/files/' + encodeURIComponent(item.id));
+      const reasons = Object.entries(doc.missing || {}).map(([id, reason])=>el('li','', (doc.missingFields?.[id]?.[language] || point(id)?.[language] || id) + ' · ' + deviceError(String(reason))));
+      const ul=el('ul');ul.append(...reasons);info.replaceChildren(ul);
+    } catch (error) {
+      info.textContent=error.message;fetched=false;
+    }
+  };
+  return details;
+}
+function configTable(items, blocked) {
+  const wrapper = el('div','config-table-wrap'), table = el('table','config-table'), head = table.createTHead().insertRow();
+  const columns = ['name','configDeviceValue','configFileValue'];
+  if (blocked) columns.push('configReason');
+  for (const key of columns) {
+    const th = el('th','',t(key));th.scope = 'col';head.append(th);
+  }
+  const body = table.createTBody();
+  for (const item of items) {
+    const row = body.insertRow(), name = el('th','',label(item));name.scope='row';row.append(name);
+    for (const v of [item.old,item.value]) {
+      const hhmm = minute => String(Math.floor(minute/60)).padStart(2,'0') + ':' + String(minute%60).padStart(2,'0');
+      const text = Array.isArray(v)
+        ? v.map(([start,end])=>hhmm(start)+'–'+hhmm(end)).join(', ') || '—'
+        : v == null ? t('missing') : (typeof v === 'number' ? fmt(v) : String(v)) + (item.unit ? ' '+item.unit : '');
+      row.append(el('td','',text));
+    }
+    if (blocked) row.append(el('td','config-omitted',deviceError(item.reason || 'UNAVAILABLE')));
+  }
+  wrapper.append(table);return wrapper;
+}
+byId('backupConfig').onclick = () => {
+  if (state && !configPending()) submitConfig('config-backup','/api/config/backup', {});
+};
+byId('configFile').onchange = () => {
+  configJob = null;rememberConfigJob();byId('skipBlocked').checked = false;
+  renderConfig();
+};
+byId('configFileForm').onsubmit = async event => {
+  event.preventDefault();
+  const file = byId('configFile').files[0];
+  if (!file || !state || configPending()) return;
+  const capturedProfile = profileKey, expectedProfile = configTarget();
+  const loading = {type:'config-preview',file:file.name,status:'submitting'};
+  configJob = loading;renderConfig();
+  let contents;
+  try {contents = JSON.parse((await file.text()).replace(/^\uFEFF/,''));}
+  catch {if (configJob===loading) {loading.status='error';loading.error='configInvalidJson';renderConfig();}return;}
+  if (capturedProfile === profileKey && configJob===loading) {
+    await submitConfig('config-preview','/api/config/preview',{file:contents,expectedProfile},file.name);
+  }
+};
+window.addEventListener('trovis-native-preview', event => {
+  const nativeId = event.detail?.nativeId;
+  if (!state || typeof nativeId !== 'string' || !nativeId) return;
+  if (configPending()) {notice(t('configOtherJob'), true);return;}
+  location.hash = 'records';
+  byId('configImportPanel').scrollIntoView({block:'start'});
+  submitConfig('config-preview','/api/config/preview',{nativeId,expectedProfile:configTarget()},event.detail.name || 'TROVIS-VIEW');
+});
+byId('skipBlocked').onchange = renderConfig;
+byId('applyConfig').onclick = async () => {
+  const op=configJob;
+  if (!op?.preview || byId('applyConfig').disabled) return;
+  const skipBlocked=(op.preview.blocked.length>0 || op.preview.nativeOmitted>0) && byId('skipBlocked').checked;
+  const operations=op.preview.changes.filter(item=>!item.writeGroup).length+(op.preview.schedules?.length || 0);
+  let fields=t('configChanges')+' '+operations+' · '+t('configBlocked')+' '+op.preview.blocked.length;
+  if (op.preview.nativeOmitted>0) fields+=' · '+t('configNativeOmitted')+' '+fmt(op.preview.nativeOmitted);
+  if (!window.confirm([t('configConfirm'),targetName(),fields].join('\n'))) return;
+  if (!op.requestId) {
+    op.requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    rememberConfigJob();
+  }
+  const payload={previewId:op.id,requestId:op.requestId,expectedProfile:configTarget()};
+  if (skipBlocked) payload.skipBlocked=true;
+  await submitConfig('config-restore','/api/config/restore',payload,op.file);
+};
+byId('language').onchange = e => {
+  notice('');
+  language = e.target.value;
+  try {
+    localStorage.setItem('trovis-language', language);
+  } catch {}
+  translate();
+};
+all('.read').forEach(b => b.onclick = readAll);
+all('[data-hours]').forEach(b => b.onclick = () => {
+  hours = Number(b.dataset.hours);
+  samples = [];
+  historyError = t('loadHistory');
+  drawChart();
+  loadHistory();
+});
+byId('onlyWritable').onchange = renderParams;
+byId('review').onclick = beginReview;
+byId('cancel').onclick = cancelReview;
+byId('send').onclick = sendWrite;
+byId('snapshotForm').onsubmit = saveSnapshot;
+byId('compareForm').onsubmit = compareSnapshots;
+for (const id of ['setA', 'setB']) byId(id).onchange = () => {
+  compareData = null;
+  byId('compareResults').replaceChildren();
+};
+byId('mode').onchange = () => {
+  profileDirty = true;
+  toggleProxyFields();
+};
+byId('profileForm').oninput = () => {
+  profileDirty = true;
+};
+byId('profileForm').onsubmit = submitProfile;
+byId('quit').onclick = async () => {
+  if (!window.confirm(t('confirmQuit'))) return;
+  try {
+    await api('/api/quit', {});
+    clearInterval(pollTimer);
+    document.querySelectorAll('main, .navwrap').forEach(section => { section.hidden = true; });
+    document.body.append(el('main', 'frame', t('stopped')));
+  } catch (error) {
+    notice(error.message, true);
+  }
+};
+window.addEventListener('hashchange', route);
+window.addEventListener('resize', drawChart);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    refresh();
+    if (page === 'overview') loadHistory();
+  }
+});
+translate();
+route();
+refresh();
+const pollTimer = setInterval(() => {
+  if (!document.hidden) refresh();
+}, 2000);
