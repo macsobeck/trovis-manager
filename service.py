@@ -9,6 +9,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from itertools import groupby
 from pathlib import Path
 
 from controllers import CONTROLLERS, DEFAULT_CONTROLLER, load_controller
@@ -153,7 +154,11 @@ class Service:
         self.controller, self.document = load_controller(self.cfg["controller"])
         self.points = {p["id"]: p for p in self.document["points"]}
         self.configuration = ConfigurationStore(self, BASE / self.controller["catalog"])
-        self.all_points = {**self.points, **self.configuration.points}
+        self.all_points = {
+            **self.configuration.parameters,
+            **self.points,
+            **self.configuration.points,
+        }
 
     def _restore_writes(self):
         rows = self.db.execute(
@@ -209,6 +214,7 @@ class Service:
         return bool(
             point
             and point["write"]
+            and not point.get("writeGroup")
             and not point.get("manualRestore")
             and (
                 self.cfg["mode"] == "demo"
@@ -384,30 +390,9 @@ class Service:
                 ),
             )
             if include_parameters:
-                parameters = self._active_parameters()
-                fields = (
-                    "id",
-                    "de",
-                    "en",
-                    "group",
-                    "kind",
-                    "unit",
-                    "reference",
-                    "min",
-                    "max",
-                    "step",
-                    "scale",
+                data.update(
+                    self.configuration.parameter_view(self._active_parameters(), values)
                 )
-                data["parameterPoints"] = [
-                    dict(
-                        {key: p[key] for key in fields if key in p},
-                        write=self._parameter_writable(p),
-                    )
-                    for p in parameters
-                ]
-                data["parameterValues"] = {
-                    p["id"]: values[p["id"]] for p in parameters if p["id"] in values
-                }
             return data
 
     def history(self, hours):
@@ -532,6 +517,8 @@ class Service:
                     self.all_points
                 ):
                     raise ValueError("INVALID_CHANGES")
+                if op == "write":
+                    changes = self.configuration.expand_direct_changes(changes)
                 ids = set()
                 for change in changes:
                     if not isinstance(change, dict):
@@ -544,11 +531,20 @@ class Service:
                         if op == "write"
                         else self.configuration.points.get(pid)
                     )
+                    grouped = (
+                        p
+                        and p.get("writeGroup")
+                        and change.get("writeGroup") == p["writeGroup"]
+                    )
                     if (
                         not p
                         or not p["write"]
                         or p["id"] in ids
-                        or (op == "write" and not self._parameter_writable(p))
+                        or (
+                            op == "write"
+                            and not grouped
+                            and not self._parameter_writable(p)
+                        )
                         or (
                             self.cfg["mode"] == "proxy"
                             and (
@@ -865,6 +861,26 @@ class Service:
                 break
         return "done" if all(r["state"] == "verified" for r in results) else "partial"
 
+    def _direct_write(self, job, changes):
+        offset = 0
+        for key, batch in groupby(changes, key=lambda change: change.get("writeGroup")):
+            batch = list(batch)
+            rows = job["results"][offset : offset + len(batch)]
+            offset += len(batch)
+            if key is None:
+                complete = self._write_job(job, batch, rows) == "done"
+            else:
+                complete = self.configuration.write_group(
+                    job,
+                    key,
+                    rows,
+                    [c["old"] for c in batch],
+                    [c["value"] for c in batch],
+                )
+            if not complete:
+                return "partial"
+        return "done"
+
     def _run(self, job, changes):
         started = time.monotonic()
         with self.lock:
@@ -878,7 +894,7 @@ class Service:
             elif operation == "parameters-read":
                 status = self.configuration.read_parameters(job)
             elif operation == "write":
-                status = self._write_job(job, changes)
+                status = self._direct_write(job, changes)
             elif operation == "config-backup":
                 status = self.configuration.backup(job, identity)
             elif operation == "config-preview":

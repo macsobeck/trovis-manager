@@ -1,4 +1,4 @@
-# TROVIS Web v0.9
+# TROVIS Web v0.9.1
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
@@ -19,7 +19,8 @@ Der Proxy übernimmt die Verbindung zum Regler und kann dahinter auch einen tran
 ### Lesen, Schreiben und Vergleichen
 
 - Die Übersicht zeigt Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Jede Temperaturreihe hat eine feste Farbe und ein Linienmuster. Messwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf. Das gilt auch für vorhandene Verlaufswerte.
-- **Parameter → Reglerwerte auslesen** lädt die Reglerparameter des gewählten Profils. **Reglerwerte**, **Gerätewerte** und die Gruppen wie **Heizkreis RK1**, **Heizkreis RK2** und **Trinkwasserkreis** lassen sich aufklappen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** zeigt die einzeln bearbeitbaren Felder an.
+- **Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Feiertage und Ferien stehen unter **Parameter → Anlagenübergreifend**. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+- Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15‑Minuten‑Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
 - Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
 - Unter **Parametersätze** lässt sich der letzte vollständig gelesene Satz speichern. Nach Änderungen erneut vollständig auslesen, den zweiten Satz speichern und beide vergleichen.
@@ -65,7 +66,7 @@ TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, b
 
 1. The first launch uses the simulator with a labeled 48-hour simulated trend. Open **Connection**, select your controller profile and **Modbus TCP · Proxy**, then enter your proxy host, Modbus port, unit ID and timeout. The defaults are 7112, 247 and 2 seconds. Set polling to zero for manual operation, or to at least 5 seconds for background reads. Subsequent launches use your saved profile.
 2. Select **Read all parameters** to identify the controller and read the complete set of 13 supported points. The proxy handles any downstream RTU-over-TCP connection. Direct access to a transparent USR adapter is planned separately.
-3. Select **Parameters → Read controller parameters** to load the settings. Expand the controller or device readings, or filter for writable fields. Review the old and new values before submitting changes. The service checks current values and applicable limits and verifies each write by reading it back. A lost write acknowledgement triggers readback and reconciliation.
+3. Select **Parameters → Read controller parameters** to load the system 2.1 tree. Open **Configuration → Heating circuit Rk1** for function blocks and **Time programs** for the three weekly programs. Review the old and new values before submitting changes. The service checks current values and applicable limits and verifies each write by reading it back. A lost write acknowledgement triggers readback and reconciliation.
 4. Save the last complete read under **Snapshots**. After a change, perform another full read, save a second snapshot and compare both. The macOS window prompts you to keep the service running or stop it when you close. From a regular browser tab, use **Connection → Close interface** for the same choice. Closing the tab directly leaves the service running.
 5. For a read-only two-run check against your selected proxy, run `python3 read_twice.py --expect-mode proxy` from the source directory. Use `--expect-mode demo` for the simulator. Each successful job has a new ID, a nonzero request count and 13 results.
 

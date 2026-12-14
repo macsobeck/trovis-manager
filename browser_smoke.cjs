@@ -83,18 +83,30 @@ async function main() {
     await backup.saveAs(backupPath);
     await page.locator("[data-nav=parameters]").click();
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
-    assert.equal(parameters.done, 205);
+    assert.equal(parameters.done, 385);
     const extras = await get("/api/state?parameters=1");
-    assert.equal(extras.parameterPoints.filter(p => p.write).length, 124);
+    assert.equal(extras.parameterPoints.filter(p => p.write).length, 198);
+    assert.deepEqual(await page.locator('#params > details').evaluateAll(rows => rows.map(row => row.dataset.group)),
+      ['configuration','parameters','programs','sensors','identification','roomDisplay','logging']);
+    assert.deepEqual(await page.locator('#params [data-group="programs"] > .parameter-branches > details')
+      .evaluateAll(rows => rows.map(row => row.dataset.group)), ['schedule.hk1','schedule.dhw','schedule.zp']);
+    assert.equal(await page.locator('#params [data-group="rk2"]').count(), 0);
+    if (process.env.TREE_SCREENSHOT) {
+      await page.waitForFunction(() => !document.querySelector("#readParameters").disabled);
+      await page.locator("#language").selectOption("de");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({path:process.env.TREE_SCREENSHOT, fullPage:true});
+      await page.locator("#language").selectOption("en");
+    }
     const runtime = "rk1.controller.ty";
     const oldRuntime = extras.parameterValues[runtime].v;
     const newRuntime = oldRuntime + 1;
     const group = page.locator('#params details[data-group="rk1"]');
-    await group.waitFor();
+    await group.locator('summary').click();
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.1 · Design by macsobeck");
     await page.locator("#deviceValues summary").click();
     await page.locator("#parameterDeviceValues .paramrow").first().waitFor();
     await page.locator("#deviceValues summary").click();
@@ -112,7 +124,7 @@ async function main() {
       await page.waitForFunction(() => !document.querySelector("#readParameters").disabled &&
         !document.querySelector('input[data-id="rk1.controller.ty"]').disabled);
       await page.locator("#language").selectOption("de");
-      assert.equal(await group.locator("summary").textContent(), "Heizkreis RK1");
+      assert.equal(await group.locator("summary").textContent(), "Heizkreis Rk1");
       assert.equal(await page.locator('#params [data-group="dhw"] summary').textContent(), "Trinkwasserkreis");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({path:process.env.PARAMETERS_SCREENSHOT});
@@ -120,12 +132,27 @@ async function main() {
     }
     await page.locator("input[data-id='rk1.room.day']").fill(String(target));
     await page.locator(`input[data-id='${runtime}']`).fill(String(newRuntime));
+    await page.locator('#params [data-group="config-rk1"] > summary').click();
+    const newSwitches = {};
+    for (const id of ['co1.f01', 'co1.f02', 'co1.f03']) {
+      newSwitches[id] = 1 - extras.parameterValues[id].v;
+      await page.locator(`select[data-id="${id}"]`).selectOption(String(newSwitches[id]));
+    }
+    await page.locator('#params [data-group="schedule.hk1"] > summary').click();
+    await page.locator('#params [data-id="week.hk1.mon"] button').click();
+    await page.locator('#scheduleEntries select').nth(0).selectOption('360');
+    await page.locator('#scheduleEntries select').nth(1).selectOption('1320');
+    await page.locator('#scheduleForm button[type=submit]').click();
     await page.locator("#review").click();
     const write = await submit("#send", "/api/write");
     await page.reload();
     const result = await finished(write);
     assert.equal(result.results[0].value, target, JSON.stringify(result));
     assert.equal(result.results.find(row => row.id === runtime).value, newRuntime);
+    for (const id of Object.keys(newSwitches)) {
+      assert.equal(result.results.find(row => row.id === id).value, newSwitches[id]);
+    }
+    assert.equal(result.results.filter(row => row.id.startsWith('week.hk1.mon.') && row.state === 'verified').length, 6);
     const readback = await read();
     assert.equal(readback.results.find(row => row.id === "rk1.room.day").value, target, JSON.stringify(readback));
     assert.equal(await page.locator("html").getAttribute("lang"), "en");

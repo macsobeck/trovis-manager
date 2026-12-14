@@ -20,6 +20,20 @@ const dictionaries = {
   deviceValues: ['Gerätewerte', 'Device readings'],
   readParametersFirst: ['Reglerwerte auslesen, um die aktuellen Einstellungen zu sehen.', 'Read controller parameters to see the current settings.'],
   readingParameters: ['Reglerwerte werden gelesen', 'Reading controller parameters'],
+  scheduleIntro: ['Bis zu drei Nutzungszeiten in 15‑Minuten‑Schritten. 24:00 ist als Endzeit möglich.', 'Up to three periods in 15-minute steps. End times may use 24:00.'],
+  stageSchedule: ['Änderung vormerken', 'Stage change'],
+  editSchedule: ['Bearbeiten', 'Edit'],
+  scheduleSlot: ['Nutzungszeit', 'Period'],
+  scheduleStart: ['Beginn', 'Start'],
+  scheduleEnd: ['Ende', 'End'],
+  INVALID_SCHEDULE: ['Je Zeitraum Beginn und Ende wählen. Nutzungszeiten dürfen sich nicht überschneiden.', 'Choose a start and end for each period. Periods must not overlap.'],
+  INVALID_DATE: ['Bitte Tag und Monat prüfen.', 'Check the day and month.'],
+  noSchedulePeriods: ['Keine Nutzungszeiten', 'No periods'],
+  emptyCalendar: ['Kein Datum', 'No date'],
+  calendarInactive: ['Deaktiviert', 'Disabled'],
+  calendarWords: ['Die gelesenen Datumsregister werden als Rohwerte angezeigt.', 'Dates are shown as the values read from the registers.'],
+  roomDisplayInfo: ['Die Zuordnung der Anzeigeplätze erfolgt in TROVIS‑VIEW.', 'Configure display slots in TROVIS-VIEW.'],
+  linkRestriction: ['Änderung über TROVIS‑VIEW', 'Change via TROVIS-VIEW'],
   onlyWritable: ['Nur schreibbare Parameter', 'Writable parameters only'],
   review: ['Änderungen prüfen', 'Review changes'],
   confirmation: ['Schreibauftrag', 'Write request'],
@@ -310,7 +324,27 @@ const boolPoint = p => /bool|coil/i.test(p?.kind || '') && !p?.unit;
 
 function display(p, v, unit = true) {
   if (v === null) return t('unavailable');
+  if (p?.kind === 'schedule' && Array.isArray(v)) {
+    return dayIntervals(v).map(([start, end]) => `${clockTime(start)}–${clockTime(end)}`).join(' · ') || t('noSchedulePeriods');
+  }
   if (v === undefined || !Number.isFinite(Number(v))) return '—';
+  if (p?.format === 'calendar-word') {
+    if (v === 0) return t('emptyCalendar');
+    if (v === 9999) return t('calendarInactive');
+  }
+  if (p?.format === 'circuit-mask') {
+    if (v === 0) return t('calendarInactive');
+    if (v <= 15) return ['RK1', 'RK2', 'RK3', 'TWW'].filter((_, bit) => v & (1 << bit)).join(', ');
+  }
+  if (p?.format === 'firmware') return Number(v).toFixed(2);
+  if (p?.format === 'system') return Number(v).toFixed(1);
+  if (p?.format === 'date-ddmm') {
+    const day = String(Math.floor(v / 100)).padStart(2, '0');
+    const month = String(v % 100).padStart(2, '0');
+    return `${day}.${month}.`;
+  }
+  const option = parameterChoices(p)?.find(entry => entry[0] === v);
+  if (option) return option[language === 'en' ? 2 : 1];
   if (boolPoint(p)) return t(Number(v) ? 'on' : 'off');
   return fmt(Number(v)) + (unit && p?.unit ? ' ' + p.unit : '');
 }
@@ -412,9 +446,11 @@ function presentState(s) {
   if (!changedConnection && !reset && !s.parameterPoints && state?.parameterPoints) {
     s.parameterPoints = state.parameterPoints;
     s.parameterValues = state.parameterValues;
+    s.parameterChoices = state.parameterChoices;
   }
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
   if (profileKey && (changedConnection || reset)) {
+    if (byId('scheduleDialog').open) byId('scheduleDialog').close();
     drafts.clear();
     cancelReview();
     compareData = null;
@@ -721,24 +757,86 @@ function drawChart() {
 }
 
 const parameterGroupNames = {
-  rk1: ['Heizkreis RK1', 'Heating circuit RK1'],
-  rk2: ['Heizkreis RK2', 'Heating circuit RK2'],
+  configuration: ['Konfiguration', 'Configuration'],
+  plant: ['Anlage', 'System'],
+  rk1: ['Heizkreis Rk1', 'Heating circuit Rk1'],
   dhw: ['Trinkwasserkreis', 'Domestic hot water circuit'],
-  co5: ['Anlagenübergreifend', 'System-wide settings'],
-  co6: ['Modbus- und Zählerkommunikation', 'Modbus and meter communication'],
-  co8: ['Gerätebus', 'Device bus']
+  across: ['Anlagenübergreifend', 'System-wide settings'],
+  modbus: ['Modbus- und Zählerkommunikation', 'Modbus and meter communication'],
+  fault: ['Fehlerinitialisierung', 'Error initialization'],
+  parameters: ['Parameter', 'Parameters'],
+  holiday: ['Feiertage', 'Public holidays'],
+  vacation: ['Ferien', 'Vacation periods'],
+  communication: ['Kommunikationsparameter', 'Communication parameters'],
+  programs: ['Zeitprogramme', 'Time programs'],
+  zp: ['Zirkulationspumpe', 'Circulation pump'],
+  sensors: ['Sensoren', 'Sensors'],
+  identification: ['Firmwareversion, Seriennummer', 'Firmware version, serial number'],
+  roomDisplay: ['Erweiterte Anzeige - Raumleitgerät', 'Extended display - room panel'],
+  logging: ['Datalogging', 'Data logging']
 };
-const parameterGroupAliases = {co1: 'rk1', co2: 'rk2', co4: 'dhw', communication: 'co6'};
+
+const parameterTree = [
+  {id:'configuration', children:[
+    {id:'plant'}, {id:'config-rk1', title:'rk1', groups:['co1']}, {id:'config-dhw', title:'dhw', groups:['co4']},
+    {id:'config-across', title:'across', groups:['co5']}, {id:'modbus', groups:['co6']},
+    {id:'fault', groups:['co8', 'fault']}
+  ]},
+  {id:'parameters', children:[
+    {id:'rk1'}, {id:'dhw'}, {id:'across', children:[
+      {id:'holiday', note:'calendarWords'}, {id:'vacation', note:'calendarWords'}
+    ]}, {id:'communication'}
+  ]},
+  {id:'programs', children:[
+    {id:'schedule.hk1', title:'rk1'}, {id:'schedule.dhw', title:'dhw'}, {id:'schedule.zp', title:'zp'}
+  ]},
+  {id:'sensors'}, {id:'identification'}, {id:'roomDisplay', note:'roomDisplayInfo'}, {id:'logging'}
+];
+
+const groupName = key => parameterGroupNames[key][language === 'en' ? 1 : 0];
+const parameterChoices = p => p?.choices || state?.parameterChoices?.[p?.choiceList];
+const programNames = {'schedule.hk1':'rk1', 'schedule.dhw':'dhw', 'schedule.zp':'zp'};
+
+function dayIntervals(words) {
+  const result = [];
+  let start = null;
+  for (let quarter = 0; quarter <= 96; quarter++) {
+    const active = quarter < 96 && (words[Math.floor(quarter / 16)] & (1 << (quarter % 16)));
+    if (active && start === null) start = quarter * 15;
+    if (!active && start !== null) {
+      result.push([start, quarter * 15]);
+      start = null;
+    }
+  }
+  return result;
+}
+
+function clockTime(minutes) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
 
 function parameterEditor(p) {
-  const isToggle = boolPoint(p);
-  const input = el(isToggle ? 'select' : 'input');
-  if (isToggle) {
-    for (const [val, name] of [['', '—'], ['0', t('off')], ['1', t('on')]]) {
+  if (p.kind === 'schedule') {
+    const button = el('button', 'edit-schedule', t('editSchedule'));
+    button.type = 'button';
+    button.onclick = () => openScheduleEditor(p);
+    button.setAttribute('aria-label', `${label(p)} · ${t('editSchedule')}`);
+    return button;
+  }
+  const options = parameterChoices(p) || (boolPoint(p) ? [[0, t('off'), t('off')], [1, t('on'), t('on')]] : null);
+  const input = el(options ? 'select' : 'input');
+  if (options) {
+    for (const entry of [['', '—', '—'], ...options]) {
+      const [val, de, en] = entry;
+      const name = language === 'en' ? en : de;
       const option = el('option', '', name);
       option.value = val;
       input.append(option);
     }
+  } else if (p.format === 'date-ddmm') {
+    input.type = 'text';
+    input.pattern = '[0-9]{1,2}\\.[0-9]{1,2}\\.?';
+    input.placeholder = language === 'de' ? 'TT.MM.' : 'DD.MM.';
   } else {
     input.type = 'number';
     input.inputMode = 'decimal';
@@ -751,7 +849,7 @@ function parameterEditor(p) {
   input.dataset.id = p.id;
   input.setAttribute('aria-label', `${label(p)} · ${t('newValue')}`);
   input.value = drafts.get(p.id)?.text || '';
-  input.addEventListener(isToggle ? 'change' : 'input', () => {
+  input.addEventListener(options ? 'change' : 'input', () => {
     cancelReview();
     const old = drafts.get(p.id)?.old ?? state.parameterValues[p.id]?.v;
     if (!input.value && !input.validity.badInput) drafts.delete(p.id);
@@ -763,10 +861,13 @@ function parameterEditor(p) {
 
 function parameterRow(p, editable) {
   const row = el('div', editable ? 'paramrow' : 'paramrow readonly');
+  if (editable && parameterChoices(p)) row.classList.add('with-choices');
+  if (p.kind === 'schedule') row.classList.add('schedule-row');
   row.dataset.id = p.id;
   const name = el('div', 'paramname', label(p));
   const reference = p.reference || (p.address == null ? '' : `${p.kind === 'holding' ? 'HR' : 'Coil'} · PDU ${p.address}`);
   if (reference) name.append(el('small', 'meta', reference));
+  if (p.writeRestriction === 'connection') name.append(el('small', 'meta', t('linkRestriction')));
   row.append(name, el('div', 'paramvalue'));
   if (editable) row.append(parameterEditor(p));
   return row;
@@ -776,8 +877,33 @@ function showParameterValue(row, p, current) {
   const value = row.querySelector('.paramvalue');
   value.textContent = display(p, current?.v);
   value.title = ageTag(current);
-  const editor = row.querySelector('input, select');
+  const editor = row.querySelector('input, select, button');
   if (editor) editor.disabled = current?.v == null || sending;
+}
+
+function parameterSection(node, groups, onlyWritable, root = false) {
+  const entries = (node.groups || [node.id]).flatMap(group => groups.get(group) || []);
+  const children = (node.children || []).map(child => parameterSection(child, groups, onlyWritable)).filter(Boolean);
+  if (onlyWritable && !entries.length && !children.length) return null;
+  const section = el('details', root ? 'paramgroup root-group' : 'paramgroup');
+  section.dataset.group = node.id;
+  section.open = parameterGroupOpen.get(node.id) ?? ['configuration','parameters','programs','across'].includes(node.id);
+  section.ontoggle = () => parameterGroupOpen.set(node.id, section.open);
+  section.append(el('summary', '', groupName(node.title || node.id)));
+  if (node.note) section.append(el('p', 'parameter-note', t(node.note)));
+  if (entries.length) {
+    const grid = el('div', 'paramgrid');
+    grid.append(...entries.map(p => parameterRow(p, p.write)));
+    section.append(grid);
+  } else if (!children.length && !node.note) {
+    section.append(el('p', 'parameter-note', t('noData')));
+  }
+  if (children.length) {
+    const branches = el('div', 'parameter-branches');
+    branches.append(...children);
+    section.append(branches);
+  }
+  return section;
 }
 
 function renderParams() {
@@ -797,28 +923,21 @@ function renderParams() {
     const groups = new Map();
     for (const p of points.values()) {
       if (onlyWritable && !p.write) continue;
-      const key = parameterGroupAliases[p.group] || p.group;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(p);
+      if (!groups.has(p.group)) groups.set(p.group, []);
+      groups.get(p.group).push(p);
     }
-    const sections = [...groups].map(([key, entries], index) => {
-      const section = el('details', 'paramgroup');
-      section.dataset.group = key;
-      section.open = parameterGroupOpen.get(key) ?? index === 0;
-      section.ontoggle = () => parameterGroupOpen.set(key, section.open);
-      const title = parameterGroupNames[key]?.[language === 'en' ? 1 : 0] || t('parameters');
-      const grid = el('div', 'paramgrid');
-      grid.append(...entries.map(p => parameterRow(p, p.write)));
-      section.append(el('summary', '', title), grid);
-      return section;
-    });
+    const sensors = state.points.filter(p => !p.write);
+    if (!onlyWritable && !groups.has('sensors')) groups.set('sensors', sensors);
+    const sections = parameterTree.map(node => parameterSection(node, groups, onlyWritable, true)).filter(Boolean);
     if (points.size && !sections.length) sections.push(el('p', 'muted', t('noWritable')));
     byId('params').replaceChildren(...sections);
-    const device = state.points.filter(p => !p.write);
-    byId('parameterDeviceValues').replaceChildren(...device.map(p => parameterRow(p, false)));
+    byId('parameterDeviceValues').replaceChildren(...sensors.map(p => parameterRow(p, false)));
     paramKey = signature;
   }
-  for (const row of all('#params .paramrow')) showParameterValue(row, points.get(row.dataset.id), values[row.dataset.id]);
+  for (const row of all('#params .paramrow')) {
+    const id = row.dataset.id;
+    showParameterValue(row, points.get(id) || point(id), values[id] ?? state.values[id]);
+  }
   for (const row of all('#parameterDeviceValues .paramrow')) showParameterValue(row, point(row.dataset.id), state.values[row.dataset.id]);
   updateCount();
 }
@@ -828,7 +947,15 @@ function changes() {
   for (const [id, draft] of drafts) {
     const p = parameterPoint(id);
     if (!p?.write) continue;
-    const value = Number(draft.text);
+    if (p.kind === 'schedule') {
+      result.push({id, old:draft.old, value:draft.value});
+      continue;
+    }
+    let value = Number(draft.text);
+    if (p.format === 'date-ddmm') {
+      const [day, month] = draft.text.split('.').map(Number);
+      value = day * 100 + month;
+    }
     if (draft.invalid || !draft.text || !Number.isFinite(value) || !Number.isFinite(draft.old)) throw Error(
       label(p) + ' · ' + t('fieldError'));
     if (value !== draft.old) result.push({
@@ -876,7 +1003,8 @@ function renderReview() {
   byId('reviewRows').replaceChildren(...reviewChanges.map(item => {
     const p = parameterPoint(item.id),
       row = el('div', 'diffrow');
-    row.append(el('strong', '', label(p)), el('span', '', t('old') + ' · ' + display(p, item.old)), el(
+    const name = p.kind === 'schedule' ? `${groupName(programNames[p.group])} · ${label(p)}` : label(p);
+    row.append(el('strong', '', name), el('span', '', t('old') + ' · ' + display(p, item.old)), el(
       'span', '', t('target') + ' · ' + display(p, item.value)));
     return row;
   }));
@@ -1379,6 +1507,77 @@ function dialogError(id, message = '') {
   box.textContent = message;
   box.hidden = !message;
 }
+
+const scheduleDialog = byId('scheduleDialog');
+let scheduleDraft;
+
+function scheduleTimeSelect(name, minutes, maximum) {
+  const field = el('label', '', name);
+  const select = el('select');
+  const empty = el('option', '', '—');
+  empty.value = '';
+  select.append(empty);
+  for (let minute = 0; minute <= maximum; minute += 15) {
+    const option = el('option', '', clockTime(minute));
+    option.value = minute;
+    select.append(option);
+  }
+  select.value = minutes ?? '';
+  field.append(select);
+  return field;
+}
+
+function openScheduleEditor(p) {
+  const current = state.parameterValues[p.id]?.v;
+  if (!Array.isArray(current)) return;
+  const prior = drafts.get(p.id);
+  scheduleDraft = {id:p.id, old:prior?.old ?? current};
+  const entries = dayIntervals(prior?.value ?? current);
+  byId('scheduleTitle').textContent = `${groupName(programNames[p.group])} · ${label(p)}`;
+  byId('scheduleCurrent').textContent = `${t('old')} · ${display(p, scheduleDraft.old)}`;
+  dialogError('scheduleError');
+  const slots = Array.from({length:3}, (_, index) => {
+    const slot = el('fieldset', 'schedule-slot');
+    const [start, end] = entries.length <= 3 ? entries[index] || [] : [];
+    slot.append(el('legend', '', `${t('scheduleSlot')} ${index + 1}`),
+      scheduleTimeSelect(t('scheduleStart'), start, 1425), scheduleTimeSelect(t('scheduleEnd'), end, 1440));
+    return slot;
+  });
+  byId('scheduleEntries').replaceChildren(...slots);
+  scheduleDialog.showModal();
+}
+
+byId('cancelSchedule').onclick = () => scheduleDialog.close();
+byId('scheduleForm').onsubmit = event => {
+  event.preventDefault();
+  const periods = [];
+  for (const slot of all('#scheduleEntries .schedule-slot')) {
+    const [start, end] = [...slot.querySelectorAll('select')].map(select => select.value);
+    if (start === '' && end === '') continue;
+    if (start === '' || end === '' || Number(start) >= Number(end)) {
+      dialogError('scheduleError', t('INVALID_SCHEDULE'));
+      return;
+    }
+    periods.push([Number(start), Number(end)]);
+  }
+  periods.sort(([a], [b]) => a - b);
+  if (periods.some(([start], index) => index > 0 && start < periods[index - 1][1])) {
+    dialogError('scheduleError', t('INVALID_SCHEDULE'));
+    return;
+  }
+  const words = Array(6).fill(0);
+  for (const [start, end] of periods) {
+    for (let quarter = start / 15; quarter < end / 15; quarter++) {
+      words[Math.floor(quarter / 16)] |= 1 << (quarter % 16);
+    }
+  }
+  const {id, old} = scheduleDraft;
+  if (words.every((word, index) => word === old[index])) drafts.delete(id);
+  else drafts.set(id, {old, value:words});
+  cancelReview();
+  updateCount();
+  scheduleDialog.close();
+};
 
 const clearJobsDialog = byId('clearJobsDialog');
 let clearJobTarget;

@@ -137,7 +137,7 @@ class ConfigurationTests(unittest.TestCase):
         self.profile["controller"] = "5573-214"
         legacy = self.job("/api/config/backup", {})
         backup = self.file(legacy["id"])
-        self.assertEqual(len(backup["values"]), 431)
+        self.assertEqual(len(backup["values"]), 467)
         self.assertEqual(backup["identity"]["firmware"], 214)
         self.assertEqual(backup["model"], "5573")
 
@@ -204,7 +204,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_roundtrip_scalars_and_day_with_lost_confirmation(self):
         doc = self.file()
-        self.assertEqual(len(doc["values"]), 465)
+        self.assertEqual(len(doc["values"]), 501)
         self.assertEqual(doc["missing"], {})
         pc = "rk1.room.day"
         hour = "week.hk1.mon.1"
@@ -309,7 +309,10 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual((status, body), (200, original_data))
         self.assertIn("sample.tro_55xx", disposition)
         _, plan = self.preview(nativeId=native["id"])
-        self.assertEqual(plan["nativeOmitted"], 3)
+        self.assertEqual(plan["nativeOmitted"], 2)
+        self.assertTrue(
+            any(change["id"] == "logging.interval" for change in plan["changes"])
+        )
         self.assertEqual(plan["schedules"][0]["value"], [[345, 1350]])
         self.assertEqual(self.app.sim.writes, 0)
 

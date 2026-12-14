@@ -94,7 +94,7 @@
     </section>
     <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 id="jobsTitle" data-t="jobs"></h2></div><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div><div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div></aside>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 0.9 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 0.9.1 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
@@ -110,6 +110,16 @@
     <h2 id="clearJobsTitle" data-t="clearJobsTitle"></h2><p id="clearJobsIntro" data-t="clearJobsIntro"></p>
     <p id="clearJobsError" class="notice error" role="alert" hidden></p>
     <div class="actions dialog-actions"><button type="button" id="cancelClearJobs" data-t="cancel" autofocus></button><button type="button" id="confirmClearJobs" class="danger" data-t="clearJobs"></button></div>
+  </dialog>
+  <dialog id="scheduleDialog" aria-labelledby="scheduleTitle" aria-describedby="scheduleIntro">
+    <h2 id="scheduleTitle"></h2>
+    <p id="scheduleIntro" data-t="scheduleIntro"></p>
+    <p id="scheduleCurrent" class="muted"></p>
+    <form id="scheduleForm">
+      <div id="scheduleEntries"></div>
+      <p id="scheduleError" class="notice error" role="alert" hidden></p>
+      <div class="actions dialog-actions"><button id="cancelSchedule" type="button" data-t="cancel" autofocus></button><button type="submit" class="primary" data-t="stageSchedule"></button></div>
+    </form>
   </dialog>
   <dialog id="closeDialog" aria-labelledby="closeTitle" aria-describedby="closeIntro">
     <h2 id="closeTitle" data-t="closeTitle"></h2><p id="closeIntro" data-t="closeIntro"></p>

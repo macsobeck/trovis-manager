@@ -514,6 +514,21 @@ canvas {
   border-radius: 6px 6px 0 0
 }
 
+.paramgroup.root-group > summary {
+  background: #e8eee7;
+  padding-block: 10px
+}
+
+.parameter-branches {
+  margin: 0 12px
+}
+
+.parameter-note {
+  margin: 8px 12px;
+  font-size: 13px;
+  color: var(--muted)
+}
+
 .paramgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -536,6 +551,11 @@ canvas {
   grid-template-columns: minmax(0, 1fr) minmax(64px, max-content)
 }
 
+.paramrow.with-choices,
+.paramrow.schedule-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(86px, .75fr)
+}
+
 .paramname,
 .paramvalue {
   overflow-wrap: anywhere
@@ -551,10 +571,31 @@ canvas {
 }
 
 .paramrow input,
-.paramrow select {
+.paramrow select,
+.paramrow .edit-schedule {
   width: 100%;
   min-height: 33px;
   padding: 4px 6px
+}
+
+.schedule-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px
+}
+
+.schedule-slot label,
+.schedule-slot select {
+  display: block;
+  width: 100%
+}
+
+.schedule-slot select {
+  margin-top: 3px
 }
 
 .paramvalue,

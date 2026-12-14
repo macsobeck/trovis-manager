@@ -15,9 +15,9 @@ WEEKDAYS = (
 # SAMSON, Zugriff auf die Zeitprogramme der Fernheizungsregler der Serie 5500,
 # 16.09.2020, pp. 1–2. The table uses one-based holding register numbers.
 PROGRAMS = (
-    ("hk1", "Heizkreis 1", "Heating circuit 1", 3000, 1801, True),
-    ("hk2", "Heizkreis 2", "Heating circuit 2", 3042, 1901, True),
-    ("dhw", "Warmwasser", "Hot water", 3126, 2101, True),
+    ("hk1", "Heizkreis Rk1", "Heating circuit Rk1", 3000, 1801, True),
+    ("hk2", "Heizkreis Rk2", "Heating circuit Rk2", 3042, 1901, True),
+    ("dhw", "Trinkwasserkreis", "Domestic hot water circuit", 3126, 2101, True),
     ("zp", "Zirkulationspumpe", "Circulation pump", 3168, 2201, True),
     ("mbus", "Zählerbus", "Meter bus", 3210, None, False),
 )
@@ -39,7 +39,10 @@ def points():
                     scale=1,
                     signed=False,
                     unit="",
-                    group="schedule",
+                    group=f"schedule.{program}",
+                    scheduleKey=key,
+                    deDay=de_day,
+                    enDay=en_day,
                     write=writable,
                     min=0,
                     max=65535,
@@ -65,7 +68,9 @@ def points():
                 scale=1,
                 signed=False,
                 unit="",
-                group="calendar",
+                group="holiday",
+                reference=f"HR{3500 + index}",
+                format="calendar-word",
                 write=False,
             )
         )
@@ -87,7 +92,9 @@ def points():
                     scale=1,
                     signed=False,
                     unit="",
-                    group="calendar",
+                    group="vacation",
+                    reference=f"HR{3520 + index * 3 + offset}",
+                    format="circuit-mask" if key == "circuit" else "calendar-word",
                     write=False,
                     demoRaw=15 if key == "circuit" else 0,
                 )
@@ -109,11 +116,18 @@ def intervals(words):
         yield start, 1440
 
 
+def valid_words(words):
+    return (
+        isinstance(words, list)
+        and len(words) == 6
+        and all(type(word) is int and 0 <= word <= 65535 for word in words)
+    )
+
+
 def validate_schedule(group, words):
     return (
         group.startswith("week.")
-        and len(words) == 6
-        and all(type(word) is int and 0 <= word <= 65535 for word in words)
+        and valid_words(words)
         and len(list(intervals(words))) <= 3
     )
 

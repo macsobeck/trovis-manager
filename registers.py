@@ -1,6 +1,7 @@
 """Encoding and batching of single-word TROVIS configuration and telemetry points."""
 
 import math
+from datetime import date
 from decimal import Decimal
 
 
@@ -28,6 +29,12 @@ def encode(point, value):
     if raw != raw.to_integral_value():
         raise ValueError("INVALID_PRECISION")
     raw = int(raw)
+    if point.get("format") == "date-ddmm":
+        day, month = divmod(raw, 100)
+        try:
+            date(2000, month, day)
+        except ValueError:
+            raise ValueError("INVALID_DATE") from None
     if point["kind"] == "coil" and raw not in (0, 1):
         raise ValueError("INVALID_COIL")
     lo, hi = (-32768, 32767) if point.get("signed") else (0, 65535)

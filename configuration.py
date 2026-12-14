@@ -11,7 +11,12 @@ from datetime import datetime, timezone
 from controllers import matches_identity
 from modbus import ModbusException, ModbusError
 from registers import batches, decode, encode
-from schedule_rules import intervals, points as schedule_points, validate_schedule
+from schedule_rules import (
+    intervals,
+    points as schedule_points,
+    valid_words,
+    validate_schedule,
+)
 
 FORMAT = "trovis-web.configuration"
 
@@ -57,7 +62,6 @@ class ConfigurationStore:
     def __init__(self, service, catalog_path):
         self.app = service
         self.catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-        self.parameters = {p["id"]: p for p in self.catalog["points"]}
         self.catalog["points"].extend(schedule_points())
         self.points = {p["id"]: p for p in self.catalog["points"]}
         if not self.points or len(self.points) != len(self.catalog["points"]):
@@ -69,9 +73,25 @@ class ConfigurationStore:
         }
         self.layout = digest(self.fields)
         self.previews = {}
+        inactive = {"rk2", "co2", "schedule.hk2", "schedule.mbus"}
+        for p in self.points.values():
+            if p["group"] in inactive:
+                p["write"] = False
+            if "choiceList" in p:
+                p["allowedRaw"] = [
+                    option[0] for option in self.catalog["choices"][p["choiceList"]]
+                ]
+        self.parameters = {
+            p["id"]: p
+            for p in (*self.points.values(), *self.catalog.get("diagnostics", ()))
+            if p["group"] not in inactive
+        }
+        for p in self.app.points.values():
+            if p["id"] not in self.parameters and not p["write"]:
+                self.parameters[p["id"]] = dict(p, group="sensors")
         self.groups = {}
         for p in self.points.values():
-            if p.get("writeGroup"):
+            if p.get("writeGroup") and p["write"]:
                 self.groups.setdefault(p["writeGroup"], []).append(p)
         for group in self.groups.values():
             group.sort(key=lambda p: p["address"])
@@ -85,6 +105,79 @@ class ConfigurationStore:
         self.app.db.execute("""CREATE TABLE IF NOT EXISTS config_files
             (id TEXT PRIMARY KEY, site TEXT NOT NULL, ts REAL NOT NULL, mode TEXT NOT NULL,
              count INTEGER NOT NULL, missing_count INTEGER NOT NULL, payload TEXT NOT NULL)""")
+
+    def parameter_view(self, parameters, values):
+        fields = (
+            "id",
+            "de",
+            "en",
+            "group",
+            "kind",
+            "unit",
+            "reference",
+            "min",
+            "max",
+            "step",
+            "scale",
+            "choices",
+            "choiceList",
+            "format",
+            "writeRestriction",
+        )
+        points = []
+        current = {}
+        for p in parameters:
+            if p.get("scheduleKey"):
+                continue
+            points.append(
+                dict(
+                    {k: p[k] for k in fields if k in p},
+                    write=self.app._parameter_writable(p),
+                )
+            )
+            if p["id"] in values:
+                current[p["id"]] = values[p["id"]]
+        for key, group in self.groups.items():
+            day = group[0]
+            points.append(
+                dict(
+                    id=key,
+                    de=day["deDay"],
+                    en=day["enDay"],
+                    group=day["group"],
+                    kind="schedule",
+                    unit="",
+                    write=True,
+                )
+            )
+            readings = [values.get(p["id"]) for p in group]
+            if all(row and row["v"] is not None for row in readings):
+                current[key] = dict(
+                    v=[int(row["v"]) for row in readings],
+                    ts=min(row["ts"] for row in readings),
+                )
+        return dict(
+            parameterPoints=points,
+            parameterValues=current,
+            parameterChoices=self.catalog.get("choices", {}),
+        )
+
+    def expand_direct_changes(self, changes):
+        expanded = []
+        for change in changes:
+            if not isinstance(change, dict) or not isinstance(change.get("id"), str):
+                raise ValueError("INVALID_CHANGE")
+            key, old, desired = change["id"], change.get("old"), change.get("value")
+            if key not in self.groups:
+                expanded.append(dict(id=key, old=old, value=desired))
+                continue
+            if not valid_words(old) or not validate_schedule(key, desired):
+                raise ValueError("INVALID_SCHEDULE")
+            for p, baseline, target in zip(self.groups[key], old, desired):
+                expanded.append(
+                    dict(id=p["id"], old=baseline, value=target, writeGroup=key)
+                )
+        return expanded
 
     def index(self):
         rows = self.app.db.execute(
@@ -409,7 +502,14 @@ class ConfigurationStore:
         for key, changes in pending.items():
             rows = [by_id[c["id"]] for c in changes]
             if key in self.groups:
-                complete = self._write_group(job, key, rows, plan)
+                ids = [p["id"] for p in self.groups[key]]
+                complete = self.write_group(
+                    job,
+                    key,
+                    rows,
+                    [plan["baseline"][pid] for pid in ids],
+                    [plan["target"][pid] for pid in ids],
+                )
             else:
                 complete = self.app._write_job(job, changes, rows) == "done"
             if not complete:
@@ -442,13 +542,11 @@ class ConfigurationStore:
         with self.app.lock:
             job.update(phase=phase, captureDone=0, captureTotal=len(self.points))
 
-    def _write_group(self, job, key, rows, plan):
+    def write_group(self, job, key, rows, old, desired):
         app = self.app
         group = self.groups[key]
         ids = [p["id"] for p in group]
         addr = group[0]["address"]
-        old = [plan["baseline"][pid] for pid in ids]
-        desired = [plan["target"][pid] for pid in ids]
         current = app._read(job, "group-preflight", "holding", addr, len(group))
         if current != old or not validate_schedule(key, desired):
             with app.lock:
@@ -461,7 +559,7 @@ class ConfigurationStore:
                 pid = row["id"]
                 app.db.execute(
                     "INSERT INTO uncertain VALUES (?,?,?,?)",
-                    (app.site(), pid, job["id"], plan["target"][pid]),
+                    (app.site(), pid, job["id"], desired[ids.index(pid)]),
                 )
                 row["state"] = "unknown"
             app._save_write(job)
@@ -479,6 +577,9 @@ class ConfigurationStore:
         final = app._read(job, "group-readback", "holding", addr, len(group))
         ok = not rejected and final == desired
         with app.lock:
+            stamp = time.time()
+            for pid, raw in zip(ids, final):
+                app._record(pid, raw, stamp)
             for row in rows:
                 pid = row["id"]
                 row.update(

@@ -171,7 +171,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_controller_parameters_read_write_and_dependent_limits(self):
         path = "/api/state?parameters=1"
-        views = [("5573-1-311", 205, 124), ("5573-214", 171, 123)]
+        views = [("5573-1-311", 385, 198), ("5573-214", 352, 167)]
         for controller, fields, writable in views:
             with self.subTest(controller=controller):
                 self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
@@ -210,7 +210,13 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(result["results"][0]["state"], "verified")
                 self.assertEqual(self.api(path)[1]["parameterValues"][maximum]["v"], 50)
                 self.assertEqual(self.app.sim.writes, 1)
-                for key in ("communication.station", "week.hk1.mon.1"):
+                for key in (
+                    "communication.station",
+                    "week.hk1.mon.1",
+                    "co2.f01",
+                    "co6.f01",
+                    "co6.f02",
+                ):
                     status, rejected = self.api(
                         "/api/write",
                         {"requestId": key, "changes": [dict(id=key, old=0, value=1)]},
@@ -218,6 +224,88 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(
                         (status, rejected["error"]), (400, "PARAMETER_NOT_WRITABLE")
                     )
+
+    def test_plant_21_function_blocks_and_atomic_program_writes(self):
+        state_url = "/api/state?parameters=1"
+        for controller in ("5573-1-311", "5573-214"):
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                self.execute("/api/parameters/read")
+                state = self.api(state_url)[1]
+                entries = {p["id"]: p for p in state["parameterPoints"]}
+                self.assertFalse(
+                    any(
+                        p["group"] in {"rk2", "co2", "schedule.hk2"}
+                        for p in entries.values()
+                    )
+                )
+                self.assertTrue(
+                    {"plant", "fault", "holiday", "vacation", "logging", "schedule.zp"}
+                    <= {p["group"] for p in entries.values()}
+                )
+                changes = []
+                for fn in (1, 2, 3):
+                    key = f"co1.f{fn:02}"
+                    self.assertTrue(entries[key]["write"])
+                    self.assertEqual(entries[key]["reference"], f"CL{1024 + fn}")
+                    old = state["parameterValues"][key]["v"]
+                    changes.append(dict(id=key, old=old, value=1 - old))
+                writes = self.execute(
+                    "/api/write",
+                    {"requestId": controller + "-coils", "changes": changes},
+                )
+                self.assertEqual(
+                    [r["state"] for r in writes["results"]], ["verified"] * 3
+                )
+                self.assertEqual(self.app.sim.writes, 3)
+
+                program = "week.hk1.mon"
+                old = state["parameterValues"][program]["v"]
+                invalid = dict(id=program, old=old, value=[0x55, 0, 0, 0, 0, 0])
+                status, error = self.api(
+                    "/api/write",
+                    {"requestId": controller + "-bad", "changes": [invalid]},
+                )
+                self.assertEqual((status, error["error"]), (400, "INVALID_SCHEDULE"))
+                desired = [0, 0xFF00, 0xFFFF, 0xFFFF, 0xFFFF, 0xFF]
+                request = {
+                    "requestId": controller + "-schedule",
+                    "changes": [dict(id=program, old=old, value=desired)],
+                }
+                self.app.sim.fault_next("lost_write_ack")
+                capture = self.execute("/api/write", request)
+                self.assertEqual(capture["status"], "done", capture)
+                self.assertEqual(
+                    [r["state"] for r in capture["results"]], ["verified"] * 6
+                )
+                self.assertEqual(
+                    self.api(state_url)[1]["parameterValues"][program]["v"], desired
+                )
+                self.assertEqual(
+                    self.api("/api/write", request)[1]["id"], capture["id"]
+                )
+                self.assertEqual(self.app.sim.writes, 4)
+
+    def test_extra_configuration_rejects_malformed_dates_and_unknown_logger_sources(
+        self,
+    ):
+        self.execute("/api/parameters/read")
+        state = self.api("/api/state?parameters=1")[1]
+        for key, requested, error in (
+            ("summer.start", 3102, "INVALID_DATE"),
+            ("logging.analog.1", 12345, "VALUE_OUT_OF_RANGE"),
+        ):
+            with self.subTest(field=key):
+                old = state["parameterValues"][key]["v"]
+                status, rejected = self.api(
+                    "/api/write",
+                    {
+                        "requestId": key,
+                        "changes": [dict(id=key, old=old, value=requested)],
+                    },
+                )
+                self.assertEqual((status, rejected["error"]), (400, error))
+        self.assertEqual(self.app.sim.writes, 0)
 
     def test_job_list_limits_clears_and_keeps_write_receipts(self):
         self.execute("/api/read")

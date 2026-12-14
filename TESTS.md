@@ -1,5 +1,10 @@
 # Testprotokoll
 
+## Release v0.9.1 · 14. Dezember 2026
+
+- Alle 35 Python-Tests bestanden. Für FW 3.11 und FW 2.14 wurden CO1‑F01, CO1‑F02 und CO1‑F03 am Simulator geschrieben und zurückgelesen. Ein Tagesprogramm wurde trotz verlorener Schreibbestätigung genau einmal übertragen. Der Dienst wies ein viertes Zeitintervall, ein ungültiges Sommerdatum und eine unbekannte Datalogging-Quelle zurück.
+- Chrome, Firefox und Opera prüften den Baum für Anlage 2.1, Funktionsblöcke, Zeitprogrammeditor, Bestätigung und Rücklesen im Simulator. Die macOS-Paketprüfungen liefen unter arm64 und unter x86_64 via Rosetta. System-WebKit öffnete den korrigierten Baum und beide Editortypen. Signatur, Windows-ZIP und die Übereinstimmung der Programmdateien mit dem Quellcode wurden geprüft.
+
 ## Release v0.9 · 14. Dezember 2026
 
 - Alle 33 Python-Tests bestanden. In beiden Firmwareprofilen wurden die Reglerwerte gelesen und eine neu freigegebene Vorlaufgrenze geschrieben und zurückgelesen. Versuche außerhalb der gekoppelten Grenzwerte und der Fußbodenheizungsgrenze wurden abgefangen.
