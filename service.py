@@ -16,7 +16,7 @@ from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
 from native_config import archive_table
 from simulator import Simulator
 from registers import numeric, decode, encode, batches
-from configuration import ConfigurationStore
+from configuration import ConfigurationStore, point_info
 
 
 BASE = Path(__file__).resolve().parent
@@ -31,6 +31,8 @@ DEFAULT = dict(
 )
 # A deliberately broad plausibility range for temperature telemetry, in °C.
 TEMPERATURE_RANGE = (-60, 160)
+RECENT_JOBS = 10
+ACTIVE_JOB_STATES = ("queued", "running")
 
 
 class Service:
@@ -193,6 +195,28 @@ class Service:
             if self.cfg["mode"] == "demo" or p.get("live", True)
         ]
 
+    def _parameter(self, key):
+        return self.configuration.parameters.get(key) or self.points.get(key)
+
+    def _active_parameters(self):
+        return [
+            p
+            for p in self.configuration.parameters.values()
+            if self.cfg["mode"] == "demo" or p.get("live", True)
+        ]
+
+    def _parameter_writable(self, point):
+        return bool(
+            point
+            and point["write"]
+            and not point.get("manualRestore")
+            and (
+                self.cfg["mode"] == "demo"
+                or point.get("live", True)
+                and point.get("liveWrite", True)
+            )
+        )
+
     def _close_link(self):
         if self.client:
             self.client.close()
@@ -275,6 +299,9 @@ class Service:
                     self.db.execute("DELETE FROM config_files")
                     self.db.execute("DELETE FROM native_files")
                     self.db.execute("DELETE FROM write_jobs")
+                    self.db.execute(
+                        "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%'"
+                    )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
                     (json.dumps(marker),),
@@ -291,17 +318,44 @@ class Service:
                 self.jobs.clear()
                 self.configuration.previews.clear()
             else:
-                self.jobs = {k: j for k, j in self.jobs.items() if j["type"] != "read"}
+                self.jobs = {
+                    k: j
+                    for k, j in self.jobs.items()
+                    if j["type"] not in ("read", "parameters-read")
+                }
             self.next_poll = time.monotonic() + self.cfg["pollSeconds"]
             return marker
 
-    def state(self):
+    def clear_job_list(self, payload):
+        if payload.get("confirmed") is not True:
+            raise ValueError("JOB_CLEAR_CONFIRMATION")
+        with self.lock, self.db:
+            self._check_expected_profile(payload)
+            # Keep write receipts available for readback, duplicate requests and restore plans.
+            self.db.execute(
+                "INSERT OR REPLACE INTO app_state(key,value) VALUES (?,?)",
+                ("jobs_cleared/" + self.site(), str(time.time())),
+            )
+
+    def _recent_jobs(self):
+        saved = self.db.execute(
+            "SELECT value FROM app_state WHERE key=?", ("jobs_cleared/" + self.site(),)
+        ).fetchone()
+        cutoff = float(saved[0]) if saved else 0
+        return [
+            job
+            for job in reversed(self.jobs.values())
+            if job["status"] in ACTIVE_JOB_STATES or (job.get("ended") or 0) > cutoff
+        ][:RECENT_JOBS]
+
+    def state(self, include_parameters=False):
         with self.lock:
             snaps = self.db.execute(
                 "SELECT id,name,ts FROM snapshots WHERE site=? ORDER BY ts DESC",
                 (self.site(),),
             )
-            return dict(
+            values = self._values()
+            data = dict(
                 mode=self.cfg["mode"],
                 profile=self.cfg.copy(),
                 controller={
@@ -312,7 +366,7 @@ class Service:
                 lastSuccess=self.last_success,
                 temperatureRange=TEMPERATURE_RANGE,
                 dataReset=self.data_reset,
-                values=self._values(),
+                values={key: values[key] for key in self.points if key in values},
                 points=[
                     dict(
                         p,
@@ -321,7 +375,7 @@ class Service:
                     )
                     for p in self._active()
                 ],
-                jobs=copy.deepcopy(list(reversed(self.jobs.values()))[:15]),
+                jobs=copy.deepcopy(self._recent_jobs()),
                 snapshots=[dict(id=k, name=n, ts=t) for k, n, t in snaps],
                 configBackups=self.configuration.index(),
                 configCoverage=dict(
@@ -329,6 +383,32 @@ class Service:
                     count=len(self.configuration.points),
                 ),
             )
+            if include_parameters:
+                parameters = self._active_parameters()
+                fields = (
+                    "id",
+                    "de",
+                    "en",
+                    "group",
+                    "kind",
+                    "unit",
+                    "reference",
+                    "min",
+                    "max",
+                    "step",
+                    "scale",
+                )
+                data["parameterPoints"] = [
+                    dict(
+                        {key: p[key] for key in fields if key in p},
+                        write=self._parameter_writable(p),
+                    )
+                    for p in parameters
+                ]
+                data["parameterValues"] = {
+                    p["id"]: values[p["id"]] for p in parameters if p["id"] in values
+                }
+            return data
 
     def history(self, hours):
         if hours not in (6, 24, 48):
@@ -385,23 +465,30 @@ class Service:
                 raise KeyError(key)
             return dict(id=key, name=row[0], ts=row[1], values=json.loads(row[2]))
 
+    def _check_expected_profile(self, payload, required=False):
+        if not required and "expectedProfile" not in payload:
+            return
+        expected = {k: self.cfg[k] for k in ("mode", "host", "port", "unit")}
+        controller = self.cfg["controller"]
+        supplied = payload.get("expectedProfile")
+        if supplied != dict(expected, controller=controller) and not (
+            controller == DEFAULT_CONTROLLER and supplied == expected
+        ):
+            raise ValueError("PROFILE_CHANGED")
+
     def submit(self, op, payload=None):
         with self.lock:
             if self.stop.is_set():
                 raise ValueError("SERVICE_STOPPING")
             changes = []
             payload = payload or {}
-            expected = {k: self.cfg[k] for k in ("mode", "host", "port", "unit")}
-            if "expectedProfile" in payload or op in (
-                "config-preview",
-                "config-restore",
-            ):
-                current = self.cfg["controller"]
-                supplied = payload.get("expectedProfile")
-                if supplied != dict(expected, controller=current) and not (
-                    current == DEFAULT_CONTROLLER and supplied == expected
-                ):
-                    raise ValueError("PROFILE_CHANGED")
+            self._check_expected_profile(
+                payload, required=op in ("config-preview", "config-restore")
+            )
+            if op == "parameters-read":
+                for job in self.jobs.values():
+                    if job["type"] == op and job["status"] in ACTIVE_JOB_STATES:
+                        return {"id": job["id"]}
             if op in ("write", "config-restore"):
                 key = payload.get("requestId")
                 if not isinstance(key, str) or not 1 <= len(key) <= 128:
@@ -449,13 +536,19 @@ class Service:
                 for change in changes:
                     if not isinstance(change, dict):
                         raise ValueError("INVALID_CHANGE")
+                    pid = change.get("id")
+                    if not isinstance(pid, str):
+                        raise ValueError("INVALID_CHANGE")
                     p = (
-                        self.points if op == "write" else self.configuration.points
-                    ).get(change.get("id"))
+                        self._parameter(pid)
+                        if op == "write"
+                        else self.configuration.points.get(pid)
+                    )
                     if (
                         not p
                         or not p["write"]
                         or p["id"] in ids
+                        or (op == "write" and not self._parameter_writable(p))
                         or (
                             self.cfg["mode"] == "proxy"
                             and (
@@ -466,7 +559,9 @@ class Service:
                         raise ValueError("PARAMETER_NOT_WRITABLE")
                     if not numeric(change.get("old")):
                         raise ValueError("BASELINE_REQUIRED")
-                    encode(p, change.get("value"))
+                    raw = encode(p, change.get("value"))
+                    if "allowedRaw" in p and raw not in p["allowedRaw"]:
+                        raise ValueError("VALUE_OUT_OF_RANGE")
                     ids.add(p["id"])
             elif op == "config-preview":
                 if "nativeId" in payload:
@@ -476,19 +571,31 @@ class Service:
                 else:
                     self.configuration.validate(payload.get("file"))
                     changes = {"file": payload["file"]}
-            elif op not in ("read", "config-backup"):
+            elif op not in ("read", "parameters-read", "config-backup"):
                 raise ValueError("INVALID_OPERATION")
             if self.q.qsize() >= 24:
                 raise ValueError("QUEUE_FULL")
             job_id = uuid.uuid4().hex
             writing = op in ("write", "config-restore")
-            items = changes if writing else (self._active() if op == "read" else [])
+            if writing:
+                items = changes
+            elif op == "read":
+                items = self._active()
+            elif op == "parameters-read":
+                items = self._active_parameters()
+            else:
+                items = []
             results = [dict(id=i["id"], state="pending") for i in items]
             if writing:
                 for r, c in zip(results, changes):
                     r.update(old=c["old"], target=c["value"])
                     if op == "config-restore":
                         r.update({k: c[k] for k in ("de", "en", "unit")})
+                    else:
+                        r.update(point_info(self._parameter(r["id"])))
+            elif op == "parameters-read":
+                for r, p in zip(results, items):
+                    r.update(point_info(p))
             job = dict(
                 id=job_id,
                 type=op,
@@ -591,7 +698,7 @@ class Service:
             return self._io(job, phase, kind, addr, count)
 
     def _record(self, point_id, value, ts):
-        if point_id not in self.points:
+        if self._parameter(point_id) is None:
             return
         self.db.execute(
             "INSERT OR REPLACE INTO latest VALUES (?,?,?,?)",
@@ -680,9 +787,12 @@ class Service:
         if results is None:
             results = job["results"]
         for result, change in zip(results, changes):
-            p = (self.points if job["type"] == "write" else self.configuration.points)[
-                change["id"]
-            ]
+            pid = change["id"]
+            p = (
+                self._parameter(pid)
+                if job["type"] == "write"
+                else self.configuration.points[pid]
+            )
             value = change["value"]
             target = encode(p, value)
 
@@ -697,11 +807,7 @@ class Service:
                     self.db.commit()
                     job["done"] += 1
                 break
-            if job[
-                "type"
-            ] == "config-restore" and not self.configuration.check_live_limits(
-                job, p, value
-            ):
+            if not self.configuration.check_live_limits(job, p, value):
                 with self.lock:
                     result.update(
                         state="conflict", value=decode(p, current), error="DEPENDENCY"
@@ -769,6 +875,8 @@ class Service:
             operation = job["type"]
             if operation == "read":
                 status = self._read_job(job)
+            elif operation == "parameters-read":
+                status = self.configuration.read_parameters(job)
             elif operation == "write":
                 status = self._write_job(job, changes)
             elif operation == "config-backup":
@@ -834,7 +942,7 @@ class Service:
             self.q.task_done()
 
     def _require_idle(self):
-        if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
+        if any(j["status"] in ACTIVE_JOB_STATES for j in self.jobs.values()):
             raise ValueError("JOB_ACTIVE")
 
     def request_shutdown(self):

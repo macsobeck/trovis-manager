@@ -15,7 +15,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "0.8.0"
+RELEASE = "0.9.0"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -98,6 +98,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("JSON_OBJECT_REQUIRED")
             if path.path in ("/api/read", "/api/write"):
                 return self.reply(202, app.submit(path.path.rsplit("/", 1)[1], payload))
+            if path.path == "/api/parameters/read":
+                return self.reply(202, app.submit("parameters-read", payload))
+            if path.path == "/api/jobs/clear":
+                app.clear_job_list(payload)
+                return self.reply(200, {"ok": True})
             if path.path in (
                 "/api/config/backup",
                 "/api/config/preview",
@@ -128,7 +133,8 @@ class Handler(BaseHTTPRequestHandler):
                     200, {"app": APP_ID, "version": 1, "release": RELEASE}
                 )
             if path.path == "/api/state":
-                return self.reply(200, app.state())
+                parameters = parse_qs(path.query).get("parameters") == ["1"]
+                return self.reply(200, app.state(include_parameters=parameters))
             if path.path.startswith("/api/jobs/"):
                 return self.reply(200, app.job(path.path.split("/")[-1]))
             if path.path.startswith("/api/config/files/"):

@@ -8,6 +8,7 @@
   <script defer src="/static/app.js"></script>
 </head>
 <body>
+  <div id="siteHeader" class="site-header">
   <header class="mast"><div class="frame bar">
     <a class="brand" href="#overview">
       <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -18,6 +19,7 @@
   <div class="navwrap"><nav class="frame" aria-label="Navigation">
     <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a>
   </nav></div>
+  </div>
   <main class="frame">
     <div id="serviceError" class="notice error" role="alert" hidden></div>
     <div id="message" class="notice" role="status" hidden></div>
@@ -30,15 +32,22 @@
         <div id="legend" class="legend"></div>
         <p id="historyQuality" class="history-quality" hidden></p>
       </article>
-      <article id="otherValues" class="panel" hidden><div class="panelhead"><h2 data-t="moreValues"></h2></div><div id="readings" class="readinglist"></div></article>
+      <details id="otherValues" class="panel disclosure" open hidden><summary><h2 data-t="deviceValues"></h2></summary><div id="readings" class="readinglist"></div></details>
     </section>
     <section id="parameters" class="page" hidden>
-      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="parameters"></h1></div><button type="button" class="primary read" data-t="readAll"></button></div>
-      <div class="panel paramPanel"><div class="panelhead"><h2 data-t="deviceValues"></h2><label class="check"><input type="checkbox" id="onlyWritable"><span data-t="onlyWritable"></span></label></div>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="parameters"></h1></div><button id="readParameters" type="button" class="primary" data-t="readParameters" disabled></button></div>
+      <details class="panel disclosure paramPanel" id="controllerValues" open>
+        <summary><h2 data-t="controllerValues"></h2></summary>
+        <div class="parameter-tools"><label class="check"><input type="checkbox" id="onlyWritable"><span data-t="onlyWritable"></span></label><span id="parameterStatus" class="muted" role="status" hidden></span></div>
         <div id="params"></div>
         <div class="panelactions"><span id="changeCount"></span><button id="review" class="primary" data-t="review" disabled></button></div>
-      </div>
+      </details>
       <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
+      <details id="deviceValues" class="panel disclosure">
+        <summary><h2 data-t="deviceValues"></h2></summary>
+        <div class="parameter-tools"><button type="button" class="read" data-t="readDeviceValues"></button></div>
+        <div id="parameterDeviceValues" class="paramgrid"></div>
+      </details>
     </section>
     <section id="records" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="records"></h1></div></div>
@@ -83,8 +92,9 @@
         <button type="button" id="quit" data-t="quit"></button>
       </div></article>
     </section>
-    <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 data-t="jobs"></h2></div></div><div id="jobs"></div></aside>
+    <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 id="jobsTitle" data-t="jobs"></h2></div><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div><div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div></aside>
   </main>
+  <footer id="siteFooter" class="frame site-footer">Release 0.9 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
@@ -95,6 +105,11 @@
     <label class="reset-option"><input type="radio" name="resetScope" value="all"><span><strong data-t="resetAll"></strong><small data-t="resetAllDesc"></small></span></label>
     <p id="resetError" class="notice error" role="alert" hidden></p>
     <div class="actions dialog-actions"><button type="button" id="cancelReset" data-t="cancel" autofocus></button><button type="button" id="confirmReset" class="danger" data-t="confirmReset"></button></div>
+  </dialog>
+  <dialog id="clearJobsDialog" aria-labelledby="clearJobsTitle" aria-describedby="clearJobsIntro">
+    <h2 id="clearJobsTitle" data-t="clearJobsTitle"></h2><p id="clearJobsIntro" data-t="clearJobsIntro"></p>
+    <p id="clearJobsError" class="notice error" role="alert" hidden></p>
+    <div class="actions dialog-actions"><button type="button" id="cancelClearJobs" data-t="cancel" autofocus></button><button type="button" id="confirmClearJobs" class="danger" data-t="clearJobs"></button></div>
   </dialog>
   <dialog id="closeDialog" aria-labelledby="closeTitle" aria-describedby="closeIntro">
     <h2 id="closeTitle" data-t="closeTitle"></h2><p id="closeIntro" data-t="closeIntro"></p>

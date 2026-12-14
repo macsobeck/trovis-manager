@@ -1,5 +1,12 @@
 # Testprotokoll
 
+## Release v0.9 · 14. Dezember 2026
+
+- Alle 33 Python-Tests bestanden. In beiden Firmwareprofilen wurden die Reglerwerte gelesen und eine neu freigegebene Vorlaufgrenze geschrieben und zurückgelesen. Versuche außerhalb der gekoppelten Grenzwerte und der Fußbodenheizungsgrenze wurden abgefangen.
+- Die Auftragsliste zeigte zehn Einträge. Nach bestätigtem Leeren erschienen neue Aufträge wieder. Schreibbelege blieben abrufbar, auch nach Neustart. Das Leeren während eines Schreibauftrags ließ den laufenden Auftrag sichtbar.
+- Der Browsertest in Chrome, Firefox und Opera prüfte die feste Navigation beim Scrollen, zwei Spalten im Desktopfenster, eine Spalte auf dem schmalen Bildschirm, die aufklappbaren Gruppen, einen geänderten Regelparameter mit Rücklesen, die Fußzeile und das Leeren der Aufträge.
+- Die signierte macOS-App las und änderte Reglerwerte am Simulator unter arm64 und unter x86_64 via Rosetta. System-WebKit zeigte die feste Navigation, die Zweispaltenansicht und die Fußzeile. Das Leeren der Aufträge funktionierte auch dort. Das Windows-Archiv wurde auf Integrität und Übereinstimmung mit den Quelldateien geprüft.
+
 ## Release v0.8 · 14. Dezember 2026
 
 - Alle 31 Python-Tests bestanden. Sie decken vorhandene und neue Temperatur-Ausreißer, beide Reset-Varianten, getrennte Reglerprofile, Schreibschutz bei Profilabweichung sowie Sicherung und Wiederherstellung am Simulator ab.

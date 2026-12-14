@@ -12,9 +12,14 @@ const dictionaries = {
   systemLabel: ['Anlage', 'System'],
   controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Vollständig auslesen', 'Read all parameters'],
+  readParameters: ['Reglerwerte auslesen', 'Read controller parameters'],
+  readDeviceValues: ['Gerätewerte auslesen', 'Read device readings'],
   monitoring: ['Temperaturen', 'Temperatures'],
   history: ['Temperaturverlauf', 'Temperature history'],
-  deviceValues: ['Reglerwerte', 'Controller values'],
+  controllerValues: ['Reglerwerte', 'Controller values'],
+  deviceValues: ['Gerätewerte', 'Device readings'],
+  readParametersFirst: ['Reglerwerte auslesen, um die aktuellen Einstellungen zu sehen.', 'Read controller parameters to see the current settings.'],
+  readingParameters: ['Reglerwerte werden gelesen', 'Reading controller parameters'],
   onlyWritable: ['Nur schreibbare Parameter', 'Writable parameters only'],
   review: ['Änderungen prüfen', 'Review changes'],
   confirmation: ['Schreibauftrag', 'Write request'],
@@ -39,6 +44,11 @@ const dictionaries = {
   saveProfile: ['Profil übernehmen', 'Apply profile'],
   diagnostics: ['Diagnose', 'Diagnostics'],
   jobs: ['Geräteaufträge', 'Device jobs'],
+  clearJobs: ['Liste leeren', 'Clear list'],
+  clearJobsTitle: ['Geräteaufträge leeren?', 'Clear device job list?'],
+  clearJobsIntro: ['Abgeschlossene Aufträge werden aus der Liste entfernt. Laufende Aufträge bleiben sichtbar.', 'Completed jobs are removed from the list. Active jobs stay visible.'],
+  jobsCleared: ['Liste der Geräteaufträge geleert.', 'Device job list cleared.'],
+  JOB_CLEAR_CONFIRMATION: ['Bitte bestätige das Leeren der Auftragsliste.', 'Confirm clearing the job list.'],
   noJobs: ['Bisher keine Geräteaufträge.', 'No device jobs yet.'],
   noReading: ['Noch kein Messwert', 'No reading yet'],
   waiting: ['Verbindung ausstehend', 'Awaiting connection'],
@@ -60,6 +70,7 @@ const dictionaries = {
   partial: ['Teilweise abgeschlossen', 'Partially completed'],
   error: ['Fehler', 'Error'],
   readJob: ['Auslesen', 'Read'],
+  'parameters-read': ['Reglerwerte auslesen', 'Read controller parameters'],
   writeJob: ['Schreiben', 'Write'],
   pollJob: ['Hintergrundabfrage', 'Background poll'],
   requests: ['Anfragen', 'Requests'],
@@ -182,7 +193,6 @@ Object.assign(dictionaries, {
   SERVICE_STOPPING: ['Der lokale Dienst wird beendet.', 'The local service is stopping.'],
   simulatedHistory: ['Simulierter Verlauf', 'Simulated history'],
   unavailable: ['Nicht verfügbar', 'Unavailable'],
-  moreValues: ['Weitere Anlagenwerte', 'Additional plant readings'],
   actuators: ['Speicher, Pumpen und Meldungen', 'Storage, pumps and alarms'],
   lastComplete: ['Gespeichert wird der zuletzt vollständig gelesene Parametersatz.',
     'Saves the most recent complete read.'
@@ -269,7 +279,9 @@ let drafts = new Map(),
   reviewChanges = [],
   writeToken = '',
   sending = false,
-  readBusy = false;
+  readBusy = false,
+  parameterReadBusy = false;
+const parameterGroupOpen = new Map();
 const disabledSeries = new Set(['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']);
 const el = (tag, cls, value) => {
   const e = document.createElement(tag);
@@ -279,6 +291,7 @@ const el = (tag, cls, value) => {
 };
 const label = p => p?.[language] || p?.id || '—';
 const point = id => state?.points?.find(p => p.id === id);
+const parameterPoint = id => state?.parameterPoints?.find(p => p.id === id);
 const fmt = value => new Intl.NumberFormat(language, {
   maximumFractionDigits: 4
 }).format(value);
@@ -344,6 +357,7 @@ function notice(msg, bad = false) {
 
 function route() {
   if (interfaceClosed) return;
+  const previous = page;
   const requested = location.hash.slice(1);
   page = ['overview', 'parameters', 'records', 'connection'].includes(requested) ? requested : 'overview';
   all('.page').forEach(section => {
@@ -357,7 +371,11 @@ function route() {
     drawChart();
     if (Date.now() - lastHistory > 15000) loadHistory();
   }
-  if (state && page === 'parameters') renderParams();
+  if (page !== previous) window.scrollTo(0, 0);
+  if (state && page === 'parameters') {
+    renderParams();
+    refresh();
+  }
   if (state && page === 'records') updateConfigFiles();
 }
 
@@ -391,6 +409,10 @@ function presentState(s) {
   const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit, s.profile?.controller]);
   const reset = state && state.dataReset?.id !== s.dataReset?.id ? s.dataReset : null;
   const changedConnection = profileKey !== next;
+  if (!changedConnection && !reset && !s.parameterPoints && state?.parameterPoints) {
+    s.parameterPoints = state.parameterPoints;
+    s.parameterValues = state.parameterValues;
+  }
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
   if (profileKey && (changedConnection || reset)) {
     drafts.clear();
@@ -429,7 +451,7 @@ async function refresh() {
   refreshing = true;
   const epoch = ++stateEpoch;
   try {
-    const s = await api('/api/state');
+    const s = await api(page === 'parameters' ? '/api/state?parameters=1' : '/api/state');
     if (epoch !== stateEpoch) return;
     byId('serviceError').hidden = true;
     presentState(s);
@@ -698,97 +720,114 @@ function drawChart() {
   ctx.setLineDash([]);
 }
 
-function writable(p) {
-  return p.write && (state.mode === 'demo' || (p.live !== false && p.liveWrite !== false));
+const parameterGroupNames = {
+  rk1: ['Heizkreis RK1', 'Heating circuit RK1'],
+  rk2: ['Heizkreis RK2', 'Heating circuit RK2'],
+  dhw: ['Trinkwasserkreis', 'Domestic hot water circuit'],
+  co5: ['Anlagenübergreifend', 'System-wide settings'],
+  co6: ['Modbus- und Zählerkommunikation', 'Modbus and meter communication'],
+  co8: ['Gerätebus', 'Device bus']
+};
+const parameterGroupAliases = {co1: 'rk1', co2: 'rk2', co4: 'dhw', communication: 'co6'};
+
+function parameterEditor(p) {
+  const isToggle = boolPoint(p);
+  const input = el(isToggle ? 'select' : 'input');
+  if (isToggle) {
+    for (const [val, name] of [['', '—'], ['0', t('off')], ['1', t('on')]]) {
+      const option = el('option', '', name);
+      option.value = val;
+      input.append(option);
+    }
+  } else {
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    input.step = p.step ?? p.scale;
+    input.min = p.min;
+    input.max = p.max;
+    input.placeholder = '—';
+    input.autocomplete = 'off';
+  }
+  input.dataset.id = p.id;
+  input.setAttribute('aria-label', `${label(p)} · ${t('newValue')}`);
+  input.value = drafts.get(p.id)?.text || '';
+  input.addEventListener(isToggle ? 'change' : 'input', () => {
+    cancelReview();
+    const old = drafts.get(p.id)?.old ?? state.parameterValues[p.id]?.v;
+    if (!input.value && !input.validity.badInput) drafts.delete(p.id);
+    else drafts.set(p.id, {old, text: input.value, invalid: !input.validity.valid});
+    updateCount();
+  });
+  return input;
+}
+
+function parameterRow(p, editable) {
+  const row = el('div', editable ? 'paramrow' : 'paramrow readonly');
+  row.dataset.id = p.id;
+  const name = el('div', 'paramname', label(p));
+  const reference = p.reference || (p.address == null ? '' : `${p.kind === 'holding' ? 'HR' : 'Coil'} · PDU ${p.address}`);
+  if (reference) name.append(el('small', 'meta', reference));
+  row.append(name, el('div', 'paramvalue'));
+  if (editable) row.append(parameterEditor(p));
+  return row;
+}
+
+function showParameterValue(row, p, current) {
+  const value = row.querySelector('.paramvalue');
+  value.textContent = display(p, current?.v);
+  value.title = ageTag(current);
+  const editor = row.querySelector('input, select');
+  if (editor) editor.disabled = current?.v == null || sending;
 }
 
 function renderParams() {
-  const show = state.points.filter(p => !byId('onlyWritable').checked || writable(p));
-  const signature = JSON.stringify([language, state.mode, show.map(p => [p.id, writable(p)])]);
+  if (!state) return;
+  const points = new Map((state.parameterPoints || []).map(p => [p.id, p]));
+  const values = state.parameterValues || {};
+  const onlyWritable = byId('onlyWritable').checked;
+  const signature = JSON.stringify([language, profileKey, onlyWritable, points.size]);
+  const status = byId('parameterStatus');
+  const active = state.jobs.find(j => j.type === 'parameters-read' && activeJob(j));
+  const loaded = Object.keys(values).some(id => !point(id));
+  byId('readParameters').disabled = !points.size || parameterReadBusy || Boolean(active);
+  status.textContent = active ? `${t('readingParameters')} · ${active.done} / ${active.total}` :
+    loaded ? '' : t('readParametersFirst');
+  status.hidden = !status.textContent;
   if (signature !== paramKey) {
-    const fragment = document.createDocumentFragment(),
-      groups = new Map();
-    for (const p of show) {
-      const g = p.group || '';
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g).push(p);
+    const groups = new Map();
+    for (const p of points.values()) {
+      if (onlyWritable && !p.write) continue;
+      const key = parameterGroupAliases[p.group] || p.group;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
     }
-    for (const [g, list] of groups) {
-      if (g) {
-        const known = {
-          'identity': ['Gerät', 'Device'],
-          'measurements': ['Messwerte', 'Measurements'],
-          'temperatures': ['Temperaturen', 'Temperatures'],
-          'configuration': ['Konfiguration', 'Configuration'],
-          'parameters': ['Parameter', 'Parameters'],
-          'status': ['Status', 'Status'],
-          'heating': ['Heizkreis', 'Heating circuit'],
-          'dhw': ['Trinkwarmwasser', 'Domestic hot water'],
-          'hotwater': ['Trinkwarmwasser', 'Domestic hot water'],
-          'settings': ['Einstellungen', 'Settings'],
-          'system': ['Anlage', 'System']
-        };
-        fragment.append(el('h3', 'group', known[String(g).toLowerCase()]?.[language === 'en' ? 1 : 0] || g));
-      }
-      for (const p of list) {
-        const row = el('div', 'paramrow');
-        row.dataset.id = p.id;
-        const name = el('div', '', label(p));
-        const address = p.reference || ((p.kind === 'holding' ? 'HR' : 'Coil') + ' · PDU ' + p.address);
-        name.append(el('small', 'meta', address));
-        row.append(name, el('div', 'paramvalue'));
-        if (writable(p)) {
-          const input = el('input');
-          input.dataset.id = p.id;
-          input.type = 'number';
-          input.inputMode = 'decimal';
-          input.step = p.step || p.scale || 'any';
-          if (p.min !== undefined) input.min = p.min;
-          if (p.max !== undefined) input.max = p.max;
-          input.setAttribute('aria-label', label(p) + ' · ' + t('newValue'));
-          input.setAttribute('autocomplete', 'off');
-          input.value = drafts.get(p.id)?.text || '';
-          input.addEventListener('input', () => {
-            if (sending) return;
-            cancelReview();
-            const old = drafts.has(p.id) ? drafts.get(p.id).old : state.values[p.id]?.v;
-            if (!input.value && !input.validity.badInput) drafts.delete(p.id);
-            else drafts.set(p.id, {
-              old,
-              text: input.value,
-              invalid: !input.validity.valid
-            });
-            updateCount();
-          });
-          row.append(input);
-        } else row.append(el('span'));
-        fragment.append(row);
-      }
-    }
-    if (!show.length) fragment.append(el('p', 'muted', t('noWritable')));
-    byId('params').replaceChildren(fragment);
+    const sections = [...groups].map(([key, entries], index) => {
+      const section = el('details', 'paramgroup');
+      section.dataset.group = key;
+      section.open = parameterGroupOpen.get(key) ?? index === 0;
+      section.ontoggle = () => parameterGroupOpen.set(key, section.open);
+      const title = parameterGroupNames[key]?.[language === 'en' ? 1 : 0] || t('parameters');
+      const grid = el('div', 'paramgrid');
+      grid.append(...entries.map(p => parameterRow(p, p.write)));
+      section.append(el('summary', '', title), grid);
+      return section;
+    });
+    if (points.size && !sections.length) sections.push(el('p', 'muted', t('noWritable')));
+    byId('params').replaceChildren(...sections);
+    const device = state.points.filter(p => !p.write);
+    byId('parameterDeviceValues').replaceChildren(...device.map(p => parameterRow(p, false)));
     paramKey = signature;
   }
-  for (const row of all('.paramrow')) {
-    const p = point(row.dataset.id),
-      current = state.values[p.id],
-      value = row.querySelector('.paramvalue');
-    value.replaceChildren(document.createTextNode(display(p, current?.v)), el('small', 'meta', ageTag(
-    current)));
-    const input = row.querySelector('input');
-    if (input) {
-      input.disabled = !current || current.v === null || sending;
-      input.placeholder = '—';
-    }
-  }
+  for (const row of all('#params .paramrow')) showParameterValue(row, points.get(row.dataset.id), values[row.dataset.id]);
+  for (const row of all('#parameterDeviceValues .paramrow')) showParameterValue(row, point(row.dataset.id), state.values[row.dataset.id]);
   updateCount();
 }
 
 function changes() {
   const result = [];
   for (const [id, draft] of drafts) {
-    const p = point(id);
-    if (!p || !writable(p)) continue;
+    const p = parameterPoint(id);
+    if (!p?.write) continue;
     const value = Number(draft.text);
     if (draft.invalid || !draft.text || !Number.isFinite(value) || !Number.isFinite(draft.old)) throw Error(
       label(p) + ' · ' + t('fieldError'));
@@ -835,7 +874,7 @@ function beginReview() {
 function renderReview() {
   byId('reviewPanel').hidden = false;
   byId('reviewRows').replaceChildren(...reviewChanges.map(item => {
-    const p = point(item.id),
+    const p = parameterPoint(item.id),
       row = el('div', 'diffrow');
     row.append(el('strong', '', label(p)), el('span', '', t('old') + ' · ' + display(p, item.old)), el(
       'span', '', t('target') + ' · ' + display(p, item.value)));
@@ -884,14 +923,67 @@ async function readAll() {
     all('.read').forEach(b => b.disabled = false);
   }
 }
-let jobKey = '';
+async function readParameters() {
+  if (!state?.parameterPoints?.length || parameterReadBusy) return;
+  parameterReadBusy = true;
+  renderParams();
+  try {
+    const job = await api('/api/parameters/read', {expectedProfile: configTarget()});
+    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    await refresh();
+  } catch (error) {
+    notice(error.message, true);
+  } finally {
+    parameterReadBusy = false;
+    if (page === 'parameters') renderParams();
+  }
+}
+
+const activeJob = job => ['queued', 'running'].includes(job.status);
+let jobKey = '', clearingJobs = false;
+
+function renderJobDetails(job) {
+  const body = el('div', 'jobdetails');
+  body.append(el('p', '', job.id));
+  const metrics = job.metrics || {};
+  body.append(el('p', '', ['requests', 'retries', 'timeouts', 'reconnects', 'duration']
+    .filter(k => metrics[k] !== undefined)
+    .map(k => t(k) + ' ' + fmt(metrics[k]) + (k === 'duration' ? ' s' : '')).join(' · ')));
+  if (job.error) body.append(el('p', 'stale', deviceError(job.error)));
+  if (job.beforeBackupId) {
+    const backup = el('a', '', t('configBeforeBackup'));
+    backup.href = '/api/config/files/' + encodeURIComponent(job.beforeBackupId);
+    backup.download = '';
+    body.append(backup);
+  }
+  for (const entry of job.log || []) {
+    const address = entry.address === undefined ? entry.point : entry.address + ' × ' + entry.count;
+    body.append(el('p', 'stale', [dateTime(entry.ts), entry.phase, entry.kind, address, deviceError(entry.error)].filter(Boolean).join(' · ')));
+  }
+  if (job.results?.length) {
+    const list = el('ul');
+    for (const result of job.results) {
+      const p = result[language] ? result : parameterPoint(result.id) || point(result.id);
+      const info = [p ? label(p) : result.id, t(result.state)];
+      for (const [field, key] of [['old', 'old'], ['target', 'target'], ['value', 'actual']]) {
+        if (result[field] !== undefined) info.push(t(key) + ' ' + display(p, result[field]));
+      }
+      if (result.error) info.push(deviceError(result.error));
+      list.append(el('li', '', info.join(' · ')));
+    }
+    body.append(list);
+  }
+  return body;
+}
 
 function renderJobs() {
+  byId('clearJobs').disabled = clearingJobs || !state.jobs.some(job => !activeJob(job));
   const next = JSON.stringify([language, state.jobs]);
   if (next === jobKey) return;
   jobKey = next;
   const container = byId('jobs'),
-    open = new Set([...container.querySelectorAll('details[open]')].map(e => e.dataset.id));
+    open = new Set([...container.querySelectorAll('details[open]')].map(e => e.dataset.id)),
+    scroll = container.scrollTop;
   const jobs = state.jobs || [];
   const items = jobs.map(job => {
     const d = el('details');
@@ -908,42 +1000,16 @@ function renderJobs() {
       r.append(el('strong', 'stale', t('PROFILE_MISMATCH')));
     }
     d.append(s);
-    const body = el('div', 'jobdetails');
-    body.append(el('p', '', job.id));
-    const metrics = job.metrics || {};
-    body.append(el('p', '', ['requests', 'retries', 'timeouts', 'reconnects', 'duration'].filter(k =>
-      metrics[k] !== undefined).map(k => t(k) + ' ' + fmt(metrics[k]) + (k === 'duration' ? ' s' :
-      '')).join(' · ')));
-    if (job.error) body.append(el('p', 'stale', deviceError(job.error)));
-    if (job.beforeBackupId) {
-      const backup=el('a','',t('configBeforeBackup'));
-      backup.href='/api/config/files/'+encodeURIComponent(job.beforeBackupId);
-      backup.download='';
-      body.append(backup);
-    }
-    for (const entry of job.log || []) {
-      const address=entry.address === undefined ? entry.point : entry.address+' × '+entry.count;
-      body.append(el('p', 'stale', [dateTime(entry.ts), entry.phase, entry.kind, address, deviceError(entry.error)].filter(Boolean).join(' · ')));
-    }
-    const ul = el('ul');
-    for (const rr of job.results || []) {
-      const p = point(rr.id) || (rr[language] ? rr : null);
-      const info = [p ? label(p) : rr.id, t(rr.state)];
-      for (const [k, key] of [
-          ['old', 'old'],
-          ['target', 'target'],
-          ['value', 'actual']
-        ])
-        if (rr[k] !== undefined) info.push(t(key) + ' ' + display(p, rr[k]));
-      if (rr.error) info.push(deviceError(rr.error));
-      ul.append(el('li', '', info.join(' · ')));
-    }
-    body.append(ul);
-    d.append(body);
+    const showDetails = () => {
+      if (d.open && d.children.length === 1) d.append(renderJobDetails(job));
+    };
+    showDetails();
+    d.ontoggle = showDetails;
     return d;
   });
   const focused = document.activeElement?.closest?.('#jobs details')?.dataset.id;
   container.replaceChildren(...(items.length ? items : [el('p', 'muted', t('noJobs'))]));
+  container.scrollTop = scroll;
   if (focused) items.find(e => e.dataset.id === focused)?.querySelector('summary')?.focus({
     preventScroll: true
   });
@@ -1280,6 +1346,7 @@ byId('language').onchange = e => {
   translate();
 };
 all('.read').forEach(b => b.onclick = readAll);
+byId('readParameters').onclick = readParameters;
 all('[data-hours]').forEach(b => b.onclick = () => {
   hours = Number(b.dataset.hours);
   samples = [];
@@ -1312,6 +1379,41 @@ function dialogError(id, message = '') {
   box.textContent = message;
   box.hidden = !message;
 }
+
+const clearJobsDialog = byId('clearJobsDialog');
+let clearJobTarget;
+byId('clearJobs').onclick = () => {
+  clearJobTarget = configTarget();
+  dialogError('clearJobsError');
+  clearJobsDialog.showModal();
+};
+byId('cancelClearJobs').onclick = () => clearJobsDialog.close();
+clearJobsDialog.oncancel = event => {
+  if (clearingJobs) event.preventDefault();
+};
+byId('confirmClearJobs').onclick = async () => {
+  const buttons = [...clearJobsDialog.querySelectorAll('button')];
+  clearingJobs = true;
+  buttons.forEach(button => { button.disabled = true; });
+  dialogError('clearJobsError');
+  try {
+    await api('/api/jobs/clear', {confirmed:true, expectedProfile:clearJobTarget});
+    if (JSON.stringify(configTarget()) === JSON.stringify(clearJobTarget)) {
+      stateEpoch++;
+      state.jobs = state.jobs.filter(activeJob);
+      renderJobs();
+    }
+    clearJobsDialog.close();
+    await refresh();
+    notice(t('jobsCleared'));
+  } catch (error) {
+    dialogError('clearJobsError', error.message);
+  } finally {
+    clearingJobs = false;
+    buttons.forEach(button => { button.disabled = false; });
+    renderJobs();
+  }
+};
 
 const resetDialog = byId('resetDialog');
 byId('resetData').onclick = () => {
@@ -1348,7 +1450,7 @@ function closeInterface(stopped) {
   stateEpoch++;
   historyEpoch++;
   closeDialog.close();
-  all('main, .mast, .navwrap').forEach(section => { section.hidden = true; });
+  all('main, #siteHeader, #siteFooter').forEach(section => { section.hidden = true; });
   byId('closedText').textContent = t(stopped ? 'stopped' : 'stillRunning');
   byId('reopen').hidden = stopped;
   byId('closedView').hidden = false;
@@ -1380,7 +1482,7 @@ byId('stopService').onclick = async () => {
 byId('reopen').onclick = () => {
   interfaceClosed = false;
   byId('closedView').hidden = true;
-  all('main, .mast, .navwrap').forEach(section => { section.hidden = false; });
+  all('main, #siteHeader, #siteFooter').forEach(section => { section.hidden = false; });
   route();
   refresh();
 };

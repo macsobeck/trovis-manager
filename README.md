@@ -1,4 +1,4 @@
-# TROVIS Web v0.8
+# TROVIS Web v0.9
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
@@ -19,10 +19,11 @@ Der Proxy übernimmt die Verbindung zum Regler und kann dahinter auch einen tran
 ### Lesen, Schreiben und Vergleichen
 
 - Die Übersicht zeigt Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Jede Temperaturreihe hat eine feste Farbe und ein Linienmuster. Messwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf. Das gilt auch für vorhandene Verlaufswerte.
-- Unter **Parameter** lassen sich die HK1-Raumsollwerte für Tag und Nacht ändern (0–40 °C in 0,5-°C-Schritten). Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff wird der Ausgangswert nochmals gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
+- **Parameter → Reglerwerte auslesen** lädt die Reglerparameter des gewählten Profils. **Reglerwerte**, **Gerätewerte** und die Gruppen wie **Heizkreis RK1**, **Heizkreis RK2** und **Trinkwasserkreis** lassen sich aufklappen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** zeigt die einzeln bearbeitbaren Felder an.
+- Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
 - Unter **Parametersätze** lässt sich der letzte vollständig gelesene Satz speichern. Nach Änderungen erneut vollständig auslesen, den zweiten Satz speichern und beide vergleichen.
-- **Aufträge** zeigt die Dauer, bearbeiteten Werte, Anfragezahl, Wiederholungen, Zeitüberschreitungen und Neuverbindungen. Das Backend serialisiert alle Browser-Tabs und seine Hintergrundabfrage je Geräteverbindung.
+- **Geräteaufträge** zeigt die letzten zehn Aufträge in einer scrollbaren Liste. **Liste leeren** blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar. Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage.
 
 Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFILE.md). Der Hardwaretest für die Schreibfreigabe der Anlage steht aus.
 
@@ -64,12 +65,14 @@ TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, b
 
 1. The first launch uses the simulator with a labeled 48-hour simulated trend. Open **Connection**, select your controller profile and **Modbus TCP · Proxy**, then enter your proxy host, Modbus port, unit ID and timeout. The defaults are 7112, 247 and 2 seconds. Set polling to zero for manual operation, or to at least 5 seconds for background reads. Subsequent launches use your saved profile.
 2. Select **Read all parameters** to identify the controller and read the complete set of 13 supported points. The proxy handles any downstream RTU-over-TCP connection. Direct access to a transparent USR adapter is planned separately.
-3. Open **Parameters** to edit the day or night room setpoint for heating circuit 1. Review the old and new values and submit the changes. The service checks for conflicting edits and verifies each write using a fresh read. A lost write acknowledgement triggers readback and reconciliation. The original write is never silently replayed.
+3. Select **Parameters → Read controller parameters** to load the settings. Expand the controller or device readings, or filter for writable fields. Review the old and new values before submitting changes. The service checks current values and applicable limits and verifies each write by reading it back. A lost write acknowledgement triggers readback and reconciliation.
 4. Save the last complete read under **Snapshots**. After a change, perform another full read, save a second snapshot and compare both. The macOS window prompts you to keep the service running or stop it when you close. From a regular browser tab, use **Connection → Close interface** for the same choice. Closing the tab directly leaves the service running.
 5. For a read-only two-run check against your selected proxy, run `python3 read_twice.py --expect-mode proxy` from the source directory. Use `--expect-mode demo` for the simulator. Each successful job has a new ID, a nonzero request count and 13 results.
 
 Open **Snapshots** to read and download the configuration as JSON. Later, choose the file, review the differences and confirm the eligible changes. The service saves the current settings before applying changes and verifies the result. The same section archives original `.tro_55xx` files and previews their mapped Modbus settings. A complete manufacturer image remains available via the original file and TROVIS-VIEW. See [configuration coverage](COVERAGE.md).
 
 **Connection → Reset data** offers a confirmed measurement-only reset or a full local reset. The full reset also clears saved backups, snapshots and connection settings, and returns to the simulator. The chart uses consistent colors and line patterns. Readings below −60 °C or above 160 °C appear as gaps, including in saved history.
+
+**Device jobs** shows the ten latest jobs in a scrollable list. **Clear list** removes completed entries from the display for the active connection and keeps active jobs visible.
 
 Two consecutive full reads passed on the physical controller. Hardware write verification remains open. Use an operator-selected parameter for the first hardware write and restore its previous value afterward. See [test results and reproduction commands](TESTS.md).

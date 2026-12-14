@@ -149,6 +149,12 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(self.api("/api/write", payload)[1], first)
                 self.assertEqual(self.api("/api/quit", {})[1]["error"], "JOB_ACTIVE")
                 self.assertEqual(
+                    self.api("/api/jobs/clear", {"confirmed": True})[0], 200
+                )
+                self.assertEqual(
+                    [j["id"] for j in self.api("/api/state")[1]["jobs"]], [first["id"]]
+                )
+                self.assertEqual(
                     self.api("/api/data/reset", {"scope": "all", "confirmed": True})[1][
                         "error"
                     ],
@@ -162,6 +168,86 @@ class WorkflowTests(unittest.TestCase):
             self.app.q.join()
         self.assertEqual(self.api("/api/jobs/" + first["id"])[1]["status"], "done")
         self.assertEqual(self.app.sim.writes, 1)
+
+    def test_controller_parameters_read_write_and_dependent_limits(self):
+        path = "/api/state?parameters=1"
+        views = [("5573-1-311", 205, 124), ("5573-214", 171, 123)]
+        for controller, fields, writable in views:
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                self.assertNotIn("parameterPoints", self.api("/api/state")[1])
+                capture = self.execute("/api/parameters/read")
+                self.assertEqual((capture["status"], capture["done"]), ("done", fields))
+                state = self.api(path)[1]
+                entries = {p["id"]: p for p in state["parameterPoints"]}
+                self.assertEqual(sum(p["write"] for p in entries.values()), writable)
+                self.assertFalse(entries["communication.station"]["write"])
+                self.assertNotIn("rk1.flow.maximum", state["values"])
+                maximum = "rk1.flow.maximum"
+                minimum = "rk1.flow.minimum"
+                old = state["parameterValues"][maximum]["v"]
+                low = state["parameterValues"][minimum]["v"]
+                self.assertGreater(old, low)
+                self.assertEqual(self.app.sim.writes, 0)
+                switch = self.app.configuration.points["co1.f05"]
+                self.app.sim._data["coil"][switch["address"]] = 1
+                for value in (low - 1, 51):
+                    result = self.execute(
+                        "/api/write",
+                        {
+                            "requestId": f"{controller}-{value}",
+                            "changes": [dict(id=maximum, old=old, value=value)],
+                        },
+                    )
+                    self.assertEqual(result["results"][0]["error"], "DEPENDENCY")
+                result = self.execute(
+                    "/api/write",
+                    {
+                        "requestId": f"{controller}-valid",
+                        "changes": [dict(id=maximum, old=old, value=50)],
+                    },
+                )
+                self.assertEqual(result["results"][0]["state"], "verified")
+                self.assertEqual(self.api(path)[1]["parameterValues"][maximum]["v"], 50)
+                self.assertEqual(self.app.sim.writes, 1)
+                for key in ("communication.station", "week.hk1.mon.1"):
+                    status, rejected = self.api(
+                        "/api/write",
+                        {"requestId": key, "changes": [dict(id=key, old=0, value=1)]},
+                    )
+                    self.assertEqual(
+                        (status, rejected["error"]), (400, "PARAMETER_NOT_WRITABLE")
+                    )
+
+    def test_job_list_limits_clears_and_keeps_write_receipts(self):
+        self.execute("/api/read")
+        payload = dict(requestId="kept-receipt", changes=[self.change()])
+        write = self.execute("/api/write", payload)
+        fresh = [self.execute("/api/read")["id"] for _ in range(12)]
+        self.assertEqual(
+            [j["id"] for j in self.api("/api/state")[1]["jobs"]], fresh[-10:][::-1]
+        )
+        self.assertEqual(
+            self.api("/api/jobs/clear", {})[1]["error"], "JOB_CLEAR_CONFIRMATION"
+        )
+        self.assertEqual(
+            self.api("/api/jobs/clear", {"confirmed": True, "expectedProfile": {}})[1][
+                "error"
+            ],
+            "PROFILE_CHANGED",
+        )
+        self.assertEqual(self.api("/api/jobs/clear", {"confirmed": True})[0], 200)
+        self.assertEqual(self.api("/api/state")[1]["jobs"], [])
+        self.assertEqual(self.api("/api/jobs/" + write["id"])[1]["status"], "done")
+        self.assertEqual(self.api("/api/write", payload)[1]["id"], write["id"])
+        newest = self.execute("/api/read")
+        self.assertEqual(
+            [j["id"] for j in self.api("/api/state")[1]["jobs"]], [newest["id"]]
+        )
+        self.app.close()
+        self.server.application = self.app = Service(self.temp.name)
+        self.assertEqual(self.api("/api/state")[1]["jobs"], [])
+        self.assertEqual(self.api("/api/jobs/" + write["id"])[1]["status"], "done")
 
     def test_partial_batch_does_not_repeat_completed_changes(self):
         self.execute("/api/read")

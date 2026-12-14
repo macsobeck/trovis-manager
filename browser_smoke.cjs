@@ -60,6 +60,9 @@ async function main() {
       return job;
     }
     async function read() {
+      if (await page.locator("#parameters").isVisible()) {
+        await page.locator("#deviceValues").evaluate(details => { details.open = true; });
+      }
       const job = await finished(await submit(".page:visible .read", "/api/read"));
       assert.equal(job.done, 13);
       return job;
@@ -79,12 +82,50 @@ async function main() {
     const backupPath = join(directory, "baseline.trovis-config.json");
     await backup.saveAs(backupPath);
     await page.locator("[data-nav=parameters]").click();
+    const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
+    assert.equal(parameters.done, 205);
+    const extras = await get("/api/state?parameters=1");
+    assert.equal(extras.parameterPoints.filter(p => p.write).length, 124);
+    const runtime = "rk1.controller.ty";
+    const oldRuntime = extras.parameterValues[runtime].v;
+    const newRuntime = oldRuntime + 1;
+    const group = page.locator('#params details[data-group="rk1"]');
+    await group.waitFor();
+    assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
+    await page.evaluate(() => window.scrollTo(0, 750));
+    assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9 · Design by macsobeck");
+    await page.locator("#deviceValues summary").click();
+    await page.locator("#parameterDeviceValues .paramrow").first().waitFor();
+    await page.locator("#deviceValues summary").click();
+    await page.locator("#controllerValues > summary").click();
+    assert.equal(await group.isVisible(), false);
+    await page.locator("#controllerValues > summary").click();
+    await page.locator("#onlyWritable").check();
+    assert.equal(await page.locator("#params .paramrow.readonly").count(), 0);
+    await page.locator("#onlyWritable").uncheck();
+    await page.setViewportSize({width:390, height:844});
+    assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize({width:1280, height:900});
+    if (process.env.PARAMETERS_SCREENSHOT) {
+      await page.waitForFunction(() => !document.querySelector("#readParameters").disabled &&
+        !document.querySelector('input[data-id="rk1.controller.ty"]').disabled);
+      await page.locator("#language").selectOption("de");
+      assert.equal(await group.locator("summary").textContent(), "Heizkreis RK1");
+      assert.equal(await page.locator('#params [data-group="dhw"] summary').textContent(), "Trinkwasserkreis");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({path:process.env.PARAMETERS_SCREENSHOT});
+      await page.locator("#language").selectOption("en");
+    }
     await page.locator("input[data-id='rk1.room.day']").fill(String(target));
+    await page.locator(`input[data-id='${runtime}']`).fill(String(newRuntime));
     await page.locator("#review").click();
     const write = await submit("#send", "/api/write");
     await page.reload();
     const result = await finished(write);
     assert.equal(result.results[0].value, target, JSON.stringify(result));
+    assert.equal(result.results.find(row => row.id === runtime).value, newRuntime);
     const readback = await read();
     assert.equal(readback.results.find(row => row.id === "rk1.room.day").value, target, JSON.stringify(readback));
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
@@ -106,6 +147,7 @@ async function main() {
     await page.locator("[data-nav=overview]").click();
     await read();
     assert.equal((await state()).values["rk1.room.day"].v, before);
+    assert.equal((await get("/api/state?parameters=1")).parameterValues[runtime].v, oldRuntime);
     await page.locator("[data-hours='48']").click();
     const swatches = await page.locator("#legend .swatch").evaluateAll(items => items.map(item => getComputedStyle(item).color));
     assert.equal(swatches.length, 7);
@@ -123,6 +165,21 @@ async function main() {
     await page.locator("#pollSeconds").fill("0");
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
     await wait(async () => (await state()).pollSeconds === 0, "manual polling mode");
+    await page.locator("[data-nav=overview]").click();
+    for (let i = 0; i < 12; i++) await read();
+    await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 10);
+    await page.locator("#jobs > details summary").first().click();
+    assert.ok(await page.locator("#jobs").evaluate(node => node.scrollHeight > node.clientHeight));
+    await page.locator("#clearJobs").click();
+    await page.locator("#cancelClearJobs").click();
+    assert.equal((await state()).jobs.length, 10);
+    await page.locator("#clearJobs").click();
+    await page.locator("#confirmClearJobs").click();
+    await page.waitForFunction(() => !document.querySelector("#jobs > details"));
+    assert.equal((await state()).jobs.length, 0);
+    const next = await read();
+    assert.equal((await state()).jobs[0].id, next.id);
+    await page.locator("[data-nav=connection]").click();
     await page.locator("#resetData").click();
     await page.locator("#cancelReset").click();
     assert.equal((await state()).dataReset, null);
@@ -161,7 +218,8 @@ async function main() {
     console.log(JSON.stringify({ engine: name, version: browser.version(), twoFreshReads: true,
       write: [before, target], backupDownloadAfterReload:true, restore:[target,before],
       reload: true, languages: ["de","en"], mobileWidth: 390, chartColors: swatches.length,
-      reset: ["history", "all"], firmware: ["3.11", "2.14"], closeChoices: true }));
+      reset: ["history", "all"], firmware: ["3.11", "2.14"], closeChoices: true,
+      stickyMenu:true, columns:[2,1], parameterWrite:true, clearJobList:true }));
   } finally {
     try { if (browser) await browser.close(); } finally {
       child.kill();

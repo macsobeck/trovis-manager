@@ -3,6 +3,7 @@
 }
 
 :root {
+  scroll-padding-top: 136px;
   color-scheme: light;
   --bg: #f4f4ef;
   --surface: #fffefa;
@@ -34,6 +35,19 @@ body {
 .mast,
 .navwrap {
   background: var(--surface)
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10
+}
+
+.site-footer {
+  padding-bottom: 24px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right
 }
 
 .bar,
@@ -171,7 +185,7 @@ input:disabled {
 }
 
 main {
-  padding-bottom: 50px
+  padding-bottom: 20px
 }
 
 .heading {
@@ -399,6 +413,14 @@ canvas {
   margin-bottom: 10px
 }
 
+#jobs {
+  max-height: min(52vh, 26rem);
+  overflow: auto;
+  padding-inline-end: 8px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain
+}
+
 .jobs summary {
   cursor: pointer
 }
@@ -456,15 +478,69 @@ canvas {
   accent-color: var(--deep)
 }
 
-.group {
-  font-size: 13px;
-  letter-spacing: .055em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 21px 0 7px
+.disclosure > summary {
+  cursor: pointer
 }
 
-.paramrow,
+.disclosure > summary h2 {
+  display: inline;
+  margin-inline-start: 4px
+}
+
+.parameter-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 12px 0 10px
+}
+
+.paramgroup {
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px
+}
+
+.paramgroup > summary {
+  padding: 8px 12px;
+  background: #f3f5ef;
+  border-radius: inherit;
+  font-weight: 650;
+  cursor: pointer
+}
+
+.paramgroup[open] > summary {
+  border-radius: 6px 6px 0 0
+}
+
+.paramgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 22px;
+  padding-inline: 12px
+}
+
+.paramrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, max-content) 85px;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 14px
+}
+
+.paramrow.readonly {
+  grid-template-columns: minmax(0, 1fr) minmax(64px, max-content)
+}
+
+.paramname,
+.paramvalue {
+  overflow-wrap: anywhere
+}
+
 .diffrow {
   display: grid;
   grid-template-columns: minmax(160px, 2fr) minmax(100px, 1fr) minmax(95px, .7fr);
@@ -474,9 +550,11 @@ canvas {
   border-top: 1px solid var(--line)
 }
 
-.paramrow input {
+.paramrow input,
+.paramrow select {
   width: 100%;
-  max-width: 125px
+  min-height: 33px;
+  padding: 4px 6px
 }
 
 .paramvalue,
@@ -642,6 +720,10 @@ dialog::backdrop {
 }
 
 @media(max-width:620px) {
+  :root {
+    scroll-padding-top: 122px
+  }
+
   .bar {
     min-height: 61px
   }
@@ -679,15 +761,6 @@ dialog::backdrop {
     grid-template-columns: 1fr 1fr
   }
 
-  .paramrow {
-    grid-template-columns: 1fr 76px 76px;
-    gap: 7px
-  }
-
-  .paramrow input {
-    padding: 5px
-  }
-
   .diffrow {
     grid-template-columns: 1.5fr 1fr 1fr;
     gap: 5px
@@ -707,6 +780,12 @@ dialog::backdrop {
   }
 }
 
+@media(max-width:850px) {
+  .paramgrid {
+    grid-template-columns: minmax(0, 1fr)
+  }
+}
+
 @media(max-width:370px) {
   .bar-right .pill {
     font-size: 10px;
@@ -721,8 +800,8 @@ dialog::backdrop {
     padding: 11px
   }
 
-  .paramrow {
-    grid-template-columns: 1fr 62px 66px
+  .paramrow:not(.readonly) {
+    grid-template-columns: minmax(0, 1fr) minmax(45px, max-content) 72px
   }
 
   .paramrow,

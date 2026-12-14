@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import operator
 import time
 import uuid
 from datetime import datetime, timezone
@@ -27,7 +28,11 @@ def utc():
 
 
 def point_info(point):
-    return {k: point[k] for k in ("id", "de", "en", "unit", "writeGroup") if k in point}
+    return {
+        k: point[k]
+        for k in ("id", "de", "en", "unit", "kind", "writeGroup")
+        if k in point
+    }
 
 
 def invalid_value(point, raw):
@@ -52,6 +57,7 @@ class ConfigurationStore:
     def __init__(self, service, catalog_path):
         self.app = service
         self.catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        self.parameters = {p["id"]: p for p in self.catalog["points"]}
         self.catalog["points"].extend(schedule_points())
         self.points = {p["id"]: p for p in self.catalog["points"]}
         if not self.points or len(self.points) != len(self.catalog["points"]):
@@ -100,7 +106,7 @@ class ConfigurationStore:
             raise KeyError(key)
         return json.loads(row[0])
 
-    def _read_fields(self, job):
+    def _read_fields(self, job, points):
         # Exclude live telemetry. The device sees only documented addresses.
         values, missing = {}, {}
         began = utc()
@@ -127,9 +133,26 @@ class ConfigurationStore:
                 if job["type"] != "config-restore":
                     job["done"] = job["captureDone"]
 
-        for block in batches(self.points.values()):
+        for block in batches(points):
             read_block(block)
         return values, missing, began
+
+    def read_parameters(self, job):
+        entries = [self.parameters[r["id"]] for r in job["results"]]
+        values, missing, _ = self._read_fields(job, entries)
+        stamp = time.time()
+        with self.app.lock, self.app.db:
+            for result in job["results"]:
+                key = result["id"]
+                value = (
+                    decode(self.parameters[key], values[key]) if key in values else None
+                )
+                self.app._record(key, value, stamp)
+                if key in missing:
+                    result.update(state="failed", error=missing[key])
+                else:
+                    result.update(state="read", value=value)
+        return "done" if not missing else "partial" if values else "error"
 
     def _document(self, identity, values, missing, began):
         body = dict(
@@ -220,7 +243,7 @@ class ConfigurationStore:
         return raw
 
     def backup(self, job, identity):
-        values, missing, began = self._read_fields(job)
+        values, missing, began = self._read_fields(job, self.points.values())
         self._store_file(job["id"], self._document(identity, values, missing, began))
         with self.app.lock:
             job.update(
@@ -237,7 +260,7 @@ class ConfigurationStore:
         else:
             target = native["values"]
             source = "native"
-        current, missing, _ = self._read_fields(job)
+        current, missing, _ = self._read_fields(job, self.points.values())
         invalid_groups = set()
         for key, group in self.groups.items():
             ids = [p["id"] for p in group]
@@ -264,11 +287,7 @@ class ConfigurationStore:
             )
             if old is not None and item["old"] is None:
                 reason = "UNAVAILABLE"
-            if (
-                not reason
-                and p.get("rangeFrom")
-                and not self._in_current_limits(p, item["value"], current)
-            ):
+            if not reason and not self._in_current_limits(p, item["value"], current):
                 reason = "DEPENDENCY"
             if reason:
                 blocked.append(dict(item, reason=reason))
@@ -326,20 +345,31 @@ class ConfigurationStore:
         return "done"
 
     def _in_current_limits(self, point, value, raw):
-        bounds = [
-            decode(self.points[pid], raw[pid]) if pid in raw else None
-            for pid in point["rangeFrom"]
-        ]
-        return (
-            all(bound is not None for bound in bounds)
-            and bounds[0] <= value <= bounds[1]
+        comparison = (
+            (operator.gt, operator.lt)
+            if point.get("strictRange")
+            else (operator.ge, operator.le)
         )
+        for compare, pid in zip(comparison, point.get("rangeFrom", ())):
+            if pid is None:
+                continue
+            bound = decode(self.points[pid], raw[pid]) if pid in raw else None
+            if bound is None or not compare(value, bound):
+                return False
+        if "maxWhenSet" in point:
+            pid, maximum = point["maxWhenSet"]
+            if value > maximum and raw.get(pid) != 0:
+                return False
+        return True
 
     def check_live_limits(self, job, point, value):
-        if not point.get("rangeFrom"):
-            return True
+        linked = [pid for pid in point.get("rangeFrom", ()) if pid is not None]
+        if "maxWhenSet" in point:
+            switch, maximum = point["maxWhenSet"]
+            if value > maximum:
+                linked.append(switch)
         raw = {}
-        for pid in point["rangeFrom"]:
+        for pid in linked:
             bound = self.points[pid]
             raw[pid] = self.app._read(
                 job, "parameter-limit", bound["kind"], bound["address"], 1
@@ -361,7 +391,7 @@ class ConfigurationStore:
 
     def restore(self, job, plan, identity):
         self._phase(job, "configVerifyBaseline")
-        current, missing, began = self._read_fields(job)
+        current, missing, began = self._read_fields(job, self.points.values())
         if current != plan["baseline"]:
             raise ValueError("CONFIG_PREVIEW_STALE")
         rollback = uuid.uuid4().hex
@@ -386,7 +416,7 @@ class ConfigurationStore:
                 return "partial"
         # A change in one function block can affect another already checked setting.
         self._phase(job, "configVerifyAfter")
-        final, _, _ = self._read_fields(job)
+        final, _, _ = self._read_fields(job, self.points.values())
         excluded = {b["id"] for b in plan["result"]["blocked"]}
         mismatches = [
             key
