@@ -17,17 +17,21 @@ from service import DEFAULT, Service
 def original(firmware="311"):
     controller = ET.Element("Trovis_View_File")
     header = ET.SubElement(controller, "Header")
-    ET.SubElement(header, "Database").text = "5573_1"
-    ET.SubElement(header, "Version").text = firmware
+    legacy = firmware == "214"
+    ET.SubElement(header, "Database").text = "5573" if legacy else "5573_1"
+    ET.SubElement(header, "Version").text = "210" if legacy else firmware
     data = ET.SubElement(controller, "Data")
     ET.SubElement(data, "ConsistentDataset").text = "True"
-    for key, value in [
-        (5, "21"),
+    fields = [
+        (6 if legacy else 5, "21"),
         (1130, "19.5"),
         (1801, "000080FFFFFFFFFFFFFFFF03"),
         (9999, "00ff"),
         (2350, "2"),
-    ]:
+    ]
+    if legacy:
+        fields.append((2, firmware))
+    for key, value in fields:
         param = ET.SubElement(controller, "Parameter")
         ET.SubElement(param, "Item").text = str(key)
         ET.SubElement(param, "Value").text = value
@@ -126,6 +130,77 @@ class ConfigurationTests(unittest.TestCase):
             expectedProfile=self.profile,
             **options,
         )
+
+    def test_legacy_config_archive_backup_and_restore(self):
+        modern = self.file()
+        self.api("/api/profile", dict(DEFAULT, controller="5573-214", pollSeconds=0))
+        self.profile["controller"] = "5573-214"
+        legacy = self.job("/api/config/backup", {})
+        backup = self.file(legacy["id"])
+        self.assertEqual(len(backup["values"]), 431)
+        self.assertEqual(backup["identity"]["firmware"], 214)
+        self.assertEqual(backup["model"], "5573")
+
+        site = self.api("/api/native-config")["site"]
+        content = original("214")
+        archived = self.api("/api/native-config?site=" + site, content, 201)
+        self.assertEqual(archived["metadata"]["firmware"], "214")
+        self.assertTrue(archived["metadata"]["matchesProfile"])
+        original_url = "/api/native-config/" + archived["id"] + "/file?site=" + site
+        self.assertEqual(self.request(original_url)[2], content)
+        _, preview = self.preview(nativeId=archived["id"])
+        self.assertTrue(
+            any(change["id"] == "rk1.room.day" for change in preview["changes"])
+        )
+
+        wrong_profile = self.api(
+            "/api/config/preview", dict(file=modern, expectedProfile=self.profile), 400
+        )
+        self.assertEqual(wrong_profile["error"], "CONFIG_FILE_PROFILE")
+        self.set_raw("rk1.room.day", 215)
+        key, preview = self.preview(file=backup)
+        self.assertEqual(
+            [change["id"] for change in preview["changes"]], ["rk1.room.day"]
+        )
+        self.assertEqual(
+            self.job("/api/config/restore", self.restore(key))["status"], "done"
+        )
+        self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
+
+    def test_reset_confirmation_scopes_and_restart(self):
+        self.app.initialize_demo_history()
+        self.job("/api/read", {})
+        snapshot = self.api("/api/snapshots", {"name": "Before reset"}, 201)["id"]
+        native = self.api("/api/native-config")
+        self.api("/api/native-config?site=" + native["site"], original(), 201)
+        self.assertEqual(
+            self.api("/api/data/reset", {"scope": "all"}, 400)["error"],
+            "DATA_RESET_CONFIRMATION",
+        )
+        self.assertTrue(self.api("/api/history?hours=24")["samples"])
+
+        marker = self.api("/api/data/reset", {"scope": "history", "confirmed": True})
+        state = self.api("/api/state")
+        self.assertEqual(state["dataReset"], marker)
+        self.assertEqual(state["values"], {})
+        self.assertTrue(self.file()["values"])
+        self.assertTrue(self.api("/api/native-config")["files"])
+        self.assertEqual(self.api("/api/snapshots/" + snapshot)["name"], "Before reset")
+        self.assertEqual(state["profile"]["pollSeconds"], 0)
+        self.assertEqual(self.api("/api/history?hours=24")["samples"], [])
+
+        marker = self.api("/api/data/reset", {"scope": "all", "confirmed": True})
+        state = self.api("/api/state")
+        self.assertEqual(state["dataReset"], marker)
+        self.assertEqual(state["profile"], DEFAULT)
+        self.assertEqual(state["configBackups"], [])
+        self.assertEqual(state["snapshots"], [])
+        self.assertEqual(self.api("/api/native-config")["files"], [])
+        self.app.close()
+        self.server.application = self.app = Service(self.tmp.name)
+        self.app.initialize_demo_history()
+        self.assertEqual(self.api("/api/state")["dataReset"], marker)
+        self.assertEqual(self.api("/api/history?hours=24")["samples"], [])
 
     def test_roundtrip_scalars_and_day_with_lost_confirmation(self):
         doc = self.file()

@@ -8,7 +8,9 @@ const dictionaries = {
   parameters: ['Parameter', 'Parameters'],
   records: ['Parametersätze', 'Snapshots'],
   connection: ['Verbindung', 'Connection'],
-  profileLine: ['FW 3.11  /  Anlage 2.1', 'FW 3.11  /  System 2.1'],
+  profileLine: ['FW 3.11 / Anlage 2.1', 'FW 3.11 / System 2.1'],
+  systemLabel: ['Anlage', 'System'],
+  controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Vollständig auslesen', 'Read all parameters'],
   monitoring: ['Temperaturen', 'Temperatures'],
   history: ['Temperaturverlauf', 'Temperature history'],
@@ -156,9 +158,28 @@ Object.assign(dictionaries, {
   NOT_FOUND: ['Eintrag nicht mehr verfügbar. Die Datei erneut vergleichen.', 'This record is no longer available. Compare the file again.']
 });
 Object.assign(dictionaries, {
-  quit: ['Lokalen Dienst beenden', 'Quit local service'],
-  confirmQuit: ['Lokalen Dienst für alle Tabs beenden?', 'Quit the local service for all tabs?'],
+  quit: ['Oberfläche schließen', 'Close interface'],
+  cancel: ['Abbrechen', 'Cancel'],
+  closeTitle: ['Oberfläche schließen?', 'Close the interface?'],
+  closeIntro: ['Soll der lokale Dienst im Hintergrund weiter messen?', 'Should the local service keep collecting readings in the background?'],
+  keepService: ['Weiterlaufen lassen', 'Keep service running'],
+  stopService: ['Dienst beenden', 'Stop service'],
+  interfaceClosed: ['Oberfläche geschlossen', 'Interface closed'],
+  stillRunning: ['Der Dienst läuft weiter. Du kannst diesen Tab schließen.', 'The service is still running. You can close this tab.'],
+  reopen: ['Oberfläche wieder öffnen', 'Reopen interface'],
   stopped: ['Dienst beendet. Zum Öffnen die Anwendung erneut starten.', 'Service stopped. Launch the application to open it again.'],
+  localData: ['Lokale Daten', 'Local data'],
+  resetData: ['Daten zurücksetzen', 'Reset data'],
+  resetIntro: ['Die ausgewählten lokalen Daten werden dauerhaft gelöscht.', 'The selected local data will be permanently deleted.'],
+  resetHistory: ['Nur Messverlauf', 'Measurement history only'],
+  resetHistoryDesc: ['Löscht alle Messwerte und den Verlauf.', 'Deletes all readings and their history.'],
+  resetAll: ['Alle lokalen Daten', 'All local data'],
+  resetAllDesc: ['Löscht zusätzlich Sicherungen, Parametersätze und Verbindungseinstellungen. Startet im Simulator.', 'Also deletes backups, snapshots and connection settings. Returns to the simulator.'],
+  confirmReset: ['Daten löschen', 'Delete data'],
+  resetComplete: ['Lokale Daten zurückgesetzt.', 'Local data reset.'],
+  DATA_RESET_CONFIRMATION: ['Bitte bestätige, welche Daten gelöscht werden sollen.', 'Confirm which data to delete.'],
+  DATA_RESET_UNVERIFIED_WRITE: ['Ein ungeklärter Schreibauftrag muss zuerst überprüft werden.', 'Resolve the unverified write before deleting all local data.'],
+  SERVICE_STOPPING: ['Der lokale Dienst wird beendet.', 'The local service is stopping.'],
   simulatedHistory: ['Simulierter Verlauf', 'Simulated history'],
   unavailable: ['Nicht verfügbar', 'Unavailable'],
   moreValues: ['Weitere Anlagenwerte', 'Additional plant readings'],
@@ -180,8 +201,8 @@ Object.assign(dictionaries, {
   MINIMUM_POLL_5_SECONDS: ['Abfrageintervall auf mindestens 5 Sekunden oder 0 setzen.',
     'Set polling to at least 5 seconds or 0.'
   ],
-  JOB_ACTIVE: ['Vor dem Profilwechsel laufende Aufträge abschließen lassen.',
-    'Wait for active jobs to finish before changing the profile.'
+  JOB_ACTIVE: ['Warte, bis die laufenden Aufträge abgeschlossen sind.',
+    'Wait for the active jobs to finish.'
   ],
   PARAMETER_NOT_WRITABLE: ['Dieser Parameter ist im aktiven Profil schreibgeschützt.',
     'This parameter is read-only in the active profile.'
@@ -196,7 +217,15 @@ Object.assign(dictionaries, {
   ],
   SERVICE_RESTARTED: ['Der lokale Dienst wurde neu gestartet.', 'The local service restarted.']
 });
-const colors = ['#b95630', '#16766f', '#53669a', '#976490', '#76761c', '#346b88', '#92662e'];
+const seriesStyle = {
+  'sensor.vf1': {color: '#be332a', dash: []},
+  'heating.flow.target': {color: '#217345', dash: [8, 4]},
+  'sensor.ruef1': {color: '#00008b', dash: [2, 4]},
+  'sensor.af1': {color: '#007eb5', dash: [9, 3, 2, 3]},
+  'sensor.rf1': {color: '#9050a2', dash: [11, 5]},
+  'sensor.sf1': {color: '#c25d08', dash: [5, 3]},
+  'hotwater.target': {color: '#77543b', dash: [5, 3, 1, 3]}
+};
 let language = (() => {
   try {
     return localStorage.getItem('trovis-language') === 'en' ? 'en' : 'de';
@@ -212,16 +241,19 @@ function deviceError(message) {
   const [, model, systemWord, firmwareWord] = identity;
   const system = (Number(systemWord) / 10).toFixed(1);
   const firmware = (Number(firmwareWord) / 100).toFixed(2);
+  const expected = state?.controller;
+  const target = expected ? `${expected.model}, FW ${expected.firmware}, ${t('systemLabel')} ${expected.system}` : '—';
   if (language === 'en') {
-    return `Controller profile mismatch. Reported model code ${model}, firmware ${firmware}, system ${system}. Expected model code 5573 or 55731, firmware 3.11, system 2.1.`;
+    return `Reported model code ${model}, firmware ${firmware}, system ${system}. Active profile ${target}.`;
   }
-  return `Geräteprofil weicht ab. Gemeldet wurden Modellkennung ${model}, Firmware ${firmware} und Anlage ${system}. Erwartet werden Modellkennung 5573 oder 55731, Firmware 3.11 und Anlage 2.1.`;
+  return `Gemeldet wurden Modellkennung ${model}, Firmware ${firmware} und Anlage ${system}. Aktives Profil ${target}.`;
 }
 let state = null,
   page = 'overview',
   hours = 24,
   samples = [],
   historyError = '',
+  historyExcluded = 0,
   historyEpoch = 0,
   lastHistory = 0;
 let historyInterval = 0;
@@ -231,7 +263,8 @@ let stateEpoch = 0,
   paramKey = '',
   snapKey = '',
   compareData = null,
-  profileDirty = false;
+  profileDirty = false,
+  interfaceClosed = false;
 let drafts = new Map(),
   reviewChanges = [],
   writeToken = '',
@@ -310,6 +343,7 @@ function notice(msg, bad = false) {
 }
 
 function route() {
+  if (interfaceClosed) return;
   const requested = location.hash.slice(1);
   page = ['overview', 'parameters', 'records', 'connection'].includes(requested) ? requested : 'overview';
   all('.page').forEach(section => {
@@ -335,6 +369,7 @@ function translate() {
   });
   byId('windows').setAttribute('aria-label', t('range'));
   byId('chart').setAttribute('aria-label', t('history'));
+  sendToWindow('language');
   paramKey = '';
   snapKey = '';
   if (state) {
@@ -345,32 +380,52 @@ function translate() {
   }
 }
 
+function sendToWindow(action) {
+  const bridge = window.webkit?.messageHandlers?.trovisWindow;
+  if (!bridge) return false;
+  bridge.postMessage({action, language});
+  return true;
+}
+
 function presentState(s) {
-  const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit]);
+  const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit, s.profile?.controller]);
+  const reset = state && state.dataReset?.id !== s.dataReset?.id ? s.dataReset : null;
+  const changedConnection = profileKey !== next;
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
-  if (profileKey && profileKey !== next) {
+  if (profileKey && (changedConnection || reset)) {
     drafts.clear();
     cancelReview();
     compareData = null;
     byId('compareResults').replaceChildren();
     samples = [];
+    historyError = '';
+    historyExcluded = 0;
     historyEpoch++;
     lastHistory = 0;
     paramKey = '';
     snapKey = '';
     disabledSeries.clear();
     for (const id of ['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']) disabledSeries.add(id);
-    notice(t('changedProfile'));
+    if (reset) {
+      if (reset.scope === 'all') {
+        profileDirty = false;
+        configJob = null;
+        rememberConfigJob();
+      }
+    } else notice(t('changedProfile'));
   }
-  const changedConnection = profileKey !== next;
   profileKey = next;
   state = s;
-  if (changedConnection) loadConfigSession();
-  if (changedConnection) window.dispatchEvent(new CustomEvent('trovis-profile-changed',{detail:next}));
+  if (reset?.scope === 'all') rememberConfigJob();
+  if (changedConnection || reset?.scope === 'all') {
+    loadConfigSession();
+    window.dispatchEvent(new Event('trovis-profile-changed'));
+  }
   renderState();
+  if (changedConnection || reset) drawChart();
 }
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing || interfaceClosed) return;
   refreshing = true;
   const epoch = ++stateEpoch;
   try {
@@ -379,6 +434,7 @@ async function refresh() {
     byId('serviceError').hidden = true;
     presentState(s);
   } catch (e) {
+    if (epoch !== stateEpoch) return;
     const err = byId('serviceError');
     err.textContent = t('service') + ' · ' + e.message;
     err.hidden = false;
@@ -394,6 +450,11 @@ async function refresh() {
 }
 
 function renderState() {
+  const {model, firmware, system} = state.controller;
+  byId('brandModel').textContent = model;
+  document.title = `TROVIS · ${model}`;
+  for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} / ${t('systemLabel')} ${system}`;
+  byId('resetData').disabled = false;
   renderStatus();
   renderMetrics();
   if (page === 'parameters') renderParams();
@@ -434,7 +495,7 @@ function renderMetrics() {
   const cards = points.map((p, i) => {
     const row = state.values[p.id],
       card = el('article', i < 4 ? 'metric mainmetric' : 'metric secondary');
-    card.style.setProperty('--tone', colors[i % colors.length]);
+    card.style.setProperty('--tone', seriesStyle[p.id]?.color || '#647971');
     card.append(el('h3', '', label(p)));
     const number = el('div', 'number', display(p, row?.v, false) + ' ');
     if (row?.v === null) number.classList.add('notAvailable');
@@ -449,6 +510,7 @@ function renderMetrics() {
 
 function syncProfileForm() {
   byId('mode').value = state.mode;
+  byId('controller').value = state.profile.controller;
   for (const k of ['host', 'port', 'unit', 'timeout']) byId(k).value = state.profile[k] ?? '';
   byId('pollSeconds').value = state.pollSeconds;
   toggleProxyFields();
@@ -466,6 +528,7 @@ async function submitProfile(e) {
   const mode = byId('mode').value;
   const body = {
     mode,
+    controller: byId('controller').value,
     host: byId('host').value.trim(),
     pollSeconds: Number(byId('pollSeconds').value)
   };
@@ -480,7 +543,7 @@ async function submitProfile(e) {
   }
 }
 async function loadHistory() {
-  if (!state) return;
+  if (!state || interfaceClosed) return;
   const epoch = ++historyEpoch;
   lastHistory = Date.now();
   try {
@@ -488,25 +551,38 @@ async function loadHistory() {
     if (epoch !== historyEpoch) return;
     samples = data.samples || [];
     historyInterval = Number(data.interval) || 0;
+    historyExcluded = Number(data.excluded) || 0;
     historyError = '';
   } catch (err) {
     if (epoch !== historyEpoch) return;
     samples = [];
+    historyExcluded = 0;
     historyError = err.message;
   }
   drawChart();
 }
 
 function drawChart() {
-  if (!state || page !== 'overview') return;
+  if (!state || page !== 'overview' || interfaceClosed) return;
   all('[data-hours]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === hours)));
   const lines = series();
-  const nodes = lines.map((p, i) => {
+  const nodes = lines.map(p => {
     const b = el('button');
     b.type = 'button';
     b.setAttribute('aria-pressed', String(!disabledSeries.has(p.id)));
     const s = el('span', 'swatch');
-    s.style.background = colors[measureOrder.indexOf(p.id) % colors.length];
+    const {color, dash} = seriesStyle[p.id];
+    s.style.color = color;
+    if (dash.length) {
+      s.style.backgroundColor = 'transparent';
+      let end = 0;
+      const stops = dash.map((length, i) => {
+        const start = end;
+        end += length;
+        return `${i % 2 ? 'transparent' : color} ${start}px ${end}px`;
+      });
+      s.style.backgroundImage = `repeating-linear-gradient(90deg, ${stops.join(', ')})`;
+    }
     b.append(s, document.createTextNode(label(p)));
     b.onclick = () => {
       if (disabledSeries.has(p.id)) disabledSeries.delete(p.id);
@@ -516,6 +592,13 @@ function drawChart() {
     return b;
   });
   byId('legend').replaceChildren(...nodes);
+  const quality = byId('historyQuality');
+  quality.hidden = historyExcluded === 0;
+  const [minimum, maximum] = state.temperatureRange;
+  const limits = `${fmt(minimum)} ${language === 'de' ? 'bis' : 'to'} ${fmt(maximum)} °C`;
+  quality.textContent = language === 'de' ?
+    `${fmt(historyExcluded)} Temperaturwerte außerhalb von ${limits} ausgeblendet.` :
+    `Excluded ${fmt(historyExcluded)} temperature readings outside ${limits}.`;
   const c = byId('chart'),
     rect = c.getBoundingClientRect();
   if (!rect.width) return;
@@ -546,18 +629,18 @@ function drawChart() {
   if (msg.textContent) return;
   lo = Math.floor((lo - 1) / 5) * 5;
   hi = Math.ceil((hi + 1) / 5) * 5;
-  const left = 42,
+  ctx.font = '12px system-ui';
+  const axisValues = Array.from({length: 5}, (_, i) => lo + (hi - lo) * i / 4);
+  const left = Math.ceil(Math.max(...axisValues.map(value => ctx.measureText(fmt(value) + '°').width))) + 12,
     right = w - 12,
     top = 12,
     bottom = h - 28;
   const x = ts => left + (ts - start) / (now - start) * (right - left),
     y = v => bottom - (v - lo) / (hi - lo) * (bottom - top);
-  ctx.font = '12px system-ui';
   ctx.lineWidth = 1;
   ctx.textBaseline = 'middle';
-  for (let i = 0; i < 5; i++) {
-    const val = lo + (hi - lo) * i / 4,
-      pos = y(val);
+  for (const val of axisValues) {
+    const pos = y(val);
     ctx.strokeStyle = '#d9dfd6';
     ctx.fillStyle = '#596860';
     ctx.textAlign = 'right';
@@ -581,7 +664,9 @@ function drawChart() {
   const sampleCadence = Math.max(historyInterval, state.pollSeconds || 0, state.mode === 'demo' ? 60 : 0);
   const maxGap = Math.max(sampleCadence * 2.5, 20);
   visible.forEach(p => {
-    ctx.strokeStyle = ctx.fillStyle = colors[measureOrder.indexOf(p.id) % colors.length];
+    const {color, dash} = seriesStyle[p.id];
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.setLineDash(dash);
     ctx.lineWidth = 2;
     ctx.beginPath();
     const isolated = [];
@@ -610,6 +695,7 @@ function drawChart() {
       }
     }
   });
+  ctx.setLineDash([]);
 }
 
 function writable(p) {
@@ -763,21 +849,10 @@ async function sendWrite() {
   byId('cancel').disabled = true;
   renderParams();
   try {
-    const {
-      host,
-      port,
-      unit
-    } = state.profile;
-    const expectedProfile = {
-      mode: state.mode,
-      host,
-      port,
-      unit
-    };
     const job = await api('/api/write', {
       changes: reviewChanges,
       requestId: writeToken,
-      expectedProfile
+      expectedProfile: configTarget()
     });
     drafts.clear();
     cancelReview();
@@ -961,11 +1036,13 @@ function renderComparison() {
 // A tab remembers the current job ID; the service owns the file and executes each device operation.
 let configJob = null, configCatalogKey = '', configViewKey = '';
 function configTarget() {
-  const {host, port, unit} = state.profile;
-  return {mode: state.mode, host, port, unit};
+  const {host, port, unit, controller} = state.profile;
+  return {mode: state.mode, host, port, unit, controller};
 }
 function targetName() {
-  return state.mode === 'demo' ? t('demo') : state.profile.host + ':' + state.profile.port + ' · ' + t('unitId') + ' ' + state.profile.unit;
+  const {model, firmware} = state.controller;
+  const destination = state.mode === 'demo' ? t('demo') : `${state.profile.host}:${state.profile.port} · ${t('unitId')} ${state.profile.unit}`;
+  return `${model} FW ${firmware} · ${destination}`;
 }
 function rememberConfigJob() {
   const key = 'trovis-config-job/' + profileKey;
@@ -1206,6 +1283,7 @@ all('.read').forEach(b => b.onclick = readAll);
 all('[data-hours]').forEach(b => b.onclick = () => {
   hours = Number(b.dataset.hours);
   samples = [];
+  historyExcluded = 0;
   historyError = t('loadHistory');
   drawChart();
   loadHistory();
@@ -1228,21 +1306,88 @@ byId('profileForm').oninput = () => {
   profileDirty = true;
 };
 byId('profileForm').onsubmit = submitProfile;
-byId('quit').onclick = async () => {
-  if (!window.confirm(t('confirmQuit'))) return;
+
+function dialogError(id, message = '') {
+  const box = byId(id);
+  box.textContent = message;
+  box.hidden = !message;
+}
+
+const resetDialog = byId('resetDialog');
+byId('resetData').onclick = () => {
+  resetDialog.querySelector('[value="history"]').checked = true;
+  dialogError('resetError');
+  resetDialog.showModal();
+};
+byId('cancelReset').onclick = () => resetDialog.close();
+resetDialog.oncancel = event => {
+  if (byId('confirmReset').disabled) event.preventDefault();
+};
+byId('confirmReset').onclick = async () => {
+  const controls = [...resetDialog.querySelectorAll('button, input')];
+  const scope = resetDialog.querySelector('input:checked').value;
+  controls.forEach(control => { control.disabled = true; });
+  dialogError('resetError');
+  try {
+    await api('/api/data/reset', {scope, confirmed:true});
+    stateEpoch++;
+    historyEpoch++;
+    resetDialog.close();
+    await refresh();
+    notice(t('resetComplete'));
+  } catch (error) {
+    dialogError('resetError', error.message);
+  } finally {
+    controls.forEach(control => { control.disabled = false; });
+  }
+};
+
+const closeDialog = byId('closeDialog');
+function closeInterface(stopped) {
+  interfaceClosed = true;
+  stateEpoch++;
+  historyEpoch++;
+  closeDialog.close();
+  all('main, .mast, .navwrap').forEach(section => { section.hidden = true; });
+  byId('closedText').textContent = t(stopped ? 'stopped' : 'stillRunning');
+  byId('reopen').hidden = stopped;
+  byId('closedView').hidden = false;
+}
+
+byId('quit').onclick = () => {
+  if (sendToWindow('close')) return;
+  dialogError('closeError');
+  closeDialog.showModal();
+};
+byId('cancelClose').onclick = () => closeDialog.close();
+byId('keepService').onclick = () => closeInterface(false);
+closeDialog.oncancel = event => {
+  if (byId('stopService').disabled) event.preventDefault();
+};
+byId('stopService').onclick = async () => {
+  const buttons = [...closeDialog.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  dialogError('closeError');
   try {
     await api('/api/quit', {});
-    clearInterval(pollTimer);
-    document.querySelectorAll('main, .navwrap').forEach(section => { section.hidden = true; });
-    document.body.append(el('main', 'frame', t('stopped')));
+    closeInterface(true);
   } catch (error) {
-    notice(error.message, true);
+    dialogError('closeError', error.message);
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
   }
+};
+byId('reopen').onclick = () => {
+  interfaceClosed = false;
+  byId('closedView').hidden = true;
+  all('main, .mast, .navwrap').forEach(section => { section.hidden = false; });
+  route();
+  refresh();
 };
 window.addEventListener('hashchange', route);
 window.addEventListener('resize', drawChart);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (!document.hidden && !interfaceClosed) {
     refresh();
     if (page === 'overview') loadHistory();
   }
@@ -1250,6 +1395,6 @@ document.addEventListener('visibilitychange', () => {
 translate();
 route();
 refresh();
-const pollTimer = setInterval(() => {
+setInterval(() => {
   if (!document.hidden) refresh();
 }, 2000);

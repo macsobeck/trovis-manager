@@ -5,6 +5,7 @@ const { mkdtemp, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { once } = require("node:events");
+const { setTimeout: delay } = require("node:timers/promises");
 const assert = require("node:assert/strict");
 
 async function main() {
@@ -27,15 +28,41 @@ async function main() {
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(url);
-    const state = () => page.evaluate(async () => (await fetch("/api/state")).json());
-    const wait = predicate => page.waitForFunction(predicate, null, { timeout: 15000 });
-    await wait(async () => (await (await fetch("/api/state")).json()).lastSuccess !== null);
+    const get = path => page.evaluate(async path => (await fetch(path, {cache:"no-store"})).json(), path);
+    const state = () => get("/api/state");
+    async function wait(probe, description) {
+      const deadline = Date.now() + 15000;
+      while (Date.now() < deadline) {
+        const result = await probe();
+        if (result) return result;
+        await delay(50);
+      }
+      throw new Error("Timed out waiting for " + description);
+    }
+    await wait(async () => (await state()).lastSuccess !== null, "initial reading");
     await page.locator("#language").selectOption("en");
+    async function submit(button, endpoint) {
+      const request = page.waitForResponse(response => new URL(response.url()).pathname === endpoint &&
+        response.request().method() === "POST");
+      await page.locator(button).click();
+      const response = await request;
+      const body = await response.json();
+      assert.equal(response.status(), 202, JSON.stringify(body));
+      return body.id;
+    }
+    async function finished(id) {
+      const path = "/api/jobs/" + id;
+      const job = await wait(async () => {
+        const job = await get(path);
+        return ["done", "partial", "error"].includes(job.status) && job;
+      }, path);
+      assert.equal(job.status, "done", JSON.stringify(job));
+      return job;
+    }
     async function read() {
-      const previous = (await state()).lastSuccess;
-      await page.locator(".page:visible .read").click();
-      await page.waitForFunction(async previous => (await (await fetch("/api/state")).json()).lastSuccess > previous,
-        previous, { timeout: 15000 });
+      const job = await finished(await submit(".page:visible .read", "/api/read"));
+      assert.equal(job.done, 13);
+      return job;
     }
     await read();
     await read();
@@ -54,11 +81,12 @@ async function main() {
     await page.locator("[data-nav=parameters]").click();
     await page.locator("input[data-id='rk1.room.day']").fill(String(target));
     await page.locator("#review").click();
-    await page.locator("#send").click();
+    const write = await submit("#send", "/api/write");
     await page.reload();
-    await wait(async () => (await (await fetch("/api/state")).json()).jobs.some(j => j.type === "write" && j.status === "done"));
-    await read();
-    assert.equal((await state()).values["rk1.room.day"].v, target);
+    const result = await finished(write);
+    assert.equal(result.results[0].value, target, JSON.stringify(result));
+    const readback = await read();
+    assert.equal(readback.results.find(row => row.id === "rk1.room.day").value, target, JSON.stringify(readback));
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
     await page.locator("[data-nav=records]").click();
     await page.locator("#configFile").setInputFiles(backupPath);
@@ -74,25 +102,66 @@ async function main() {
     await page.locator("#applyConfig").click();
     assert.equal((await state()).jobs.filter(j => j.type === "config-restore").length, 0);
     page.once("dialog", dialog => dialog.accept());
-    await page.locator("#applyConfig").click();
-    await page.waitForFunction(async () => (await (await fetch("/api/state")).json()).jobs.some(
-      j => j.type === "config-restore" && j.status === "done"), null, {timeout:60000});
+    await finished(await submit("#applyConfig", "/api/config/restore"));
     await page.locator("[data-nav=overview]").click();
     await read();
     assert.equal((await state()).values["rk1.room.day"].v, before);
     await page.locator("[data-hours='48']").click();
+    const swatches = await page.locator("#legend .swatch").evaluateAll(items => items.map(item => getComputedStyle(item).color));
+    assert.equal(swatches.length, 7);
+    assert.equal(new Set(swatches).size, swatches.length);
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#language").selectOption("de");
     assert.equal(await page.locator("html").getAttribute("lang"), "de");
-    assert.deepEqual(errors, []);
     if (process.env.SCREENSHOT) {
       await page.setViewportSize({ width: 1320, height: 950 });
       await page.screenshot({path: process.env.SCREENSHOT});
     }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator("[data-nav=connection]").click();
+    await page.locator("#pollSeconds").fill("0");
+    await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
+    await wait(async () => (await state()).pollSeconds === 0, "manual polling mode");
+    await page.locator("#resetData").click();
+    await page.locator("#cancelReset").click();
+    assert.equal((await state()).dataReset, null);
+    await page.locator("#resetData").click();
+    await page.locator("#confirmReset").click();
+    await page.locator("#resetDialog").waitFor({state:"hidden"});
+    assert.equal((await state()).dataReset.scope, "history");
+    assert.equal((await state()).configBackups.length > 0, true);
+    await page.locator("[data-nav=overview]").click();
+    await page.waitForFunction(() => /Noch keine/.test(document.querySelector("#plotMessage").textContent));
+    await page.locator("[data-nav=connection]").click();
+    await page.locator("#resetData").click();
+    await page.locator("[name=resetScope][value=all]").check();
+    await page.locator("#confirmReset").click();
+    await page.locator("#resetDialog").waitFor({state:"hidden"});
+    assert.equal((await state()).dataReset.scope, "all");
+    assert.equal((await state()).configBackups.length, 0);
+
+    await page.locator("#controller").selectOption("5573-214");
+    await page.locator("#pollSeconds").fill("0");
+    await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
+    await page.waitForFunction(() => document.querySelector("#brandModel").textContent === "5573");
+    assert.equal((await state()).controller.firmware, "2.14");
+    await page.locator("#quit").click();
+    await page.locator("#cancelClose").click();
+    await page.locator("#quit").click();
+    await page.locator("#keepService").click();
+    await page.locator("#closedView").waitFor();
+    assert.equal((await state()).controller.firmware, "2.14");
+    await page.locator("#reopen").click();
+    await page.locator("#quit").click();
+    await page.locator("#stopService").click();
+    await page.locator("#closedView").waitFor();
+    await closed;
+    assert.deepEqual(errors, []);
     console.log(JSON.stringify({ engine: name, version: browser.version(), twoFreshReads: true,
       write: [before, target], backupDownloadAfterReload:true, restore:[target,before],
-      reload: true, languages: ["de","en"], mobileWidth: 390 }));
+      reload: true, languages: ["de","en"], mobileWidth: 390, chartColors: swatches.length,
+      reset: ["history", "all"], firmware: ["3.11", "2.14"], closeChoices: true }));
   } finally {
     try { if (browser) await browser.close(); } finally {
       child.kill();

@@ -12,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qs, quote
 from xml.etree import ElementTree
 
+from controllers import CONTROLLERS
 from schedule_rules import decode_native_day
 
 
@@ -22,7 +23,7 @@ PREFIX = "/api/native-config"
 
 
 def image_info(value):
-    """Recognize the 3.11 export's bounded gzip member without interpreting its bytes."""
+    """Recognize a bounded native configuration image without interpreting its bytes."""
     if not value or len(value) > 20000:
         return None
     try:
@@ -74,7 +75,8 @@ def parse_original(blob):
         EOFError,
     ) as exc:
         raise ValueError("NATIVE_FILE_FORMAT") from exc
-    if root.tag != "Trovis_View_File" or root.findtext("Header/Database") != "5573_1":
+    database = root.findtext("Header/Database")
+    if root.tag != "Trovis_View_File" or database not in ("5573", "5573_1"):
         raise ValueError("NATIVE_DEVICE_TYPE")
     version = root.findtext("Header/Version", "")
     parameters = root.findall("Parameter")
@@ -97,13 +99,17 @@ def parse_original(blob):
             }
         )
     by_id = {r["item"]: r for r in rows}
-    system = by_id.get("5", {}).get("value")
+    # TROVIS-VIEW 2.14 stores the module branch (210), and reports the
+    # installed firmware separately in item 2 and the plant in item 6.
+    old_module = database == "5573"
+    firmware = by_id.get("2", {}).get("value") if old_module else version
+    system = by_id.get("6" if old_module else "5", {}).get("value")
     consistent = root.findtext("Data/ConsistentDataset", "").casefold()
     meta = {
-        "database": "5573_1",
-        "firmware": version,
+        "database": database,
+        "moduleVersion": version,
+        "firmware": firmware,
         "systemRaw": system,
-        "matchesProfile": version == "311" and system == "21",
         "fileVersion": root.findtext("Header/FileVersion"),
         "tool": root.findtext("Header/ToolID"),
         "created": root.findtext("Data/CreationTime"),
@@ -112,11 +118,20 @@ def parse_original(blob):
         "parameters": len(rows),
         "withValue": sum(r["value"] is not None for r in rows),
         "deviceValues": sum(r["state"] == "device" for r in rows),
-        "image": image_info(by_id.get("9999", {}).get("value"))
-        if version == "311"
-        else None,
+        "image": image_info(by_id.get("9999", {}).get("value")),
     }
+    meta["matchesProfile"] = any(
+        matches_original(meta, profile) for profile in CONTROLLERS.values()
+    )
     return meta, rows
+
+
+def matches_original(meta, controller):
+    return (
+        meta["database"] == controller["database"]
+        and meta["firmware"] == str(controller["firmwareRaw"])
+        and meta["systemRaw"] == str(controller["systemRaw"])
+    )
 
 
 def mapped_values(meta, rows, points):
@@ -200,7 +215,7 @@ def mapped_native(service, key):
     if not record:
         raise KeyError(key)
     meta, rows = parse_original(record[0])
-    if not meta["matchesProfile"] or meta["consistent"] is not True:
+    if not matches_original(meta, service.controller) or meta["consistent"] is not True:
         raise ValueError("NATIVE_PROFILE_MISMATCH")
     return mapped_values(meta, rows, service.configuration.points.values())
 
@@ -232,6 +247,8 @@ def handle(handler, app, path, post):
     supplied_site = query.get("site", [""])[0]
     with app.lock:
         site = app.site()
+        controller = app.controller
+        reset = app.data_reset
         token = site_token(site)
         if (supplied_site or post) and supplied_site != token:
             return handler.reply(409, {"error": "NATIVE_SITE_CHANGED"})
@@ -252,7 +269,7 @@ def handle(handler, app, path, post):
         meta, _ = parse_original(blob)
         digest = hashlib.sha256(blob).hexdigest()
         with app.lock:
-            if app.site() != site:
+            if app.site() != site or app.data_reset != reset:
                 return handler.reply(409, {"error": "NATIVE_SITE_CHANGED"})
             with app.db:
                 cursor = app.db.execute(
@@ -266,6 +283,7 @@ def handle(handler, app, path, post):
                         sqlite3.Binary(blob),
                     ),
                 )
+        meta["matchesProfile"] = matches_original(meta, controller)
         return handler.reply(
             201 if cursor.rowcount else 200, {"id": digest, "metadata": meta}
         )
@@ -286,7 +304,7 @@ def handle(handler, app, path, post):
                         "name": name,
                         "received": ts,
                         "bytes": size,
-                        "metadata": json.loads(info),
+                        "metadata": native_summary(json.loads(info), controller),
                     }
                     for key, name, ts, info, size in rows
                 ],
@@ -316,6 +334,7 @@ def handle(handler, app, path, post):
             },
         )
     meta, rows = parse_original(original)
+    meta["matchesProfile"] = matches_original(meta, controller)
     if action == "mapped":
         return handler.reply(
             200,
@@ -353,3 +372,7 @@ def handle(handler, app, path, post):
             "total": len(rows),
         },
     )
+
+
+def native_summary(meta, controller):
+    return dict(meta, matchesProfile=matches_original(meta, controller))

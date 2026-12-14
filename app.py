@@ -3,7 +3,6 @@
 import argparse
 import http.client
 import json
-import mimetypes
 import os
 import sys
 import threading
@@ -16,9 +15,27 @@ import native_config
 from service import BASE, Service
 
 
+RELEASE = "0.8.0"
+APP_ID = "trovis-web-5573"
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/static/app.css": ("app.css", "text/css; charset=utf-8"),
+    "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/static/native-config.js": ("native-config.js", "text/javascript; charset=utf-8"),
+    "/static/logo.png": ("logo.png", "image/png"),
+}
+
+
 class HttpServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"
+
+    def __init__(self, address, handler):
+        self.assets = {
+            url: ((BASE / "static" / filename).read_bytes(), mime)
+            for url, (filename, mime) in STATIC_FILES.items()
+        }
+        super().__init__(address, handler)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -91,8 +108,15 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path.path == "/api/quit":
                 app.request_shutdown()
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
-                return self.reply(200, {"ok": True})
+                try:
+                    return self.reply(200, {"ok": True})
+                finally:
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+            if path.path == "/api/data/reset":
+                reset = app.reset_local_data(
+                    payload.get("scope"), payload.get("confirmed")
+                )
+                return self.reply(200, reset)
             if path.path == "/api/profile":
                 app.configure(payload)
                 return self.reply(200, {"ok": True})
@@ -101,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             if path.path == "/api/health":
                 return self.reply(
-                    200, {"app": "trovis-web-5573", "version": 1, "release": "0.2.0"}
+                    200, {"app": APP_ID, "version": 1, "release": RELEASE}
                 )
             if path.path == "/api/state":
                 return self.reply(200, app.state())
@@ -111,7 +135,9 @@ class Handler(BaseHTTPRequestHandler):
                 with app.lock:
                     item = app.configuration.file(path.path.rsplit("/", 1)[1])
                 stamp = item["capturedAt"][:19].replace(":", "-")
-                filename = f"trovis-5573-1_fw3.11_{stamp}_{item['sourceMode']}.trovis-config.json"
+                raw = item["identity"]["firmware"]
+                firmware = f"{raw // 100}.{raw % 100:02d}"
+                filename = f"trovis-{item['model']}_fw{firmware}_{stamp}_{item['sourceMode']}.trovis-config.json"
                 return self.send_body(
                     200,
                     json.dumps(item, indent=2, ensure_ascii=False).encode(),
@@ -129,20 +155,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, app.history(hours))
             if path.path.startswith("/api/snapshots/"):
                 return self.reply(200, app.get_snapshot(path.path.split("/")[-1]))
-            assets = {
-                "/": "index.html",
-                "/static/app.css": "app.css",
-                "/static/app.js": "app.js",
-                "/static/native-config.js": "native-config.js",
-            }
-            if path.path in assets:
-                asset = BASE / "static" / assets[path.path]
-                mime = (
-                    "text/javascript"
-                    if asset.suffix == ".js"
-                    else mimetypes.guess_type(str(asset))[0]
-                )
-                return self.send_body(200, asset.read_bytes(), mime + "; charset=utf-8")
+            if path.path in self.server.assets:
+                body, mime = self.server.assets[path.path]
+                return self.send_body(200, body, mime)
         self.reply(404, {"error": "NOT_FOUND"})
 
     def handle_api(self, post):
@@ -181,17 +196,15 @@ def default_directory():
     )
 
 
-def is_our_instance(port):
+def running_instance(port):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
     try:
         conn.request("GET", "/api/health")
         response = conn.getresponse()
-        return (
-            response.status == 200
-            and json.loads(response.read(256)).get("app") == "trovis-web-5573"
-        )
+        health = json.loads(response.read(1024)) if response.status == 200 else {}
+        return health if health.get("app") == APP_ID else None
     except (OSError, ValueError, AttributeError, http.client.HTTPException):
-        return False
+        return None
     finally:
         conn.close()
 
@@ -207,9 +220,15 @@ def main():
     try:
         server = HttpServer(("127.0.0.1", args.port), Handler)
     except OSError:
-        if not is_our_instance(args.port):
+        instance = running_instance(args.port)
+        if not instance:
             parser.exit(
                 1, f"Cannot open local port {args.port}. Select another with --port.\n"
+            )
+        if instance.get("release") != RELEASE:
+            parser.exit(
+                1,
+                "Another version of TROVIS Web is running. Stop its local service and launch this version again.\n",
             )
         if not args.no_browser:
             webbrowser.open(url)

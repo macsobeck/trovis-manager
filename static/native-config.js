@@ -61,7 +61,7 @@
   form.append(label, upload);
   panel.append(heading, intro, form, status, saved);
 
-  let context = '', epoch = 0, catalogue = null, pending = false;
+  let epoch = 0, catalogue = null, pending = false;
   let message = '';
   async function request(url, options = {}) {
     const response = await fetch(url, {cache: 'no-store', ...options});
@@ -86,7 +86,7 @@
       const meta = file.metadata;
       const row = node('div', '', 'native-row');
       const name = node('strong',file.name);
-      const format = (raw, places) => /^d+$/.test(raw || '')
+      const format = (raw, places) => /^\d+$/.test(raw || '')
         ? (Number(raw) / (10 ** places)).toFixed(places) : '—';
       const subtitle = [
         tr('firmware') + ' ' + format(meta.firmware, 2),
@@ -190,9 +190,7 @@
       render();
     }
   };
-  window.addEventListener('trovis-profile-changed', event => {
-    if (context === event.detail) return;
-    context = event.detail;
+  window.addEventListener('trovis-profile-changed', () => {
     input.value = '';
     catalogue = null;
     message = '';

@@ -376,11 +376,18 @@ canvas {
 
 .swatch {
   display: inline-block;
-  width: 17px;
+  width: 24px;
   height: 3px;
+  background: currentColor;
   border-radius: 2px;
   vertical-align: middle;
   margin-right: 6px
+}
+
+.history-quality {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .jobs details {
@@ -560,6 +567,68 @@ canvas {
   background: #faeae4;
   border-color: #deb3a5;
   color: #883a24
+}
+
+.local-actions,
+.dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+button.danger-outline {
+  color: var(--alert);
+  border-color: #bf9081;
+}
+
+button.danger {
+  background: #a13622;
+  border-color: #a13622;
+  color: #fff;
+}
+
+dialog {
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 54px #182e2940;
+}
+
+dialog::backdrop {
+  background: #182e2966;
+}
+
+.reset-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.reset-option input {
+  margin: 4px 0 0;
+  accent-color: var(--deep);
+}
+
+.reset-option small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.dialog-actions {
+  margin-top: 18px;
+}
+
+.closed-view {
+  padding-block: 48px;
 }
 
 .sr {

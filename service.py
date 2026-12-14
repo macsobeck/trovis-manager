@@ -11,7 +11,9 @@ import time
 import uuid
 from pathlib import Path
 
+from controllers import CONTROLLERS, DEFAULT_CONTROLLER, load_controller
 from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
+from native_config import archive_table
 from simulator import Simulator
 from registers import numeric, decode, encode, batches
 from configuration import ConfigurationStore
@@ -19,15 +21,21 @@ from configuration import ConfigurationStore
 
 BASE = Path(__file__).resolve().parent
 DEFAULT = dict(
-    mode="demo", host="localhost", port=7112, unit=247, timeout=2.0, pollSeconds=60
+    mode="demo",
+    host="localhost",
+    port=7112,
+    unit=247,
+    timeout=2.0,
+    pollSeconds=60,
+    controller=DEFAULT_CONTROLLER,
 )
+# A deliberately broad plausibility range for temperature telemetry, in °C.
+TEMPERATURE_RANGE = (-60, 160)
 
 
 class Service:
     def __init__(self, directory):
         self.lock = threading.RLock()
-        self.document = json.loads((BASE / "profile.json").read_text(encoding="utf-8"))
-        self.points = {p["id"]: p for p in self.document["points"]}
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(
@@ -35,6 +43,7 @@ class Service:
         )
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS samples (site TEXT, ts REAL, payload TEXT);
             CREATE INDEX IF NOT EXISTS sample_time ON samples(site,ts);
             CREATE INDEX IF NOT EXISTS sample_expiry ON samples(ts);
@@ -45,10 +54,14 @@ class Service:
             CREATE TABLE IF NOT EXISTS uncertain (site TEXT, point TEXT, job TEXT, raw INTEGER,
                                                   PRIMARY KEY(site,point));
         """)
+        archive_table(self.db)
+        reset = self.db.execute(
+            "SELECT value FROM app_state WHERE key='last_reset'"
+        ).fetchone()
+        self.data_reset = json.loads(reset[0]) if reset else None
         row = self.db.execute("SELECT payload FROM settings WHERE id=1").fetchone()
         self.cfg = self.validate_profile(json.loads(row[0]) if row else DEFAULT.copy())
-        self.configuration = ConfigurationStore(self, BASE / "config_catalog.json")
-        self.all_points = {**self.points, **self.configuration.points}
+        self._load_controller()
         self.jobs = {}
         self._restore_writes()
         self.q = queue.Queue()
@@ -68,8 +81,10 @@ class Service:
         with self.lock:
             if (
                 self.cfg["mode"] != "demo"
+                or self.data_reset is not None
                 or self.db.execute(
-                    "SELECT 1 FROM samples WHERE site='demo' LIMIT 1"
+                    "SELECT 1 FROM samples WHERE site=? LIMIT 1",
+                    (self.site(),),
                 ).fetchone()
             ):
                 return
@@ -89,12 +104,13 @@ class Service:
                     "sensor.sf1": round(49.1 + 1.5 * math.sin(angle * 6), 1),
                     "hotwater.target": 50,
                 }
-                records.append(("demo", now + minute * 60, json.dumps(values)))
+                records.append((self.site(), now + minute * 60, json.dumps(values)))
             self.db.executemany("INSERT INTO samples VALUES (?,?,?)", records)
             self.db.commit()
 
     @staticmethod
     def validate_profile(cfg):
+        cfg = {"controller": DEFAULT_CONTROLLER, **cfg}
         mode, host = cfg.get("mode"), cfg.get("host")
         if (
             mode not in ("demo", "proxy")
@@ -103,6 +119,11 @@ class Service:
             or len(host) > 253
         ):
             raise ValueError("INVALID_PROFILE")
+        if (
+            not isinstance(cfg["controller"], str)
+            or cfg["controller"] not in CONTROLLERS
+        ):
+            raise ValueError("INVALID_CONTROLLER_PROFILE")
         for key, low, high in (
             ("port", 1, 65535),
             ("unit", 1, 247),
@@ -117,11 +138,20 @@ class Service:
         return {key: (host.strip() if key == "host" else cfg[key]) for key in DEFAULT}
 
     def site(self):
+        # Keep the existing 3.11 database keys. The legacy profile has its own history.
+        legacy = self.cfg["controller"] != DEFAULT_CONTROLLER
         if self.cfg["mode"] == "demo":
-            return "demo"
-        return json.dumps(
-            [self.cfg["host"].lower(), self.cfg["port"], self.cfg["unit"]]
-        )
+            return self.cfg["controller"] + "-demo" if legacy else "demo"
+        parts = [self.cfg["host"].lower(), self.cfg["port"], self.cfg["unit"]]
+        if legacy:
+            parts.append(self.cfg["controller"])
+        return json.dumps(parts)
+
+    def _load_controller(self):
+        self.controller, self.document = load_controller(self.cfg["controller"])
+        self.points = {p["id"]: p for p in self.document["points"]}
+        self.configuration = ConfigurationStore(self, BASE / self.controller["catalog"])
+        self.all_points = {**self.points, **self.configuration.points}
 
     def _restore_writes(self):
         rows = self.db.execute(
@@ -174,10 +204,12 @@ class Service:
     def configure(self, cfg):
         validated = self.validate_profile(cfg)
         with self.lock:
-            if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
-                raise ValueError("JOB_ACTIVE")
+            self._require_idle()
             self._close_link()
+            changed_controller = self.cfg["controller"] != validated["controller"]
             self.cfg = validated
+            if changed_controller:
+                self._load_controller()
             self.connected = False
             self.last_success = None
             self.jobs.clear()
@@ -208,7 +240,60 @@ class Service:
         rows = self.db.execute(
             "SELECT point,value,ts FROM latest WHERE site=?", (self.site(),)
         )
-        return {k: {"v": v, "ts": ts} for k, v, ts in rows}
+        return {k: {"v": self._plausible_value(k, v), "ts": ts} for k, v, ts in rows}
+
+    def _plausible_value(self, key, value):
+        if self.points.get(key, {}).get("unit") == "°C":
+            low, high = TEMPERATURE_RANGE
+            if not numeric(value) or not low <= value <= high:
+                return None
+        return value
+
+    def reset_local_data(self, scope, confirmed):
+        if (
+            type(confirmed) is not bool
+            or not confirmed
+            or scope not in ("history", "all")
+        ):
+            raise ValueError("DATA_RESET_CONFIRMATION")
+        with self.lock:
+            if self.stop.is_set():
+                raise ValueError("SERVICE_STOPPING")
+            self._require_idle()
+            if (
+                scope == "all"
+                and self.db.execute("SELECT 1 FROM uncertain LIMIT 1").fetchone()
+            ):
+                raise ValueError("DATA_RESET_UNVERIFIED_WRITE")
+            marker = {"id": uuid.uuid4().hex, "scope": scope}
+            with self.db:
+                self.db.execute("DELETE FROM samples")
+                self.db.execute("DELETE FROM latest")
+                if scope == "all":
+                    self.db.execute("DELETE FROM settings")
+                    self.db.execute("DELETE FROM snapshots")
+                    self.db.execute("DELETE FROM config_files")
+                    self.db.execute("DELETE FROM native_files")
+                    self.db.execute("DELETE FROM write_jobs")
+                self.db.execute(
+                    "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
+                    (json.dumps(marker),),
+                )
+            self.last_success = None
+            self.data_reset = marker
+            if scope == "all":
+                self._close_link()
+                changed_controller = self.cfg["controller"] != DEFAULT_CONTROLLER
+                self.cfg = DEFAULT.copy()
+                if changed_controller:
+                    self._load_controller()
+                self.connected = False
+                self.jobs.clear()
+                self.configuration.previews.clear()
+            else:
+                self.jobs = {k: j for k, j in self.jobs.items() if j["type"] != "read"}
+            self.next_poll = time.monotonic() + self.cfg["pollSeconds"]
+            return marker
 
     def state(self):
         with self.lock:
@@ -219,9 +304,14 @@ class Service:
             return dict(
                 mode=self.cfg["mode"],
                 profile=self.cfg.copy(),
+                controller={
+                    k: self.controller[k] for k in ("model", "firmware", "system")
+                },
                 pollSeconds=self.cfg["pollSeconds"],
                 connected=self.connected,
                 lastSuccess=self.last_success,
+                temperatureRange=TEMPERATURE_RANGE,
+                dataReset=self.data_reset,
                 values=self._values(),
                 points=[
                     dict(
@@ -252,10 +342,17 @@ class Service:
                                       GROUP BY CAST(ts/? AS INTEGER) ORDER BY MAX(ts)""",
                 (self.site(), time.time() - hours * 3600, bucket),
             )
-            return {
-                "interval": bucket,
-                "samples": [dict(ts=t, values=json.loads(p)) for t, p in rows],
-            }
+            samples = []
+            excluded = 0
+            for timestamp, payload in rows:
+                values = json.loads(payload)
+                for key, value in values.items():
+                    filtered = self._plausible_value(key, value)
+                    if value is not None and filtered is None:
+                        excluded += 1
+                    values[key] = filtered
+                samples.append({"ts": timestamp, "values": values})
+            return {"interval": bucket, "samples": samples, "excluded": excluded}
 
     def snapshot(self, name):
         if not isinstance(name, str) or not name.strip() or len(name) > 100:
@@ -295,11 +392,16 @@ class Service:
             changes = []
             payload = payload or {}
             expected = {k: self.cfg[k] for k in ("mode", "host", "port", "unit")}
-            if (
-                "expectedProfile" in payload
-                or op in ("config-preview", "config-restore")
-            ) and payload.get("expectedProfile") != expected:
-                raise ValueError("PROFILE_CHANGED")
+            if "expectedProfile" in payload or op in (
+                "config-preview",
+                "config-restore",
+            ):
+                current = self.cfg["controller"]
+                supplied = payload.get("expectedProfile")
+                if supplied != dict(expected, controller=current) and not (
+                    current == DEFAULT_CONTROLLER and supplied == expected
+                ):
+                    raise ValueError("PROFILE_CHANGED")
             if op in ("write", "config-restore"):
                 key = payload.get("requestId")
                 if not isinstance(key, str) or not 1 <= len(key) <= 128:
@@ -555,7 +657,7 @@ class Service:
             with self.lock:
                 ts = time.time()
                 for p, word in zip(block, raw):
-                    v = decode(p, word)
+                    v = self._plausible_value(p["id"], decode(p, word))
                     sample[p["id"]] = v
                     self._record(p["id"], v, ts)
                     by_id[p["id"]].update(state="read", value=v)
@@ -731,10 +833,13 @@ class Service:
                 self.next_poll = time.monotonic() + self.cfg["pollSeconds"]
             self.q.task_done()
 
+    def _require_idle(self):
+        if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
+            raise ValueError("JOB_ACTIVE")
+
     def request_shutdown(self):
         with self.lock:
-            if any(j["status"] in ("queued", "running") for j in self.jobs.values()):
-                raise ValueError("JOB_ACTIVE")
+            self._require_idle()
             self.stop.set()
 
     def close(self):

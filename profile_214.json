@@ -1,0 +1,223 @@
+{
+  "identity": {
+    "model": {
+      "address": 0,
+      "raw": 5573
+    },
+    "firmware": {
+      "address": 2,
+      "raw": 214
+    },
+    "system": {
+      "address": 1,
+      "raw": 21
+    }
+  },
+  "points": [
+    {
+      "id": "sensor.af1",
+      "de": "Außentemperatur AF1",
+      "en": "Outdoor temperature AF1",
+      "address": 9,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "heating",
+      "write": false,
+      "invalidRaw": [
+        32767
+      ],
+      "demoRaw": 54,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "sensor.vf1",
+      "de": "Vorlauf VF1",
+      "en": "Flow temperature VF1",
+      "address": 12,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "heating",
+      "write": false,
+      "invalidRaw": [
+        32767
+      ],
+      "demoRaw": 432,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "sensor.ruef1",
+      "de": "Rücklauf RüF1",
+      "en": "Return temperature RüF1",
+      "address": 16,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "heating",
+      "write": false,
+      "invalidRaw": [
+        32767
+      ],
+      "demoRaw": 321,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "sensor.rf1",
+      "de": "Raumtemperatur RF1",
+      "en": "Room temperature RF1",
+      "address": 19,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "heating",
+      "write": false,
+      "invalidRaw": [
+        32767
+      ],
+      "demoRaw": 199,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "sensor.sf1",
+      "de": "Speichertemperatur SF1",
+      "en": "Storage temperature SF1",
+      "address": 22,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "hotwater",
+      "write": false,
+      "invalidRaw": [
+        32767
+      ],
+      "demoRaw": 491,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "heating.flow.target",
+      "de": "Vorlaufsollwert HK1",
+      "en": "Heating flow setpoint",
+      "address": 999,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "heating",
+      "write": false,
+      "demoRaw": 445,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "hotwater.target",
+      "de": "Trinkwassersollwert",
+      "en": "Domestic hot water setpoint",
+      "address": 1799,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "hotwater",
+      "write": false,
+      "demoRaw": 500,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "system.alarm",
+      "de": "Sammelstörung",
+      "en": "Common alarm",
+      "address": 0,
+      "kind": "coil",
+      "scale": 1,
+      "signed": false,
+      "unit": "",
+      "group": "system",
+      "write": false,
+      "demoRaw": 0,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "heating.up1",
+      "de": "Heizkreispumpe UP1 · Ausgang",
+      "en": "Heating pump UP1 · output",
+      "address": 56,
+      "kind": "coil",
+      "scale": 1,
+      "signed": false,
+      "unit": "",
+      "group": "heating",
+      "write": false,
+      "demoRaw": 1,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "hotwater.slp",
+      "de": "Speicherladepumpe SLP · Ausgang",
+      "en": "Cylinder charging pump SLP · output",
+      "address": 59,
+      "kind": "coil",
+      "scale": 1,
+      "signed": false,
+      "unit": "",
+      "group": "hotwater",
+      "write": false,
+      "demoRaw": 0,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "hotwater.zp",
+      "de": "Zirkulationspumpe ZP · Ausgang",
+      "en": "Recirculation pump ZP · output",
+      "address": 60,
+      "kind": "coil",
+      "scale": 1,
+      "signed": false,
+      "unit": "",
+      "group": "hotwater",
+      "write": false,
+      "demoRaw": 1,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
+    },
+    {
+      "id": "rk1.room.day",
+      "de": "Raumsollwert Tag HK1",
+      "en": "Day room setpoint HC1",
+      "address": 1002,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "settings",
+      "write": true,
+      "min": 0,
+      "max": 40,
+      "step": 0.5,
+      "liveWrite": true,
+      "demoRaw": 200,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils; TROVIS-VIEW module 210, IDs 1130/1131"
+    },
+    {
+      "id": "rk1.room.night",
+      "de": "Raumsollwert Nacht HK1",
+      "en": "Night room setpoint HC1",
+      "address": 1003,
+      "kind": "holding",
+      "scale": 0.1,
+      "signed": true,
+      "unit": "°C",
+      "group": "settings",
+      "write": true,
+      "min": 0,
+      "max": 40,
+      "step": 0.5,
+      "liveWrite": true,
+      "demoRaw": 150,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils; TROVIS-VIEW module 210, IDs 1130/1131"
+    }
+  ]
+}

@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TROVIS · 5573-1</title><link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" type="image/png" href="/static/logo.png">
   <script defer src="/static/native-config.js"></script>
   <script defer src="/static/app.js"></script>
 </head>
 <body>
   <header class="mast"><div class="frame bar">
-    <a class="brand" href="#overview" aria-label="TROVIS 5573-1">
+    <a class="brand" href="#overview">
       <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>TROVIS <strong>5573-1</strong></span>
+      <span>TROVIS <strong id="brandModel">5573-1</strong></span>
     </a>
     <div class="bar-right"><span id="modeBadge" class="pill">…</span><label class="sr" for="language" data-t="language"></label><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></div>
   </div></header>
@@ -27,6 +28,7 @@
       <article class="panel trend"><div class="panelhead"><div><div class="kicker" id="historySource" data-t="monitoring"></div><h2 data-t="history"></h2></div><div id="windows" class="segment" role="group"><button data-hours="6">6 h</button><button data-hours="24">24 h</button><button data-hours="48">48 h</button></div></div>
         <div class="plot"><canvas id="chart" role="img"></canvas><div id="plotMessage" class="plotmessage"></div></div>
         <div id="legend" class="legend"></div>
+        <p id="historyQuality" class="history-quality" hidden></p>
       </article>
       <article id="otherValues" class="panel" hidden><div class="panelhead"><h2 data-t="moreValues"></h2></div><div id="readings" class="readinglist"></div></article>
     </section>
@@ -68,6 +70,7 @@
     <section id="connection" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="connection"></h1></div></div>
       <div class="panel connectPanel"><div class="panelhead"><h2 data-t="profile"></h2></div><form id="profileForm"><div class="formgrid">
+        <label><span data-t="controllerProfile"></span><select id="controller"><option value="5573-1-311">5573-1 · FW 3.11</option><option value="5573-214">5573 · FW 2.14</option></select></label>
         <label><span data-t="mode"></span><select id="mode"><option value="demo" data-t="demo"></option><option value="proxy">Modbus TCP · Proxy</option></select></label>
         <label><span data-t="host"></span><input id="host" autocomplete="off"></label>
         <label><span data-t="port"></span><input id="port" type="number" min="1" max="65535" step="1"></label>
@@ -75,8 +78,27 @@
         <label><span data-t="timeout"></span><input id="timeout" type="number" min="0.1" step="any"></label>
         <label><span data-t="pollSeconds"></span><input id="pollSeconds" type="number" min="0" step="1"></label></div>
         <div class="panelactions"><button class="primary" data-t="saveProfile"></button></div></form></div>
-      <div class="panelactions"><button type="button" id="quit" data-t="quit"></button></div>
+      <article class="panel"><div class="panelhead"><h2 data-t="localData"></h2></div><div class="actions local-actions">
+        <button type="button" id="resetData" class="danger-outline" data-t="resetData" disabled></button>
+        <button type="button" id="quit" data-t="quit"></button>
+      </div></article>
     </section>
     <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 data-t="jobs"></h2></div></div><div id="jobs"></div></aside>
   </main>
+  <section id="closedView" class="frame closed-view" hidden>
+    <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
+    <button type="button" id="reopen" data-t="reopen"></button>
+  </section>
+  <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetIntro">
+    <h2 id="resetTitle" data-t="resetData"></h2><p id="resetIntro" data-t="resetIntro"></p>
+    <label class="reset-option"><input type="radio" name="resetScope" value="history" checked><span><strong data-t="resetHistory"></strong><small data-t="resetHistoryDesc"></small></span></label>
+    <label class="reset-option"><input type="radio" name="resetScope" value="all"><span><strong data-t="resetAll"></strong><small data-t="resetAllDesc"></small></span></label>
+    <p id="resetError" class="notice error" role="alert" hidden></p>
+    <div class="actions dialog-actions"><button type="button" id="cancelReset" data-t="cancel" autofocus></button><button type="button" id="confirmReset" class="danger" data-t="confirmReset"></button></div>
+  </dialog>
+  <dialog id="closeDialog" aria-labelledby="closeTitle" aria-describedby="closeIntro">
+    <h2 id="closeTitle" data-t="closeTitle"></h2><p id="closeIntro" data-t="closeIntro"></p>
+    <p id="closeError" class="notice error" role="alert" hidden></p>
+    <div class="actions dialog-actions"><button type="button" id="cancelClose" data-t="cancel" autofocus></button><button type="button" id="keepService" class="primary" data-t="keepService"></button><button type="button" id="stopService" data-t="stopService"></button></div>
+  </dialog>
 </body></html>

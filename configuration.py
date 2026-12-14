@@ -7,13 +7,12 @@ import time
 import uuid
 from datetime import datetime, timezone
 
+from controllers import matches_identity
 from modbus import ModbusException, ModbusError
 from registers import batches, decode, encode
 from schedule_rules import intervals, points as schedule_points, validate_schedule
 
 FORMAT = "trovis-web.configuration"
-MODEL = "5573-1"
-ALLOWED_MODELS = {5573, 55731}
 
 
 def digest(data):
@@ -136,7 +135,7 @@ class ConfigurationStore:
         body = dict(
             format=FORMAT,
             version=1,
-            model=MODEL,
+            model=self.app.controller["model"],
             identity=identity,
             sourceMode=self.app.cfg["mode"],
             catalog=self.layout,
@@ -175,16 +174,8 @@ class ConfigurationStore:
         ):
             raise ValueError("CONFIG_FILE_FORMAT")
         identity = doc.get("identity")
-        if (
-            doc.get("model") != MODEL
-            or not isinstance(identity, dict)
-            or any(
-                type(identity.get(k)) is not int
-                for k in ("model", "firmware", "system")
-            )
-            or identity["model"] not in ALLOWED_MODELS
-            or identity["firmware"] != 311
-            or identity["system"] != 21
+        if doc.get("model") != self.app.controller["model"] or not matches_identity(
+            self.app.document, identity
         ):
             raise ValueError("CONFIG_FILE_PROFILE")
         if doc.get("sourceMode") not in ("demo", "proxy") or (

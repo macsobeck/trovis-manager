@@ -28,7 +28,8 @@ APP = (
     "app.py", "modbus.py", "profile.json", "PROFILE.md", "read_twice.py",
     "service.py", "simulator.py", "static/app.css", "static/app.js", "static/index.html",
     "registers.py", "configuration.py", "config_catalog.json", "schedule_rules.py",
-    "native_config.py", "static/native-config.js", "COVERAGE.md", "README.md",
+    "controllers.py", "profile_214.json", "config_catalog_214.json", "native_config.py",
+    "static/native-config.js", "static/logo.png", "COVERAGE.md", "README.md",
 )
 
 
@@ -112,7 +113,7 @@ def build(entries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path("windows-build-cache"))
-    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-Windows-x64.zip"))
+    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v0.8-Windows-x64.zip"))
     parser.add_argument("--offline", action="store_true", help="Use verified local inputs only")
     args = parser.parse_args()
     data = build(collect(get_inputs(args.cache, args.offline)))

@@ -2,6 +2,7 @@ import http.client
 import json
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -148,6 +149,12 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(self.api("/api/write", payload)[1], first)
                 self.assertEqual(self.api("/api/quit", {})[1]["error"], "JOB_ACTIVE")
                 self.assertEqual(
+                    self.api("/api/data/reset", {"scope": "all", "confirmed": True})[1][
+                        "error"
+                    ],
+                    "JOB_ACTIVE",
+                )
+                self.assertEqual(
                     self.api("/api/profile", dict(DEFAULT, pollSeconds=0))[0], 400
                 )
             finally:
@@ -181,11 +188,70 @@ class WorkflowTests(unittest.TestCase):
         with patch.object(self.app, "_identity", side_effect=unreachable_after_write):
             job = self.execute("/api/write", dict(requestId="lost2", changes=[change]))
         self.assertEqual(job["results"][0]["state"], "unknown", job)
+        self.assertEqual(
+            self.api("/api/data/reset", {"scope": "all", "confirmed": True})[1][
+                "error"
+            ],
+            "DATA_RESET_UNVERIFIED_WRITE",
+        )
         self.assertEqual(self.execute("/api/read")["status"], "done")
         self.assertEqual(
             self.api("/api/jobs/" + job["id"])[1]["results"][0]["state"], "verified"
         )
         self.assertEqual(self.app.sim.writes, 1)
+
+    def test_chart_filters_legacy_and_new_temperature_spikes(self):
+        active = "heating.flow.target"
+        sensor = "sensor.vf1"
+        now = time.time() - 180
+        with self.app.db:
+            self.app.db.execute(
+                "INSERT INTO samples VALUES (?,?,?)",
+                ("demo", now, json.dumps({active: 3276.7, sensor: 37.5})),
+            )
+            self.app._record(active, 3276.7, now)
+        self.assertIsNone(self.api("/api/state")[1]["values"][active]["v"])
+
+        self.execute("/api/read")
+        point = self.app.points[active]
+        self.app.sim._data[point["kind"]][point["address"]] = 32767
+        job = self.execute("/api/read")
+        self.assertEqual(job["status"], "done")
+        self.assertIsNone(self.api("/api/state")[1]["values"][active]["v"])
+        history = self.api("/api/history?hours=24")[1]
+        self.assertEqual(history["excluded"], 1)
+        self.assertEqual(history["samples"][0]["values"], {active: None, sensor: 37.5})
+        self.assertIsNone(history["samples"][-1]["values"][active])
+
+    def test_firmware_214_profile_identity_and_history_are_separate(self):
+        self.execute("/api/read")
+        self.assertTrue(self.api("/api/history?hours=24")[1]["samples"])
+        old = dict(DEFAULT, controller="5573-214", pollSeconds=0)
+        self.assertEqual(self.api("/api/profile", old)[0], 200)
+        self.assertEqual(self.api("/api/history?hours=24")[1]["samples"], [])
+        self.assertEqual(self.api("/api/state")[1]["controller"]["firmware"], "2.14")
+        job = self.execute("/api/read")
+        self.assertEqual((job["status"], job["done"]), ("done", 13))
+        self.app.sim._data["holding"][2] = 311
+        job = self.execute("/api/read")
+        self.assertEqual(
+            job["error"], "PROFILE_MISMATCH model=5573 system=21 firmware=311"
+        )
+        self.app.sim._data["holding"][2] = 214
+        expected = {
+            key: old[key] for key in ("mode", "host", "port", "unit", "controller")
+        }
+        job = self.execute(
+            "/api/write",
+            {
+                "requestId": "214",
+                "changes": [self.change()],
+                "expectedProfile": expected,
+            },
+        )
+        self.assertEqual(job["results"][0]["state"], "verified")
+        self.assertEqual(self.api("/api/profile", dict(DEFAULT, pollSeconds=0))[0], 200)
+        self.assertEqual(len(self.api("/api/history?hours=24")[1]["samples"]), 1)
 
     def test_live_identity_and_legacy_model_code(self):
         self.execute("/api/read")

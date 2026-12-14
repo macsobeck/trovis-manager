@@ -2,7 +2,7 @@
 
 Requires macOS, Xcode Command Line Tools and Python 3.9+ on the build machine.
 Download https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg
-Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-macOS.zip
+Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-v0.8-macOS.zip
 The installer is unpacked as data. It is never executed or installed.
 """
 import argparse
@@ -73,11 +73,21 @@ def build(package, output, directory):
     shutil.copy2(stdlib / "LICENSE.txt", notices / "Python.txt")
     shutil.copy2(expanded / "Resources/License.rtf", notices / "Python-distribution.rtf")
     shutil.copy2(expanded / "Python_Documentation.pkg/Payload/license.html", notices / "Third-party.html")
-    for name in ("app.py", "service.py", "modbus.py", "simulator.py", "profile.json", "PROFILE.md",
-                 "registers.py", "configuration.py", "config_catalog.json", "schedule_rules.py",
-                 "native_config.py", "COVERAGE.md", "README.md"):
+    for name in ("app.py", "service.py", "modbus.py", "simulator.py", "controllers.py",
+                 "profile.json", "profile_214.json", "PROFILE.md", "registers.py", "configuration.py",
+                 "config_catalog.json", "config_catalog_214.json", "schedule_rules.py", "native_config.py",
+                 "COVERAGE.md", "README.md"):
         shutil.copy2(ROOT / name, app / name)
     shutil.copytree(ROOT / "static", app / "static")
+    iconset = directory / "Trovis.iconset"
+    iconset.mkdir()
+    for edge in (16, 32, 128, 256, 512):
+        for density in (1, 2):
+            suffix = "@2x" if density == 2 else ""
+            path = iconset / f"icon_{edge}x{edge}{suffix}.png"
+            pixels = str(edge * density)
+            run("/usr/bin/sips", "-z", pixels, pixels, ROOT / "static/logo.png", "--out", path)
+    run("/usr/bin/iconutil", "-c", "icns", iconset, "-o", resources / "Trovis.icns")
     exclude = {"test", "tests", "__pycache__", "ensurepip", "tkinter", "idlelib", "unittest",
                "site-packages", "turtledemo", "venv", "lib2to3"}
     # Stored members allow the interpreter to start before loading the zlib extension.
@@ -96,10 +106,12 @@ def build(package, output, directory):
     run("clang", *ARCH, "-I", python / "include/python3.14", HERE / "Service.c",
         "-L", frameworks, "-lpython3.14", "-Wl,-rpath,@executable_path/../Frameworks", "-o", backend)
     sign(backend)
-    run("clang", *ARCH, "-fobjc-arc", "-framework", "AppKit", HERE / "Launcher.m", "-o", macos / "TROVIS Web")
+    run("clang", *ARCH, "-fobjc-arc", "-framework", "AppKit", "-framework", "WebKit",
+        HERE / "Launcher.m", "-o", macos / "TROVIS Web")
     plist = {"CFBundleName": "TROVIS Web", "CFBundleDisplayName": "TROVIS Web",
              "CFBundleIdentifier": "local.trovis.webmonitor", "CFBundleExecutable": "TROVIS Web",
-             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "3",
+             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "0.8.0", "CFBundleVersion": "8",
+             "CFBundleIconFile": "Trovis.icns",
              "LSMinimumSystemVersion": "11.0", "NSHighResolutionCapable": True}
     (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
     sign(bundle)

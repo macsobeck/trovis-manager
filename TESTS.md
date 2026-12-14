@@ -1,6 +1,14 @@
-# Testprotokoll · 13. Dezember 2026
+# Testprotokoll
 
-## Konfigurationssicherung · Version 0.2.0
+## Release v0.8 · 14. Dezember 2026
+
+- Alle 31 Python-Tests bestanden. Sie decken vorhandene und neue Temperatur-Ausreißer, beide Reset-Varianten, getrennte Reglerprofile, Schreibschutz bei Profilabweichung sowie Sicherung und Wiederherstellung am Simulator ab.
+- Der Originalexport für FW 2.14 wurde eingelesen, archiviert und in der Vergleichsvorschau geöffnet. Der Download stimmt bytegenau mit der Eingabe überein. Das Profil lieferte im Simulator bei zwei aufeinanderfolgenden Leseläufen 13 Messpunkte und in der Konfigurationssicherung 431 Werte.
+- Chrome, Opera und Firefox bestanden den erweiterten Browsertest mit sieben unterscheidbaren Linienfarben, beiden Sprachen, schmaler Ansicht, Profilwechsel, Reset und der Auswahl beim Schließen der Oberfläche.
+- Das macOS-Fenster wurde mit System-WebKit geprüft. Abbrechen ließ das Fenster geöffnet, Weiterlaufen ließ den Dienst erreichbar und Dienst beenden schloss den Dienst. Die beiden Architekturvarianten des signierten Pakets liefen auf Apple Silicon, für x86_64 über Rosetta. Das Paket enthält das Finder-Symbol.
+- Das Windows-Archiv wurde mit den geprüften Laufzeitdateien erstellt und auf Integrität sowie Übereinstimmung mit dem Quellcode geprüft. Ein Lauf auf Windows und ein Test am physischen Regler mit FW 2.14 stehen aus.
+
+## Konfigurationssicherung · Version 0.2.0 · 13. Dezember 2026
 
 - Der reale 5573-1 mit Firmware 3.11 und Anlage 2.1 lieferte über den vorhandenen Proxy alle 465 Katalogwerte. Der Referenzlauf dauerte 12,13 Sekunden bei 55 Modbus-Anfragen ohne Wiederholung oder Timeout.
 - Alle 27 automatisierten Tests bestanden. Die neuen Tests decken persistent herunterladbare Sicherungen, unveränderte TROVIS-VIEW-Originale, eine veraltete Vorschau, die Integritätsprüfung, fehlende und schreibgeschützte Felder, abhängige Sollwertgrenzen und die Rücklesekontrolle für FC16-Tagesprogramme mit verlorener Empfangsbestätigung ab.
