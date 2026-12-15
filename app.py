@@ -15,7 +15,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "0.9.3"
+RELEASE = "0.9.4"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -137,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if path.path == "/api/snapshots":
                 return self.reply(201, app.snapshot(payload.get("name")))
+            if path.path == "/api/snapshots/delete":
+                return self.reply(200, app.delete_snapshot(payload))
         else:
             if path.path == "/api/health":
                 return self.reply(

@@ -73,7 +73,7 @@ static NSURL *ServiceBinary(void) {
                                              styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                        NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                                backing:NSBackingStoreBuffered defer:NO];
-    self.window.title = @"TROVIS Web";
+    self.window.title = @"TROVIS MANAGER";
     self.window.releasedWhenClosed = NO;
     self.window.delegate = self;
     self.window.contentView = self.webView;

@@ -60,10 +60,8 @@ async function main() {
       return job;
     }
     async function read() {
-      if (await page.locator("#parameters").isVisible()) {
-        await page.locator("#deviceValues").evaluate(details => { details.open = true; });
-      }
-      const job = await finished(await submit(".page:visible .read", "/api/read"));
+      await page.locator("[data-nav=overview]").click();
+      const job = await finished(await submit("#overview .read", "/api/read"));
       assert.equal(job.done, 13);
       return job;
     }
@@ -72,7 +70,24 @@ async function main() {
     const before = (await state()).values["rk1.room.day"].v;
     const target = before < 40 ? before + 0.5 : before - 0.5;
     assert.equal((await state()).mode, "demo");
+    assert.equal(await page.title(), "TROVIS MANAGER · 5573-1");
+    assert.equal(await page.locator("[data-nav=records]").textContent(), "Configuration");
+    await page.locator("[data-nav=maintenance]").click();
+    assert.equal(await page.locator("#maintenance h1").textContent(), "Maintenance");
+    assert.equal(await page.locator("#measurementComparisons h2").textContent(), "Measurement comparisons");
+    assert.deepEqual(await page.locator("#compareForm legend").allTextContents(), ["Baseline", "Comparison"]);
+    assert.ok(await page.locator("#setA").isVisible());
+    assert.ok(await page.locator("#setB").isVisible());
+    assert.ok(await page.locator("#runSnapshotCompare").isDisabled());
+    async function saveReading(name) {
+      await page.locator("#snapshotName").fill(name);
+      await page.locator("#snapshotForm button").click();
+      return wait(async () => (await state()).snapshots.find(item => item.name === name), name);
+    }
+    const baseline = await saveReading("Before change");
     await page.locator("[data-nav=records]").click();
+    assert.equal(await page.locator("#records h1").textContent(), "Configuration");
+    assert.equal(await page.locator("#native-config h2").textContent(), "TROVIS-VIEW configuration files");
     await page.locator("#backupConfig").click();
     await page.locator("#backupFiles a[download]").first().waitFor({timeout:60000});
     await page.reload();
@@ -106,10 +121,9 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.3 · Design by macsobeck");
-    await page.locator("#deviceValues summary").click();
-    await page.locator("#parameterDeviceValues .paramrow").first().waitFor();
-    await page.locator("#deviceValues summary").click();
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.4 · Design by macsobeck");
+    assert.equal(await page.locator("#parameters .device-picker").count(), 0);
+    assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
     assert.equal(await group.isVisible(), false);
     await page.locator("#controllerValues > summary").click();
@@ -156,11 +170,42 @@ async function main() {
     const readback = await read();
     assert.equal(readback.results.find(row => row.id === "rk1.room.day").value, target, JSON.stringify(readback));
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await page.locator("[data-nav=maintenance]").click();
+    const compared = await saveReading("After change");
+    await page.locator("#runSnapshotCompare").click();
+    await page.locator("#compareResults .diffrow").first().waitFor();
+    const comparison = await page.locator("#compareResults").innerText();
+    assert.ok(comparison.includes("Before change") && comparison.includes("After change"), comparison);
+    if (process.env.MAINTENANCE_SCREENSHOT) {
+      await page.locator("#language").selectOption("de");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({path: process.env.MAINTENANCE_SCREENSHOT});
+      await page.locator("#language").selectOption("en");
+    }
+    const remove = page.getByRole("button", {name: "Delete reading snapshot · After change"});
+    await remove.click();
+    await page.locator("#cancelDeleteSnapshot").click();
+    assert.equal((await state()).snapshots.length, 2);
+    await remove.click();
+    await page.locator("#confirmDeleteSnapshot").click();
+    await page.locator("#deleteSnapshotDialog").waitFor({state:"hidden"});
+    assert.deepEqual((await state()).snapshots.map(item => item.id), [baseline.id]);
+    assert.notEqual(baseline.id, compared.id);
+    assert.equal(await page.locator("#compareResults").textContent(), "");
+    assert.ok(await page.locator("#runSnapshotCompare").isDisabled());
     await page.locator("[data-nav=records]").click();
     await page.locator("#configFile").setInputFiles(backupPath);
     await page.locator("#previewConfig").click();
     await page.locator("#configPreview:visible").waitFor({timeout:60000});
     assert.ok((await page.locator("#configDifferences").innerText()).includes("°C"));
+    const facts = await page.locator("#configSource > div, #configSummary > div").evaluateAll(rows =>
+      rows.map(row => ({label: row.querySelector("dt").textContent,
+        value: row.querySelector("dd").textContent, y: row.getBoundingClientRect().top})));
+    for (const name of ["File name", "Backup source", "Target", "Firmware version",
+      "Eligible changes", "Unchanged", "Blocked"]) {
+      assert.ok(facts.find(fact => fact.label === name)?.value, name);
+    }
+    assert.equal(new Set(facts.map(fact => fact.y)).size, facts.length);
     if (await page.locator("#skipBlocked").isVisible()) {
       assert.equal(await page.locator("#applyConfig").isDisabled(), true);
       await page.locator("#skipBlocked").check();
@@ -206,8 +251,8 @@ async function main() {
     assert.equal((await state()).jobs.length, 0);
     const next = await read();
     assert.equal((await state()).jobs[0].id, next.id);
-    await page.locator("[data-nav=connection]").click();
-    await page.locator("#resetData").click();
+    await page.locator("[data-nav=maintenance]").click();
+    await page.locator("#maintenanceLocalData #resetData").click();
     await page.locator("#cancelReset").click();
     assert.equal((await state()).dataReset, null);
     await page.locator("#resetData").click();
@@ -217,14 +262,16 @@ async function main() {
     assert.equal((await state()).configBackups.length > 0, true);
     await page.locator("[data-nav=overview]").click();
     await page.waitForFunction(() => /Noch keine/.test(document.querySelector("#plotMessage").textContent));
-    await page.locator("[data-nav=connection]").click();
-    await page.locator("#resetData").click();
+    await page.locator("[data-nav=maintenance]").click();
+    await page.locator("#maintenanceLocalData #resetData").click();
     await page.locator("[name=resetScope][value=all]").check();
     await page.locator("#confirmReset").click();
     await page.locator("#resetDialog").waitFor({state:"hidden"});
     assert.equal((await state()).dataReset.scope, "all");
     assert.equal((await state()).configBackups.length, 0);
 
+    await page.locator("[data-nav=connection]").click();
+    assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
     await page.locator("#controller").selectOption("5573-214");
     await page.locator("#pollSeconds").fill("0");
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
@@ -232,15 +279,14 @@ async function main() {
     assert.equal((await state()).controller.firmware, "2.14");
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
-    await page.locator("#deviceValues").evaluate(panel => { panel.open = true; });
-    await page.locator("#deviceValues .device-picker").click();
+    await page.locator("[data-nav=overview]").click();
+    await page.locator("#otherValues .device-picker").click();
     await page.locator("#deviceFilter").fill("Betriebsmodus");
     await page.locator('#deviceOptions input[value="rk1.operating-mode"]').check();
     await page.locator("#saveDeviceSelection").click();
     await page.locator("#devicePickerDialog").waitFor({state:"hidden"});
     await page.reload();
-    await page.locator("#deviceValues").evaluate(panel => { panel.open = true; });
-    const quickMode = page.locator('#parameterDeviceValues [data-id="rk1.operating-mode"] button');
+    const quickMode = page.locator('#readings [data-id="rk1.operating-mode"] button');
     await quickMode.click();
     assert.deepEqual(await page.locator("#deviceEditField select option").evaluateAll(options =>
       options.slice(1).map(o => o.textContent)), ["Auto", "Standby", "Day", "Night"]);
@@ -250,6 +296,7 @@ async function main() {
     assert.deepEqual(mode.results.map(item => [item.id, item.value]), [["rk1.operating-mode", 4]]);
 
     await page.locator("#reviewPanel").waitFor({state: "hidden"});
+    await page.locator("[data-nav=parameters]").click();
     let calendarWrites = 0;
     page.on("request", request => {
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/write") {
@@ -316,7 +363,12 @@ async function main() {
     assert.equal(await page.locator(".calendar-comment").inputValue(), "Winterurlaub");
     await page.locator("#cancelCalendar").click();
 
-    await page.locator("[data-nav=connection]").click();
+    await page.locator("[data-nav=maintenance]").click();
+    assert.equal(await page.locator("#maintenance h1").textContent(), "Wartung");
+    assert.equal(await page.locator("[data-nav=records]").textContent(), "Konfiguration");
+    assert.equal(await page.locator("#measurementComparisons h2").textContent(), "Messvergleiche");
+    assert.deepEqual(await page.locator("#controllerMaintenance button").evaluateAll(buttons => buttons.map(button => button.id)),
+      ["restartController", "changeStation"]);
     await page.locator("#changeStation").click();
     await page.locator("#stationUnit").fill("13");
     await finished(await submit("#confirmStation", "/api/station/adopt"));
@@ -346,7 +398,8 @@ async function main() {
       reload: true, languages: ["de","en"], mobileWidth: 390, chartColors: swatches.length,
       reset: ["history", "all"], firmware: ["3.11", "2.14"], closeChoices: true,
       stickyMenu:true, columns:[2,1], parameterWrite:true, clearJobList:true, deviceSelection:true,
-      deviceEditor:true, calendar:true, stationAdoption:true, controllerRestart:true }));
+      deviceEditor:true, calendar:true, stationAdoption:true, controllerRestart:true,
+      maintenance:true, snapshotDeletion:true, restorePreviewRows:true }));
   } finally {
     try { if (browser) await browser.close(); } finally {
       child.kill();

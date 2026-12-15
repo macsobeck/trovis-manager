@@ -1,4 +1,4 @@
-# Parameter und Konfigurationssicherung · TROVIS Web v0.9.3
+# Parameter und Konfigurationssicherung · TROVIS Web v0.9.4
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 

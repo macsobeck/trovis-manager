@@ -910,7 +910,6 @@ dialog::backdrop {
 .config-panel input[type=file] {max-width:100%;width:min(360px,100%);height:auto}
 #configPreview {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #configPreview h3 {font-size:18px}
-#configSource,#configSummary {margin:6px 0}
 .config-table-wrap {overflow:auto;max-height:24em;margin:8px 0}
 .config-table {width:100%;border-collapse:collapse;font-size:14px}
 .config-table th,.config-table td {text-align:start;border-bottom:1px solid var(--line);padding:7px;vertical-align:top}
@@ -1091,5 +1090,125 @@ dialog::backdrop {
 @media (max-width: 520px) {
   #calendarComparison {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.config-facts {
+  margin: 8px 0 14px;
+}
+
+.config-facts > div {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr);
+  gap: 4px 14px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.config-facts dt {
+  color: var(--muted);
+}
+
+.config-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.snapshot-list {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.snapshot-list-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 3px;
+  border-top: 1px solid var(--line);
+}
+
+.snapshot-info {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.snapshot-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.snapshot-compare fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.snapshot-compare legend {
+  padding: 0 4px;
+  font-weight: 650;
+}
+
+.snapshot-compare select {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.snapshot-compare .panelactions {
+  grid-column: 1 / -1;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+#snapEmpty {
+  margin: 0 auto 0 0;
+}
+
+@media (max-width: 560px) {
+  .brand {
+    font-size: clamp(14px, 4vw, 18px);
+    line-height: 1.15;
+    gap: 8px;
+  }
+
+  .brand svg {
+    width: 31px;
+    height: 31px;
+    flex-shrink: 0;
+  }
+
+  .bar,
+  .bar-right {
+    gap: 8px;
+  }
+
+  nav {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+
+  nav a {
+    padding-block: 10px 7px;
+    font-size: 13px;
+  }
+
+  .snapshot-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .config-facts > div {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 }

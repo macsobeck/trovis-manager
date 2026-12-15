@@ -521,6 +521,20 @@ class Service:
                 raise KeyError(key)
             return dict(id=key, name=row[0], ts=row[1], values=json.loads(row[2]))
 
+    def delete_snapshot(self, payload):
+        if payload.get("confirmed") is not True:
+            raise ValueError("SNAPSHOT_DELETE_CONFIRMATION")
+        key = payload.get("id")
+        if not isinstance(key, str) or not key or len(key) > 100:
+            raise ValueError("INVALID_SNAPSHOT_ID")
+        with self.lock:
+            self._check_expected_profile(payload, required=True)
+            with self.db:
+                result = self.db.execute(
+                    "DELETE FROM snapshots WHERE id=? AND site=?", (key, self.site())
+                )
+                return {"deleted": result.rowcount == 1}
+
     def _check_expected_profile(self, payload, required=False):
         if not required and "expectedProfile" not in payload:
             return

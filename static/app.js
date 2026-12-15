@@ -6,14 +6,14 @@ const dictionaries = {
   overview: ['Übersicht', 'Overview'],
   overviewTitle: ['Anlagenübersicht', 'Plant overview'],
   parameters: ['Parameter', 'Parameters'],
-  records: ['Parametersätze', 'Snapshots'],
+  records: ['Konfiguration', 'Configuration'],
+  maintenance: ['Wartung', 'Maintenance'],
   connection: ['Verbindung', 'Connection'],
   profileLine: ['FW 3.11 / Anlage 2.1', 'FW 3.11 / System 2.1'],
   systemLabel: ['Anlage', 'System'],
   controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Vollständig auslesen', 'Read all parameters'],
   readParameters: ['Reglerwerte auslesen', 'Read controller parameters'],
-  readDeviceValues: ['Gerätewerte auslesen', 'Read device readings'],
   monitoring: ['Temperaturen', 'Temperatures'],
   history: ['Temperaturverlauf', 'Temperature history'],
   controllerValues: ['Reglerwerte', 'Controller values'],
@@ -105,13 +105,23 @@ const dictionaries = {
   reviewTitle: ['Änderungen bestätigen', 'Confirm changes'],
   back: ['Zurück', 'Back'],
   send: ['Änderungen an Regler senden', 'Send changes to controller'],
-  savedSets: ['Lokale Parametersätze', 'Local snapshots'],
-  snapshotName: ['Name des Parametersatzes', 'Snapshot name'],
-  saveSnapshot: ['Aktuelle Werte speichern', 'Save current values'],
-  needTwo: ['Zum Vergleichen zwei Parametersätze speichern.', 'Save two snapshots to compare them.'],
+  savedSets: ['Messvergleiche', 'Measurement comparisons'],
+  snapshotName: ['Name des Messstands', 'Name of the reading snapshot'],
+  snapshotList: ['Gespeicherte Messstände', 'Saved reading snapshots'],
+  saveSnapshot: ['Aktuellen Messstand speichern', 'Save current readings'],
+  deleteSnapshot: ['Messstand löschen', 'Delete reading snapshot'],
+  deleteSnapshotTitle: ['Messstand löschen?', 'Delete this reading snapshot?'],
+  snapshotDeleted: ['Messstand gelöscht.', 'Reading snapshot deleted.'],
+  SNAPSHOT_DELETE_CONFIRMATION: ['Bitte bestätige das Löschen des Messstands.', 'Confirm deletion of the reading snapshot.'],
+  INVALID_SNAPSHOT_ID: ['Ungültiger Messstand.', 'Invalid reading snapshot.'],
+  snapshotSelect: ['Messstand auswählen', 'Select a reading snapshot'],
+  snapshotBaselineHint: ['Ausgangspunkt, zum Beispiel vor einer Änderung.', 'Starting point, for example before a change.'],
+  snapshotComparisonHint: ['Zweiter Messstand, zum Beispiel nach der Änderung.', 'Second snapshot, for example after the change.'],
+  snapshotReading: ['Messwert', 'Reading'],
+  needTwo: ['Speichere zwei Messstände für den Vergleich.', 'Save two reading snapshots to compare them.'],
   setA: ['Ausgangsstand', 'Baseline'],
   setB: ['Vergleichsstand', 'Comparison'],
-  compare: ['Vergleichen', 'Compare'],
+  compare: ['Messstände vergleichen', 'Compare reading snapshots'],
   profile: ['Verbindungsprofil', 'Connection profile'],
   mode: ['Betriebsart', 'Operating mode'],
   demo: ['Simulator', 'Simulator'],
@@ -172,9 +182,9 @@ const dictionaries = {
   old: ['Bisher', 'Previous'],
   target: ['Gewünscht', 'Requested'],
   actual: ['Gelesen', 'Read back'],
-  same: ['Die gespeicherten Werte sind identisch.', 'The saved values match.'],
+  same: ['Die gespeicherten Messstände stimmen überein.', 'The saved reading snapshots match.'],
   missing: ['Fehlt', 'Missing'],
-  distinct: ['Zwei verschiedene Parametersätze wählen.', 'Select two different snapshots.'],
+  distinct: ['Zwei verschiedene Messstände wählen.', 'Select two different reading snapshots.'],
   noWritable: ['Keine passenden Parameter im Profil.', 'No matching parameters in this profile.'],
   on: ['Ein', 'On'],
   off: ['Aus', 'Off'],
@@ -211,6 +221,11 @@ Object.assign(dictionaries, {
   configLoading: ['Wird geladen …', 'Loading …'],
   configOtherJob: ['Der laufende Konfigurationsauftrag muss zuerst abgeschlossen werden.', 'Wait for the current configuration job to finish.'],
   configFileSource: ['Dateiquelle', 'Backup source'], configDestination: ['Ziel', 'Target'],
+  configFileName: ['Dateiname', 'File name'],
+  configFirmware: ['Firmwareversion', 'Firmware version'],
+  configEndpoint: ['Proxy-Verbindung', 'Proxy connection'],
+  configCoverageLabel: ['Abdeckung', 'Coverage'],
+  configRestoreStatus: ['Wiederherstellung', 'Restore'],
   configFileValue: ['Wert in Datei', 'File value'], configDeviceValue: ['Wert am Regler', 'Controller value'],
   configUnchanged: ['Unverändert', 'Unchanged'], configBlocked: ['Gesperrt', 'Blocked'],
   configNativeOmitted: ['Ausgelassene Einträge der TROVIS-VIEW-Datei', 'Omitted TROVIS-VIEW entries'],
@@ -273,9 +288,7 @@ Object.assign(dictionaries, {
   simulatedHistory: ['Simulierter Verlauf', 'Simulated history'],
   unavailable: ['Nicht verfügbar', 'Unavailable'],
   actuators: ['Speicher, Pumpen und Meldungen', 'Storage, pumps and alarms'],
-  lastComplete: ['Gespeichert wird der zuletzt vollständig gelesene Parametersatz.',
-    'Saves the most recent complete read.'
-  ],
+  lastComplete: ['Ein Messstand erfasst die Werte der letzten vollständigen Abfrage.', 'A reading snapshot captures the latest complete read.'],
   PROFILE_CHANGED: ['Das Verbindungsprofil wurde geändert. Bitte den Schreibauftrag neu prüfen.',
     'The connection profile changed. Review the write request again.'
   ],
@@ -468,7 +481,7 @@ function route() {
   if (interfaceClosed) return;
   const previous = page;
   const requested = location.hash.slice(1);
-  page = ['overview', 'parameters', 'records', 'connection'].includes(requested) ? requested : 'overview';
+  page = ['overview', 'parameters', 'records', 'connection', 'maintenance'].includes(requested) ? requested : 'overview';
   all('.page').forEach(section => {
     section.hidden = section.id !== page;
   });
@@ -525,13 +538,12 @@ function presentState(s) {
   }
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
   if (profileKey && (changedConnection || reset)) {
-    for (const id of ['scheduleDialog', 'calendarDialog', 'deviceEditDialog', 'devicePickerDialog']) {
+    for (const id of ['scheduleDialog', 'calendarDialog', 'deviceEditDialog', 'devicePickerDialog', 'deleteSnapshotDialog']) {
       if (byId(id).open) byId(id).close();
     }
     drafts.clear();
     cancelReview();
-    compareData = null;
-    byId('compareResults').replaceChildren();
+    clearSnapshotComparison();
     samples = [];
     historyError = '';
     historyExcluded = 0;
@@ -587,7 +599,7 @@ async function refresh() {
 function renderState() {
   const {model, firmware, system} = state.controller;
   byId('brandModel').textContent = model;
-  document.title = `TROVIS · ${model}`;
+  document.title = `TROVIS MANAGER · ${model}`;
   for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} / ${t('systemLabel')} ${system}`;
   byId('resetData').disabled = false;
   renderStatus();
@@ -651,9 +663,6 @@ function renderDeviceValues() {
     byId('metrics').replaceChildren(...(cards.length ? cards.slice(0, 4) :
       [el('p', 'muted', t('noDeviceSelection'))]));
     byId('readings').replaceChildren(...cards.slice(4));
-    byId('parameterDeviceValues').replaceChildren(...(points.length ?
-      points.map(p => parameterRow(p, p.write || p.action, true)) :
-      [el('p', 'muted', t('noDeviceSelection'))]));
     deviceRenderKey = signature;
   }
   for (const card of all('#metrics .metric, #readings .metric')) {
@@ -664,9 +673,6 @@ function renderDeviceValues() {
     if (p.unit && reading?.v != null) value.append(' ', el('small', '', p.unit));
     card.querySelector('.sub').textContent = ageTag(reading);
     setEditorState(card.querySelector('button'), p, reading);
-  }
-  for (const row of all('#parameterDeviceValues .paramrow')) {
-    showParameterValue(row, devicePoint(row.dataset.id), state.values[row.dataset.id]);
   }
   updateCount();
 }
@@ -989,7 +995,7 @@ function parameterEditor(p) {
   return input;
 }
 
-function parameterRow(p, editable, inDeviceList = false) {
+function parameterRow(p, editable) {
   const row = el('div', editable ? 'paramrow' : 'paramrow readonly');
   if (editable && parameterChoices(p)) row.classList.add('with-choices');
   if (complexPoint(p)) row.classList.add('schedule-row');
@@ -999,9 +1005,9 @@ function parameterRow(p, editable, inDeviceList = false) {
     (p.kind === 'holding' ? 'HR' : 'Coil') + ' · PDU ' + p.address);
   if (reference) name.append(el('small', 'meta', reference));
   if (p.writeRestriction === 'connection' && !p.action) name.append(el('small', 'meta', t('linkRestriction')));
-  if (p.format === 'operating-mode' && !inDeviceList) name.append(el('small', 'meta', t('controlModeInfo')));
+  if (p.format === 'operating-mode') name.append(el('small', 'meta', t('controlModeInfo')));
   row.append(name, el('div', 'paramvalue'));
-  if (editable) row.append(inDeviceList || p.action ? deviceEditButton(p) : parameterEditor(p));
+  if (editable) row.append(p.action ? deviceEditButton(p) : parameterEditor(p));
   return row;
 }
 
@@ -1291,34 +1297,102 @@ function renderJobs() {
   });
 }
 
+function clearSnapshotComparison() {
+  compareData = null;
+  byId('compareResults').replaceChildren();
+}
+
+function updateSnapshotCompareButton() {
+  const first = byId('setA').value, second = byId('setB').value;
+  byId('runSnapshotCompare').disabled = !first || !second || first === second;
+}
+
 function renderSnapshots() {
   const sets = state.snapshots || [];
   byId('snapshotForm').querySelector('button').disabled = !state.connected || !state.lastSuccess;
   const enough = sets.length >= 2;
   byId('snapEmpty').hidden = enough;
-  byId('compareForm').hidden = !enough;
   const key = JSON.stringify([language, sets]);
   if (snapKey === key) return;
   snapKey = key;
-  for (const [id, index] of [
-      ['setA', 1],
-      ['setB', 0]
-    ]) {
-    const select = byId(id),
-      was = select.value;
-    select.replaceChildren(...sets.map(s => {
-      const o = el('option', '', s.name + ' · ' + dateTime(s.ts));
-      o.value = s.id;
-      return o;
+  if (compareData?.some(saved => !sets.some(item => item.id === saved.id))) {
+    clearSnapshotComparison();
+  }
+  const indices = enough ? [1, 0] : [0, -1];
+  for (const [id, index] of [['setA', indices[0]], ['setB', indices[1]]]) {
+    const select = byId(id), was = select.value;
+    const prompt = el('option', '', t('snapshotSelect'));
+    prompt.value = '';
+    prompt.disabled = true;
+    select.replaceChildren(prompt, ...sets.map(item => {
+      const option = el('option', '', snapshotCaption(item));
+      option.value = item.id;
+      return option;
     }));
-    if (sets.some(s => s.id === was)) select.value = was;
-    else if (sets[index]) select.value = sets[index].id;
+    select.value = enough && sets.some(item => item.id === was) ? was : (sets[index]?.id || '');
+    select.disabled = !enough;
   }
   if (enough && byId('setA').value === byId('setB').value) {
     byId('setA').value = sets[1].id;
     byId('setB').value = sets[0].id;
+    clearSnapshotComparison();
   }
+  updateSnapshotCompareButton();
+  const list = byId('savedSnapshots');
+  list.hidden = !sets.length;
+  list.replaceChildren(...sets.map(saved => {
+    const row = el('li', 'snapshot-list-entry');
+    const info = el('div', 'snapshot-info');
+    info.append(el('strong', '', saved.name), el('small', 'muted', dateTime(saved.ts)));
+    const remove = el('button', 'danger-outline', t('deleteSnapshot'));
+    remove.type = 'button';
+    remove.setAttribute('aria-label', t('deleteSnapshot') + ' · ' + saved.name);
+    remove.onclick = () => openDeleteSnapshot(saved);
+    row.append(info, remove);
+    return row;
+  }));
 }
+
+function snapshotCaption(item) {
+  return item.name + ' · ' + dateTime(item.ts);
+}
+
+const deleteSnapshotDialog = byId('deleteSnapshotDialog');
+let snapshotDeletion;
+
+function openDeleteSnapshot(saved) {
+  snapshotDeletion = {id: saved.id, profile: profileKey, expectedProfile: configTarget()};
+  byId('deleteSnapshotTarget').textContent = snapshotCaption(saved);
+  dialogError('deleteSnapshotError');
+  deleteSnapshotDialog.showModal();
+}
+
+byId('cancelDeleteSnapshot').onclick = () => deleteSnapshotDialog.close();
+deleteSnapshotDialog.oncancel = event => {
+  if (byId('confirmDeleteSnapshot').disabled) event.preventDefault();
+};
+byId('confirmDeleteSnapshot').onclick = async () => {
+  const target = snapshotDeletion;
+  const confirm = byId('confirmDeleteSnapshot'), cancel = byId('cancelDeleteSnapshot');
+  confirm.disabled = cancel.disabled = true;
+  dialogError('deleteSnapshotError');
+  try {
+    await api('/api/snapshots/delete', {id: target.id, expectedProfile: target.expectedProfile, confirmed: true});
+    deleteSnapshotDialog.close();
+    if (target.profile === profileKey) {
+      state.snapshots = state.snapshots.filter(item => item.id !== target.id);
+      renderSnapshots();
+      byId('snapshotName').focus({preventScroll: true});
+      notice(t('snapshotDeleted'));
+      await refresh();
+    }
+  } catch (error) {
+    dialogError('deleteSnapshotError', error.message);
+  } finally {
+    confirm.disabled = cancel.disabled = false;
+  }
+};
+
 async function saveSnapshot(e) {
   e.preventDefault();
   const name = byId('snapshotName').value.trim();
@@ -1345,7 +1419,7 @@ async function compareSnapshots(e) {
   }
   try {
     const data = await Promise.all([a, b].map(id => api('/api/snapshots/' + encodeURIComponent(id))));
-    if (context === profileKey) {
+    if (context === profileKey && a === byId('setA').value && b === byId('setB').value) {
       compareData = data;
       renderComparison();
     }
@@ -1370,7 +1444,12 @@ function renderComparison() {
   }
   if (rows.length) {
     const header = el('div', 'diffrow');
-    header.append(el('strong', '', t('name')), el('strong', '', a.name), el('strong', '', b.name));
+    header.append(el('strong', '', t('snapshotReading')));
+    for (const [key, record] of [['setA', a], ['setB', b]]) {
+      const heading = el('div', 'snapshot-info');
+      heading.append(el('strong', '', t(key)), el('small', 'muted', snapshotCaption(record)));
+      header.append(heading);
+    }
     rows.unshift(header);
   }
   byId('compareResults').replaceChildren(...(rows.length ? rows : [el('p', 'muted', t('same'))]));
@@ -1463,6 +1542,15 @@ async function submitConfig(type, endpoint, payload, fileName) {
     renderConfig();
   }
 }
+function renderConfigFacts(id, entries) {
+  const rows = entries.filter(([, value]) => value != null && value !== '').map(([key, value]) => {
+    const row = el('div');
+    row.append(el('dt', '', t(key)), el('dd', '', value));
+    return row;
+  });
+  byId(id).replaceChildren(...rows);
+}
+
 function renderConfig() {
   if (!state) return;
   const op = configJob, pending = Boolean(configPending());
@@ -1506,14 +1594,31 @@ function renderConfig() {
   if (configViewKey !== key) {
     configViewKey = key;
     const source = {demo:t('demo'), proxy:'Modbus TCP', native:'TROVIS-VIEW'}[preview.sourceMode] || preview.sourceMode;
-    byId('configSource').textContent = [op.file, t('configFileSource') + ' · ' + source, t('configDestination') + ' · ' + targetName()].filter(Boolean).join('  /  ');
-    const displayChanges = [...(preview.schedules || []), ...changes.filter(item=>!item.writeGroup)];
-    const counts = [t('configChanges') + ' ' + displayChanges.length, t('configUnchanged') + ' ' + preview.unchanged, t('configBlocked') + ' ' + blocked.length];
+    const {model, firmware, system} = state.controller;
+    const {host, port, unit} = state.profile;
+    const target = state.mode === 'demo'
+      ? [['mode', t('demo')]]
+      : [['configEndpoint', host + ':' + port], ['unitId', fmt(unit)]];
+    renderConfigFacts('configSource', [
+      ['configFileName', op.file],
+      ['configFileSource', source],
+      ['configDestination', model],
+      ['configFirmware', firmware],
+      ['systemLabel', system],
+      ...target
+    ]);
+    const schedules = preview.schedules || [];
+    const summarized = new Set(schedules.map(item => item.id));
+    const displayChanges = [...schedules, ...changes.filter(item => !summarized.has(item.writeGroup))];
     const coverage = language === 'en' ? (preview.coverageEn || preview.coverage) : preview.coverage;
-    if (coverage) counts.push(coverage);
-    if (preview.nativeOmitted > 0) counts.push(t('configNativeOmitted') + ' ' + fmt(preview.nativeOmitted));
-    if (preview.canRestore === false && (changes.length || blocked.length)) counts.push(t('configNoApply'));
-    byId('configSummary').textContent = counts.join(' · ');
+    renderConfigFacts('configSummary', [
+      ['configChanges', fmt(displayChanges.length)],
+      ['configUnchanged', fmt(preview.unchanged)],
+      ['configBlocked', fmt(blocked.length)],
+      ['configNativeOmitted', preview.nativeOmitted > 0 ? fmt(preview.nativeOmitted) : ''],
+      ['configCoverageLabel', coverage],
+      ['configRestoreStatus', preview.canRestore === false && (changes.length || blocked.length) ? t('configNoApply') : '']
+    ]);
     const content = [];
     if (displayChanges.length) content.push(configTable(displayChanges,false));
     if (blocked.length) {
@@ -1560,7 +1665,8 @@ function configTable(items, blocked) {
       const hhmm = minute => String(Math.floor(minute/60)).padStart(2,'0') + ':' + String(minute%60).padStart(2,'0');
       const text = Array.isArray(v)
         ? v.map(([start,end])=>hhmm(start)+'–'+hhmm(end)).join(', ') || '—'
-        : v == null ? t('missing') : (typeof v === 'number' ? fmt(v) : String(v)) + (item.unit ? ' '+item.unit : '');
+        : v == null ? t('missing') : item.format ? display(item, v) :
+          (typeof v === 'number' ? fmt(v) : String(v)) + (item.unit ? ' '+item.unit : '');
       row.append(el('td','',text));
     }
     if (blocked) row.append(el('td','config-omitted',deviceError(item.reason || 'UNAVAILABLE')));
@@ -1638,6 +1744,12 @@ byId('cancel').onclick = cancelReview;
 byId('send').onclick = sendWrite;
 byId('snapshotForm').onsubmit = saveSnapshot;
 byId('compareForm').onsubmit = compareSnapshots;
+for (const id of ['setA', 'setB']) {
+  byId(id).onchange = () => {
+    clearSnapshotComparison();
+    updateSnapshotCompareButton();
+  };
+}
 for (const id of ['setA', 'setB']) byId(id).onchange = () => {
   compareData = null;
   byId('compareResults').replaceChildren();

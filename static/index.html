@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TROVIS · 5573-1</title><link rel="stylesheet" href="/static/app.css">
+  <title>TROVIS MANAGER · 5573-1</title><link rel="stylesheet" href="/static/app.css">
   <link rel="icon" type="image/png" href="/static/logo.png">
   <script defer src="/static/native-config.js"></script>
   <script defer src="/static/app.js"></script>
@@ -12,12 +12,12 @@
   <header class="mast"><div class="frame bar">
     <a class="brand" href="#overview">
       <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>TROVIS <strong id="brandModel">5573-1</strong></span>
+      <span>TROVIS MANAGER <strong id="brandModel">5573-1</strong></span>
     </a>
     <div class="bar-right"><span id="modeBadge" class="pill">…</span><label class="sr" for="language" data-t="language"></label><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></div>
   </div></header>
   <div class="navwrap"><nav class="frame" aria-label="Navigation">
-    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a>
+    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a><a href="#maintenance" data-nav="maintenance" data-t="maintenance"></a>
   </nav></div>
   </div>
   <main class="frame">
@@ -48,15 +48,6 @@
         <div id="params"></div>
         <div class="panelactions"><span id="changeCount"></span><button id="review" class="primary" data-t="review" disabled></button></div>
       </details>
-      <details id="deviceValues" class="panel disclosure">
-        <summary><h2 data-t="deviceValues"></h2></summary>
-        <div class="parameter-tools">
-          <button type="button" class="read" data-t="readDeviceValues"></button>
-          <button type="button" class="device-picker" data-t="chooseDeviceValues" disabled></button>
-          <button type="button" class="device-review" data-t="review" disabled></button>
-        </div>
-        <div id="parameterDeviceValues" class="paramgrid"></div>
-      </details>
     </section>
     <section id="records" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="records"></h1></div></div>
@@ -75,15 +66,14 @@
         <p id="configStatus" class="config-status" role="status" aria-live="polite"></p>
         <div id="configPreview" hidden>
           <h3 data-t="configComparison"></h3>
-          <p id="configSource"></p><p id="configSummary"></p>
+          <dl id="configSource" class="config-facts"></dl>
+          <dl id="configSummary" class="config-facts"></dl>
           <div id="configDifferences"></div>
           <label class="check" id="skipBlockedLabel" hidden><input type="checkbox" id="skipBlocked"><span data-t="configSkip"></span></label>
           <div class="panelactions"><button type="button" id="applyConfig" class="primary" data-t="configApply" disabled></button></div>
         </div>
       </article>
       <section id="native-config" class="panel"></section>
-      <div class="panel"><div class="panelhead"><h2 data-t="savedSets"></h2></div><p class="muted" data-t="lastComplete"></p><form id="snapshotForm" class="formrow"><label><span data-t="snapshotName"></span><input id="snapshotName" maxlength="80" required></label><button class="primary" data-t="saveSnapshot"></button></form>
-      <p class="muted" id="snapEmpty" data-t="needTwo"></p><form class="formrow compareform" id="compareForm"><label><span data-t="setA"></span><select id="setA"></select></label><label><span data-t="setB"></span><select id="setB"></select></label><button data-t="compare"></button></form><div id="compareResults"></div></div>
     </section>
     <section id="connection" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="connection"></h1></div></div>
@@ -96,15 +86,51 @@
         <label><span data-t="timeout"></span><input id="timeout" type="number" min="0.1" step="any"></label>
         <label><span data-t="pollSeconds"></span><input id="pollSeconds" type="number" min="0" step="1"></label></div>
         <div class="panelactions"><button class="primary" data-t="saveProfile"></button></div></form></div>
-      <article class="panel">
+    </section>
+    <section id="maintenance" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="maintenance"></h1></div></div>
+      <article class="panel" id="measurementComparisons">
+        <div class="panelhead"><h2 data-t="savedSets"></h2></div>
+        <p class="muted" data-t="lastComplete"></p>
+        <form id="snapshotForm" class="formrow">
+          <label><span data-t="snapshotName"></span><input id="snapshotName" maxlength="80" required></label>
+          <button type="submit" class="primary" data-t="saveSnapshot" disabled></button>
+        </form>
+        <ul id="savedSnapshots" class="snapshot-list" aria-labelledby="snapshotListLabel" hidden></ul>
+        <span id="snapshotListLabel" class="sr" data-t="snapshotList"></span>
+        <form class="snapshot-compare" id="compareForm">
+          <fieldset>
+            <legend data-t="setA"></legend>
+            <p id="baselineHint" class="muted" data-t="snapshotBaselineHint"></p>
+            <select id="setA" aria-labelledby="baselineLabel" aria-describedby="baselineHint" disabled>
+              <option value="" data-t="snapshotSelect"></option>
+            </select>
+            <span id="baselineLabel" class="sr" data-t="setA"></span>
+          </fieldset>
+          <fieldset>
+            <legend data-t="setB"></legend>
+            <p id="comparisonHint" class="muted" data-t="snapshotComparisonHint"></p>
+            <select id="setB" aria-labelledby="comparisonLabel" aria-describedby="comparisonHint" disabled>
+              <option value="" data-t="snapshotSelect"></option>
+            </select>
+            <span id="comparisonLabel" class="sr" data-t="setB"></span>
+          </fieldset>
+          <div class="panelactions">
+            <p id="snapEmpty" class="muted" data-t="needTwo"></p>
+            <button type="submit" id="runSnapshotCompare" data-t="compare" disabled></button>
+          </div>
+        </form>
+        <div id="compareResults"></div>
+      </article>
+      <article class="panel" id="controllerMaintenance">
         <div class="panelhead"><h2 data-t="controllerActions"></h2></div>
         <p id="connectionStation" class="muted" hidden></p>
         <div class="actions local-actions">
-          <button type="button" id="changeStation" data-t="changeStation" disabled></button>
           <button type="button" id="restartController" class="danger-outline" data-t="restartController" disabled></button>
+          <button type="button" id="changeStation" data-t="changeStation" disabled></button>
         </div>
       </article>
-      <article class="panel"><div class="panelhead"><h2 data-t="localData"></h2></div><div class="actions local-actions">
+      <article class="panel" id="maintenanceLocalData"><div class="panelhead"><h2 data-t="localData"></h2></div><div class="actions local-actions">
         <button type="button" id="resetData" class="danger-outline" data-t="resetData" disabled></button>
         <button type="button" id="quit" data-t="quit"></button>
       </div></article>
@@ -112,11 +138,20 @@
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
     <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 id="jobsTitle" data-t="jobs"></h2></div><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div><div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div></aside>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 0.9.3 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 0.9.4 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
   </section>
+  <dialog id="deleteSnapshotDialog" aria-labelledby="deleteSnapshotTitle" aria-describedby="deleteSnapshotTarget">
+    <h2 id="deleteSnapshotTitle" data-t="deleteSnapshotTitle"></h2>
+    <p id="deleteSnapshotTarget"></p>
+    <p id="deleteSnapshotError" class="notice error" role="alert" hidden></p>
+    <div class="actions dialog-actions">
+      <button type="button" id="cancelDeleteSnapshot" data-t="cancel" autofocus></button>
+      <button type="button" id="confirmDeleteSnapshot" class="danger" data-t="deleteSnapshot"></button>
+    </div>
+  </dialog>
   <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetIntro">
     <h2 id="resetTitle" data-t="resetData"></h2><p id="resetIntro" data-t="resetIntro"></p>
     <label class="reset-option"><input type="radio" name="resetScope" value="history" checked><span><strong data-t="resetHistory"></strong><small data-t="resetHistoryDesc"></small></span></label>

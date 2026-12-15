@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Release v0.9.4 · 15. Dezember 2026
+
+- Alle 43 Python-Tests bestanden. Beim Löschen eines Messstands prüft der Dienst Bestätigung und Verbindungsprofil. Der Test kontrolliert, dass ein Löschauftrag für einen Messstand eines anderen Profils keine Daten entfernt.
+- Chrome, Firefox und Opera prüften Titel, Konfiguration und Wartung. Ausgangsstand und Vergleichsstand waren auch ohne gespeicherte Messstände sichtbar. Zwei gespeicherte Stände ließen sich vergleichen und einzeln löschen. Jede Angabe der Wiederherstellungsvorschau stand in einer eigenen Zeile.
+- Die macOS-App startete auf arm64 und unter x86_64 via Rosetta. System-WebKit prüfte Titel, Navigation und Wartungsfelder. Die macOS-Signatur und die Windows-ZIP wurden geprüft. Die Modbus-Tests verwendeten Simulatoren.
+
 ## Release v0.9.3 · 15. Dezember 2026
 
 - Alle 42 Python-Tests bestanden. Die neue Kalenderprüfung deckt Kommentare nach einem Dienstneustart, nach Umordnung der Einträge und nach erfolgreich nachgeholtem Rücklesen ab. Reine Kommentaränderungen erzeugen keinen Modbus-Schreibzugriff.

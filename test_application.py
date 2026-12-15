@@ -175,6 +175,30 @@ class WorkflowTests(unittest.TestCase):
         profile = self.api("/api/state")[1]["profile"]
         return {key: profile[key] for key in ("mode", "host", "port", "unit", "controller")}
 
+    def test_delete_snapshot_checks_confirmation_and_connection(self):
+        self.execute("/api/read")
+        target = self.profile_target()
+        first = self.api("/api/snapshots", {"name": "First"})[1]["id"]
+        second = self.api("/api/snapshots", {"name": "Second"})[1]["id"]
+        payload = {"id": first, "expectedProfile": target}
+        self.assertEqual(self.api("/api/snapshots/delete", payload)[1]["error"],
+                         "SNAPSHOT_DELETE_CONFIRMATION")
+        mismatched = {**payload, "expectedProfile": {**target, "unit": 14}, "confirmed": True}
+        self.assertEqual(self.api("/api/snapshots/delete", mismatched)[1]["error"], "PROFILE_CHANGED")
+
+        self.app.configure(dict(DEFAULT, controller="5573-214", pollSeconds=0))
+        other = {**payload, "expectedProfile": self.profile_target(), "confirmed": True}
+        self.assertEqual(self.api("/api/snapshots/delete", other), (200, {"deleted": False}))
+        self.app.configure(dict(DEFAULT, pollSeconds=0))
+        self.assertEqual(self.api("/api/snapshots/" + first)[0], 200)
+
+        payload["confirmed"] = True
+        self.assertEqual(self.api("/api/snapshots/delete", payload), (200, {"deleted": True}))
+        self.assertEqual(self.api("/api/snapshots/" + first)[0], 404)
+        self.assertEqual(self.api("/api/snapshots/" + second)[1]["name"], "Second")
+        self.assertEqual(self.api("/api/snapshots/delete", payload), (200, {"deleted": False}))
+        self.assertEqual(len(self.api("/api/history?hours=6")[1]["samples"]), 1)
+
     def test_device_selection_and_operating_modes(self):
         selection = ["sensor.vf1", "hotwater.target", "rk1.operating-mode", "dhw.operating-mode"]
         for controller in ("5573-1-311", "5573-214"):

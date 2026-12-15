@@ -4,7 +4,7 @@
   const panel = document.getElementById('native-config');
   const endpoint = '/api/native-config';
   const copy = {
-    title: ['TROVIS-VIEW-Originale', 'TROVIS-VIEW originals'],
+    title: ['TROVIS-VIEW Konfigurationsdateien', 'TROVIS-VIEW configuration files'],
     intro: [
       'Originale .tro_55xx-Dateien bleiben bytegenau erhalten. Die Vorschau vergleicht die für Modbus zugeordneten Einstellungen.',
       'Original .tro_55xx files are preserved byte for byte. The preview compares settings mapped to Modbus.'
