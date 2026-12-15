@@ -15,7 +15,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "0.9.4"
+RELEASE = "0.9.5"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),

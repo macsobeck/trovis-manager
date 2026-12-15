@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Release v0.9.5 · 15. Dezember 2026
+
+- Alle 43 Python-Tests bestanden. Die Proxy-Integration prüfte Modbus TCP und RTU over TCP mit lokalen Simulatoren.
+- Chrome, Firefox und Opera bestanden den vollständigen Browsertest. Vivaldi und System-WebKit prüften die modellabhängige Simulatorbezeichnung, den Sprachwechsel und die Versionsnummer in der Fußzeile.
+- Der Dienst aus dem macOS-Paket startete auf Apple Silicon und unter x86_64 via Rosetta. Beide Architekturen lasen und schrieben im Simulator mit bestätigtem Rücklesen. Signatur, Icon und Paketdateien wurden geprüft. Das Windows-x64-Archiv wurde auf Integrität und Übereinstimmung mit den Quelldateien geprüft. Ein Start unter Windows steht aus.
+
 ## Release v0.9.4 · 15. Dezember 2026
 
 - Alle 43 Python-Tests bestanden. Beim Löschen eines Messstands prüft der Dienst Bestätigung und Verbindungsprofil. Der Test kontrolliert, dass ein Löschauftrag für einen Messstand eines anderen Profils keine Daten entfernt.

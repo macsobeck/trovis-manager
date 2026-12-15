@@ -2,7 +2,7 @@
 
 Requires macOS, Xcode Command Line Tools and Python 3.9+ on the build machine.
 Download https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg
-Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-v0.9.4-macOS.zip
+Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-v0.9.5-macOS.zip
 The installer is unpacked as data. It is never executed or installed.
 """
 import argparse
@@ -110,7 +110,7 @@ def build(package, output, directory):
         HERE / "Launcher.m", "-o", macos / "TROVIS Web")
     plist = {"CFBundleName": "TROVIS Web", "CFBundleDisplayName": "TROVIS Web",
              "CFBundleIdentifier": "local.trovis.webmonitor", "CFBundleExecutable": "TROVIS Web",
-             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "0.9.4", "CFBundleVersion": "13",
+             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "0.9.5", "CFBundleVersion": "14",
              "CFBundleIconFile": "Trovis.icns",
              "LSMinimumSystemVersion": "11.0", "NSHighResolutionCapable": True}
     (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
