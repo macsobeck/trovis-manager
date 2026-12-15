@@ -404,12 +404,12 @@ canvas {
   font-size: 13px;
 }
 
-.jobs details {
+#jobs > details {
   border-top: 1px solid var(--line);
   padding: 11px 0
 }
 
-.jobs .panelhead {
+#jobsPanel[open] > summary {
   margin-bottom: 10px
 }
 
@@ -421,7 +421,7 @@ canvas {
   overscroll-behavior: contain
 }
 
-.jobs summary {
+#jobs summary {
   cursor: pointer
 }
 

@@ -1,5 +1,12 @@
 # Testprotokoll
 
+## Release v0.9.6 · 15. Dezember 2026
+
+- Alle 43 Python-Tests bestanden. Die Proxy-Integration prüfte Modbus TCP und RTU over TCP mit lokalen Simulatoren.
+- Chrome, Firefox und Opera bestanden den vollständigen Browsertest. Vivaldi und System-WebKit prüften den Reiter Überwachung beziehungsweise Monitoring, die aufklappbaren Geräteaufträge und den Diagrammtitel Temperaturverläufe.
+- Das entpackte Linux-Paket startete über Start.sh in ARM64- und x86-64-Linux-Containern. Der XDG-Datenpfad, zwei vollständige Leseaufträge und ein Schreibtest mit Rücklesen wurden je Architektur geprüft.
+- Der macOS-Dienst startete auf Apple Silicon und unter x86_64 via Rosetta. Beide Architekturen lasen und schrieben im Simulator. Die Signatur, das Icon und die Paketdateien wurden geprüft. Das Windows-x64-Archiv wurde auf Integrität und Übereinstimmung mit den Quelldateien geprüft. Ein Start unter Windows steht aus.
+
 ## Release v0.9.5 · 15. Dezember 2026
 
 - Alle 43 Python-Tests bestanden. Die Proxy-Integration prüfte Modbus TCP und RTU over TCP mit lokalen Simulatoren.

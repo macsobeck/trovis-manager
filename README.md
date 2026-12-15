@@ -1,4 +1,4 @@
-# TROVIS MANAGER · v0.9.5
+# TROVIS MANAGER · v0.9.6
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
@@ -6,9 +6,12 @@ Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und *
 
 1. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und `Start.cmd` doppelklicken.
 2. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
-3. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows: `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
+3. **Linux** · Das Linux-Archiv entpacken und im entpackten Ordner `./Start.sh` ausführen. Das Paket verwendet Python 3.9 oder neuer mit SQLite aus dem System.
+4. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows: `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
 
-Das macOS-Paket öffnet ein eigenes Fenster. Über **Fenster → Im Browser öffnen** lässt sich die Oberfläche auch im Standardbrowser öffnen. Windows und die Quellversion öffnen den Standardbrowser direkt. Jede Variante ist im lokalen Browser unter [127.0.0.1:8791](http://127.0.0.1:8791/) erreichbar. Der erste Start verwendet den Simulator mit einem gekennzeichneten synthetischen 48-Stunden-Verlauf. Beim nächsten Start lädt die Anwendung das zuletzt gespeicherte Profil.
+Das macOS-Paket öffnet ein eigenes Fenster. Über **Fenster → Im Browser öffnen** lässt sich die Oberfläche auch im Standardbrowser öffnen. Windows, Linux und die Quellversion öffnen den Standardbrowser direkt. Jede Variante ist im lokalen Browser unter [127.0.0.1:8791](http://127.0.0.1:8791/) erreichbar. Der erste Start verwendet den Simulator mit einem gekennzeichneten synthetischen 48-Stunden-Verlauf. Beim nächsten Start lädt die Anwendung das zuletzt gespeicherte Profil.
+
+Das portable Linux-Paket lässt sich mit `python3 packaging/linux/build.py --output TROVIS-Web-Linux.tar.gz` aus dem Quellcode bauen. Ein Start ohne Browser ist mit `./Start.sh --no-browser` möglich.
 
 ### Mit dem eigenen Proxy verbinden
 
@@ -26,7 +29,7 @@ Der Proxy übernimmt die Verbindung zum Regler und kann dahinter auch einen tran
 - Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
 - Unter **Wartung → Messvergleiche** lässt sich die letzte vollständige Abfrage als Messstand speichern. Wähle **Ausgangsstand** und **Vergleichsstand**, um die Einzelwerte gegenüberzustellen. Gespeicherte Messstände kannst du einzeln löschen.
-- **Geräteaufträge** zeigt die letzten zehn Aufträge in einer scrollbaren Liste. **Liste leeren** blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar. Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage.
+- Unter **Überwachung → Geräteaufträge** stehen die letzten zehn Aufträge in einer aufklappbaren Box mit scrollbarer Liste. **Liste leeren** blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar. Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage.
 
 ### Feiertage und Ferien
 
@@ -70,13 +73,14 @@ Beim Schließen des macOS-Fensters fragt die App, ob der lokale Dienst weiter me
 
 - macOS · `~/Library/Application Support/TrovisWeb/monitor.sqlite3`
 - Windows · `%LOCALAPPDATA%\TrovisWeb\monitor.sqlite3`
+- Linux · `$XDG_DATA_HOME/trovis-web/monitor.sqlite3`, standardmäßig `~/.local/share/trovis-web/monitor.sqlite3`
 - Abweichende Pfade und Ports · `python3 app.py --data-dir <Verzeichnis> --port 8792`
 
 Der Webdienst lauscht ausschließlich auf IPv4-Loopback. Die macOS-Pfade der ursprünglichen Referenzmaterialien werden zur Laufzeit nicht benötigt.
 
 ## English quick start
 
-TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, both with system configuration **2.1**. Extract the complete Windows x64 package and run `Start.cmd`, or extract and open the macOS application. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. For the source distribution, use Python 3.9+ with SQLite and run `python3 -B app.py` (Windows `py -3 -B app.py`). The browser address is [127.0.0.1:8791](http://127.0.0.1:8791/). Select **English** in the top-right menu.
+TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, both with system configuration **2.1**. Extract the complete Windows x64 package and run `Start.cmd`, or extract and open the macOS application. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. On Linux, extract the portable archive and run `./Start.sh` with Python 3.9 or later and SQLite support installed. For the source distribution, use Python 3.9+ with SQLite and run `python3 -B app.py` (Windows `py -3 -B app.py`). The browser address is [127.0.0.1:8791](http://127.0.0.1:8791/). Select **English** in the top-right menu.
 
 1. The first launch uses the simulator with a labeled 48-hour simulated trend. Open **Connection**, select your controller profile and **Modbus TCP - Proxy**, then enter your proxy host, Modbus port, unit ID and timeout. The defaults are 7112, 247 and 2 seconds. Set polling to zero for manual operation, or to at least 5 seconds for background reads. Subsequent launches use your saved profile.
 2. Select **Read all parameters** to identify the controller and read the 13 default points plus any additional selected device readings. The proxy handles any downstream RTU-over-TCP connection. Direct access to a transparent USR adapter is planned separately.
@@ -92,6 +96,6 @@ Open **Configuration** to read and download the configuration as JSON. Later, ch
 
 **Maintenance → Local data → Reset data** offers a confirmed measurement-only reset or a full local reset. The full reset also clears saved backups, snapshots and connection settings, and returns to the simulator. The chart uses consistent colors and line patterns. Readings below −60 °C or above 160 °C appear as gaps, including in saved history.
 
-**Device jobs** shows the ten latest jobs in a scrollable list. **Clear list** removes completed entries from the display for the active connection and keeps active jobs visible.
+**Monitoring → Device jobs** shows the ten latest jobs in a collapsible panel with a scrollable list. **Clear list** removes completed entries from the display for the active connection and keeps active jobs visible.
 
 Two consecutive full reads passed on the physical controller. Hardware write verification remains open. Use an operator-selected parameter for the first hardware write and restore its previous value afterward. See [test results and reproduction commands](TESTS.md).

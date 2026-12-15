@@ -14,8 +14,8 @@ const dictionaries = {
   controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Vollständig auslesen', 'Read all parameters'],
   readParameters: ['Reglerwerte auslesen', 'Read controller parameters'],
-  monitoring: ['Temperaturen', 'Temperatures'],
-  history: ['Temperaturverlauf', 'Temperature history'],
+  temperatures: ['Temperaturen', 'Temperatures'],
+  history: ['Temperaturverläufe', 'Temperature history'],
   controllerValues: ['Reglerwerte', 'Controller values'],
   deviceValues: ['Gerätewerte', 'Device readings'],
   readParametersFirst: ['Reglerwerte auslesen, um die aktuellen Einstellungen zu sehen.', 'Read controller parameters to see the current settings.'],
@@ -131,7 +131,7 @@ const dictionaries = {
   timeout: ['Zeitlimit (s)', 'Timeout (s)'],
   pollSeconds: ['Abfrageintervall (s, 0 = aus)', 'Polling interval (s, 0 = off)'],
   saveProfile: ['Profil übernehmen', 'Apply profile'],
-  diagnostics: ['Diagnose', 'Diagnostics'],
+  monitoring: ['Überwachung', 'Monitoring'],
   jobs: ['Geräteaufträge', 'Device jobs'],
   clearJobs: ['Liste leeren', 'Clear list'],
   clearJobsTitle: ['Geräteaufträge leeren?', 'Clear device job list?'],
@@ -481,7 +481,8 @@ function route() {
   if (interfaceClosed) return;
   const previous = page;
   const requested = location.hash.slice(1);
-  page = ['overview', 'parameters', 'records', 'connection', 'maintenance'].includes(requested) ? requested : 'overview';
+  page = ['overview', 'parameters', 'records', 'connection', 'maintenance', 'monitoring'].includes(requested)
+    ? requested : 'overview';
   all('.page').forEach(section => {
     section.hidden = section.id !== page;
   });
@@ -621,7 +622,7 @@ function renderState() {
 }
 
 function renderStatus() {
-  byId('historySource').textContent = t(state.mode === 'demo' ? 'simulatedHistory' : 'monitoring');
+  byId('historySource').textContent = t(state.mode === 'demo' ? 'simulatedHistory' : 'temperatures');
   const badge = byId('modeBadge');
   badge.textContent = state.mode === 'demo' ? t('demo') : 'Modbus TCP';
   badge.classList.toggle('proxy', state.mode === 'proxy');

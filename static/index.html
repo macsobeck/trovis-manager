@@ -17,7 +17,7 @@
     <div class="bar-right"><span id="modeBadge" class="pill">…</span><label class="sr" for="language" data-t="language"></label><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></div>
   </div></header>
   <div class="navwrap"><nav class="frame" aria-label="Navigation">
-    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a><a href="#maintenance" data-nav="maintenance" data-t="maintenance"></a>
+    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a><a href="#maintenance" data-nav="maintenance" data-t="maintenance"></a><a href="#monitoring" data-nav="monitoring" data-t="monitoring"></a>
   </nav></div>
   </div>
   <main class="frame">
@@ -27,7 +27,7 @@
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="overviewTitle"></h1></div><button type="button" class="primary read" data-t="readAll"></button></div>
       <div class="freshline"><span id="connectionDot" class="dot"></span><strong id="connectionStatus">…</strong><span class="divider">/</span><span id="lastRead">—</span></div>
       <div class="metrics" id="metrics"></div>
-      <article class="panel trend"><div class="panelhead"><div><div class="kicker" id="historySource" data-t="monitoring"></div><h2 data-t="history"></h2></div><div id="windows" class="segment" role="group"><button data-hours="6">6 h</button><button data-hours="24">24 h</button><button data-hours="48">48 h</button></div></div>
+      <article class="panel trend"><div class="panelhead"><div><div class="kicker" id="historySource" data-t="temperatures"></div><h2 data-t="history"></h2></div><div id="windows" class="segment" role="group"><button data-hours="6">6 h</button><button data-hours="24">24 h</button><button data-hours="48">48 h</button></div></div>
         <div class="plot"><canvas id="chart" role="img"></canvas><div id="plotMessage" class="plotmessage"></div></div>
         <div id="legend" class="legend"></div>
         <p id="historyQuality" class="history-quality" hidden></p>
@@ -141,10 +141,17 @@
         <button type="button" id="quit" data-t="quit"></button>
       </div></article>
     </section>
+    <section id="monitoring" class="page" hidden>
+      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="monitoring"></h1></div></div>
+      <details id="jobsPanel" class="panel disclosure" open>
+        <summary><h2 id="jobsTitle" data-t="jobs"></h2></summary>
+        <div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div>
+        <div class="panelactions"><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div>
+      </details>
+    </section>
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
-    <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 id="jobsTitle" data-t="jobs"></h2></div><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div><div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div></aside>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 0.9.5 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 0.9.6 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>

@@ -1,4 +1,4 @@
-TROVIS Web v0.9.5 · Windows 10 / 11 x64
+TROVIS Web v0.9.6 · Windows 10 / 11 x64
 5573-1 · FW 3.11 und / and 5573 · FW 2.14 · Anlage / system 2.1
 
 Deutsch

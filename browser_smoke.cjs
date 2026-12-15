@@ -72,6 +72,7 @@ async function main() {
     assert.equal((await state()).mode, "demo");
     assert.equal(await page.title(), "TROVIS MANAGER · 5573-1");
     assert.equal(await page.locator("[data-nav=records]").textContent(), "Configuration");
+    assert.equal(await page.locator("[data-nav=monitoring]").textContent(), "Monitoring");
     await page.locator("[data-nav=maintenance]").click();
     assert.equal(await page.locator("#maintenance h1").textContent(), "Maintenance");
     assert.equal(await page.locator("#measurementComparisons h2").textContent(), "Measurement comparisons");
@@ -121,7 +122,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.5 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.6 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -228,6 +229,7 @@ async function main() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#language").selectOption("de");
     assert.equal(await page.locator("html").getAttribute("lang"), "de");
+    assert.equal(await page.locator("#overview .trend h2").textContent(), "Temperaturverläufe");
     if (process.env.SCREENSHOT) {
       await page.setViewportSize({ width: 1320, height: 950 });
       await page.screenshot({path: process.env.SCREENSHOT});
@@ -239,6 +241,16 @@ async function main() {
     await wait(async () => (await state()).pollSeconds === 0, "manual polling mode");
     await page.locator("[data-nav=overview]").click();
     for (let i = 0; i < 12; i++) await read();
+    assert.equal(await page.locator("#jobsPanel").isVisible(), false);
+    await page.locator("[data-nav=monitoring]").click();
+    assert.equal(await page.locator("#monitoring h1").textContent(), "Überwachung");
+    const jobsSummary = page.locator("#jobsPanel > summary");
+    await page.locator("#jobs").waitFor({state: "visible"});
+    await jobsSummary.click();
+    await page.locator("#jobs").waitFor({state: "hidden"});
+    assert.equal(await page.locator("#clearJobs").isVisible(), false);
+    await jobsSummary.press("Enter");
+    await page.locator("#jobs").waitFor({state: "visible"});
     await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 10);
     await page.locator("#jobs > details summary").first().click();
     assert.ok(await page.locator("#jobs").evaluate(node => node.scrollHeight > node.clientHeight));
