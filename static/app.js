@@ -123,7 +123,7 @@ const dictionaries = {
   setB: ['Vergleichsstand', 'Comparison'],
   compare: ['Messstände vergleichen', 'Compare reading snapshots'],
   profile: ['Verbindungsprofil', 'Connection profile'],
-  mode: ['Betriebsart', 'Operating mode'],
+  internalSimulator: ['interner {model} Simulator', 'Internal {model} simulator'],
   demo: ['Simulator', 'Simulator'],
   host: ['Proxy-Host', 'Proxy host'],
   port: ['TCP-Port', 'TCP port'],
@@ -507,6 +507,7 @@ function translate() {
   all('[data-t]').forEach(item => {
     item.textContent = t(item.dataset.t);
   });
+  updateSimulatorLabel();
   byId('windows').setAttribute('aria-label', t('range'));
   byId('chart').setAttribute('aria-label', t('history'));
   sendToWindow('language');
@@ -677,9 +678,17 @@ function renderDeviceValues() {
   updateCount();
 }
 
+function updateSimulatorLabel() {
+  const model = byId('controller').selectedOptions[0]?.dataset.model;
+  const label = model ? t('internalSimulator').replace('{model}', model) : t('demo');
+  const option = byId('simulatorMode');
+  if (option.textContent !== label) option.textContent = label;
+}
+
 function syncProfileForm() {
   byId('mode').value = state.mode;
   byId('controller').value = state.profile.controller;
+  updateSimulatorLabel();
   for (const k of ['host', 'port', 'unit', 'timeout']) byId(k).value = state.profile[k] ?? '';
   byId('pollSeconds').value = state.pollSeconds;
   toggleProxyFields();
@@ -1757,6 +1766,10 @@ for (const id of ['setA', 'setB']) byId(id).onchange = () => {
 byId('mode').onchange = () => {
   profileDirty = true;
   toggleProxyFields();
+};
+byId('controller').onchange = () => {
+  profileDirty = true;
+  updateSimulatorLabel();
 };
 byId('profileForm').oninput = () => {
   profileDirty = true;

@@ -78,8 +78,14 @@
     <section id="connection" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="connection"></h1></div></div>
       <div class="panel connectPanel"><div class="panelhead"><h2 data-t="profile"></h2></div><form id="profileForm"><div class="formgrid">
-        <label><span data-t="controllerProfile"></span><select id="controller"><option value="5573-1-311">5573-1 · FW 3.11</option><option value="5573-214">5573 · FW 2.14</option></select></label>
-        <label><span data-t="mode"></span><select id="mode"><option value="demo" data-t="demo"></option><option value="proxy">Modbus TCP · Proxy</option></select></label>
+        <label><span data-t="controllerProfile"></span><select id="controller">
+          <option value="5573-1-311" data-model="5573-1">5573-1 · FW 3.11</option>
+          <option value="5573-214" data-model="5573">5573 · FW 2.14</option>
+        </select></label>
+        <label><span data-t="connection"></span><select id="mode">
+          <option id="simulatorMode" value="demo"></option>
+          <option value="proxy">Modbus TCP - Proxy</option>
+        </select></label>
         <label><span data-t="host"></span><input id="host" autocomplete="off"></label>
         <label><span data-t="port"></span><input id="port" type="number" min="1" max="65535" step="1"></label>
         <label><span data-t="unitId"></span><input id="unit" type="number" min="1" max="247" step="1"></label>

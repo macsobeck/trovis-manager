@@ -272,7 +272,14 @@ async function main() {
 
     await page.locator("[data-nav=connection]").click();
     assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
+    const simulatorOption = page.locator("#simulatorMode");
+    assert.equal(await simulatorOption.textContent(), "interner 5573-1 Simulator");
     await page.locator("#controller").selectOption("5573-214");
+    assert.equal(await simulatorOption.textContent(), "interner 5573 Simulator");
+    assert.equal((await state()).controller.model, "5573-1");
+    await page.locator("#language").selectOption("en");
+    assert.equal(await simulatorOption.textContent(), "Internal 5573 simulator");
+    await page.locator("#language").selectOption("de");
     await page.locator("#pollSeconds").fill("0");
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
     await page.waitForFunction(() => document.querySelector("#brandModel").textContent === "5573");
@@ -286,6 +293,8 @@ async function main() {
     await page.locator("#saveDeviceSelection").click();
     await page.locator("#devicePickerDialog").waitFor({state:"hidden"});
     await page.reload();
+    await page.waitForFunction(() => document.getElementById("controller").value === "5573-214");
+    assert.equal(await simulatorOption.textContent(), "interner 5573 Simulator");
     const quickMode = page.locator('#readings [data-id="rk1.operating-mode"] button');
     await quickMode.click();
     assert.deepEqual(await page.locator("#deviceEditField select option").evaluateAll(options =>
