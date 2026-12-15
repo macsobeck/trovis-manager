@@ -955,3 +955,80 @@ dialog::backdrop {
 .native-row summary {
   cursor: pointer;
 }
+
+.device-options {
+  max-height: min(45vh, 360px);
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+}
+
+.device-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px 4px;
+}
+
+.device-option + .device-option {
+  border-top: 1px solid var(--line);
+}
+
+.device-option small {
+  color: var(--muted);
+}
+
+.stacked-field {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+}
+
+.stacked-field input,
+.stacked-field select {
+  width: 100%;
+}
+
+.metric .device-edit {
+  width: fit-content;
+  margin-top: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.readinglist .device-edit {
+  grid-column: 1 / -1;
+}
+
+#devicePickerDialog,
+#calendarDialog {
+  width: min(620px, calc(100% - 32px));
+}
+
+.calendar-entry {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.calendar-entry .stacked-field {
+  flex: 1 1 95px;
+  margin: 0;
+}
+
+.calendar-circuits {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: 6px 12px;
+}
+
+.calendar-circuits label {
+  white-space: nowrap;
+  font-size: 13px;
+}

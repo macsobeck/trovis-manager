@@ -9,6 +9,15 @@ def numeric(value):
     return type(value) in (float, int) and math.isfinite(value)
 
 
+def valid_month_day(raw):
+    day, month = divmod(raw, 100)
+    try:
+        date(2000, month, day)
+    except ValueError:
+        return False
+    return True
+
+
 def decode(point, raw):
     if raw in point.get("invalidRaw", []):
         return None
@@ -29,12 +38,12 @@ def encode(point, value):
     if raw != raw.to_integral_value():
         raise ValueError("INVALID_PRECISION")
     raw = int(raw)
-    if point.get("format") == "date-ddmm":
-        day, month = divmod(raw, 100)
-        try:
-            date(2000, month, day)
-        except ValueError:
-            raise ValueError("INVALID_DATE") from None
+    if point.get("format") == "date-ddmm" and not valid_month_day(raw):
+        raise ValueError("INVALID_DATE")
+    if point.get("format") == "time-hhmm" and raw % 100 not in (0, 15, 30, 45):
+        raise ValueError("INVALID_TIME")
+    if "choices" in point and raw not in (option[0] for option in point["choices"]):
+        raise ValueError("VALUE_OUT_OF_RANGE")
     if point["kind"] == "coil" and raw not in (0, 1):
         raise ValueError("INVALID_COIL")
     lo, hi = (-32768, 32767) if point.get("signed") else (0, 65535)

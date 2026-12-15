@@ -83,9 +83,9 @@ async function main() {
     await backup.saveAs(backupPath);
     await page.locator("[data-nav=parameters]").click();
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
-    assert.equal(parameters.done, 385);
+    assert.equal(parameters.done, 387);
     const extras = await get("/api/state?parameters=1");
-    assert.equal(extras.parameterPoints.filter(p => p.write).length, 198);
+    assert.equal(extras.parameterPoints.filter(p => p.write).length, 205);
     assert.deepEqual(await page.locator('#params > details').evaluateAll(rows => rows.map(row => row.dataset.group)),
       ['configuration','parameters','programs','sensors','identification','roomDisplay','logging']);
     assert.deepEqual(await page.locator('#params [data-group="programs"] > .parameter-branches > details')
@@ -106,7 +106,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.1 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.2 · Design by macsobeck");
     await page.locator("#deviceValues summary").click();
     await page.locator("#parameterDeviceValues .paramrow").first().waitFor();
     await page.locator("#deviceValues summary").click();
@@ -230,6 +230,60 @@ async function main() {
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
     await page.waitForFunction(() => document.querySelector("#brandModel").textContent === "5573");
     assert.equal((await state()).controller.firmware, "2.14");
+    await page.locator("[data-nav=parameters]").click();
+    await finished(await submit("#readParameters", "/api/parameters/read"));
+    await page.locator("#deviceValues").evaluate(panel => { panel.open = true; });
+    await page.locator("#deviceValues .device-picker").click();
+    await page.locator("#deviceFilter").fill("Betriebsmodus");
+    await page.locator('#deviceOptions input[value="rk1.operating-mode"]').check();
+    await page.locator("#saveDeviceSelection").click();
+    await page.locator("#devicePickerDialog").waitFor({state:"hidden"});
+    await page.reload();
+    await page.locator("#deviceValues").evaluate(panel => { panel.open = true; });
+    const quickMode = page.locator('#parameterDeviceValues [data-id="rk1.operating-mode"] button');
+    await quickMode.click();
+    assert.deepEqual(await page.locator("#deviceEditField select option").evaluateAll(options =>
+      options.slice(1).map(o => o.textContent)), ["Auto", "Standby", "Day", "Night"]);
+    await page.locator("#deviceEditField select").selectOption("4");
+    await page.locator("#deviceEditForm button[type=submit]").click();
+    const mode = await finished(await submit("#send", "/api/write"));
+    assert.deepEqual(mode.results.map(item => [item.id, item.value]), [["rk1.operating-mode", 4]]);
+
+    await page.locator("#reviewPanel").waitFor({state: "hidden"});
+    for (const id of ["parameters", "across", "vacation"]) {
+      const group = page.locator('#params [data-group="' + id + '"]');
+      if (!(await group.evaluate(details => details.open))) {
+        await group.locator(":scope > summary").click();
+      }
+    }
+    await page.locator('#params [data-id="calendar.vacations"] button').click();
+    await page.locator("#addCalendarEntry").click();
+    await page.locator(".calendar-date").nth(0).fill("28.12.");
+    await page.locator(".calendar-date").nth(1).fill("05.01.");
+    await page.locator(".calendar-circuits input[value='1']").check();
+    await page.locator(".calendar-circuits input[value='8']").check();
+    if (process.env.FEATURE_SCREENSHOT) {
+      await page.screenshot({path: process.env.FEATURE_SCREENSHOT});
+    }
+    await page.locator("#calendarForm button[type=submit]").click();
+    await page.locator("#review").click();
+    assert.ok((await page.locator("#reviewRows").innerText()).includes("28.12.–05.01."));
+    const holiday = await finished(await submit("#send", "/api/write"));
+    assert.equal(holiday.done, 30);
+
+    await page.locator("[data-nav=connection]").click();
+    await page.locator("#changeStation").click();
+    await page.locator("#stationUnit").fill("13");
+    await finished(await submit("#confirmStation", "/api/station/adopt"));
+    await page.locator("#stationDialog").waitFor({state:"hidden"});
+    await page.waitForFunction(() => document.querySelector("#unit").value === "13");
+    await page.locator("#restartController").click();
+    await page.locator("#cancelRestartController").click();
+    assert.equal((await state()).jobs.filter(j => j.type === "controller-restart").length, 0);
+    await page.locator("#restartController").click();
+    await finished(await submit("#confirmRestartController", "/api/controller/restart"));
+    await page.locator("#restartControllerDialog").waitFor({state:"hidden"});
+    assert.equal((await state()).profile.unit, 13);
     await page.locator("#quit").click();
     await page.locator("#cancelClose").click();
     await page.locator("#quit").click();
@@ -246,7 +300,8 @@ async function main() {
       write: [before, target], backupDownloadAfterReload:true, restore:[target,before],
       reload: true, languages: ["de","en"], mobileWidth: 390, chartColors: swatches.length,
       reset: ["history", "all"], firmware: ["3.11", "2.14"], closeChoices: true,
-      stickyMenu:true, columns:[2,1], parameterWrite:true, clearJobList:true }));
+      stickyMenu:true, columns:[2,1], parameterWrite:true, clearJobList:true, deviceSelection:true,
+      deviceEditor:true, calendar:true, stationAdoption:true, controllerRestart:true }));
   } finally {
     try { if (browser) await browser.close(); } finally {
       child.kill();

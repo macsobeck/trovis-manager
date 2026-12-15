@@ -8,6 +8,8 @@ import struct
 import threading
 import time
 
+from controllers import RESTART_ARM, RESTART_COMMAND, SPECIAL_FUNCTIONS, STATION_ADDRESS
+
 
 def _read_exact(sock, length):
     buffer = bytearray()
@@ -72,7 +74,7 @@ class _Handler(socketserver.BaseRequestHandler):
                     fault = sim._take_fault(pdu[0])
                     if fault == "disconnect":
                         return
-                    if unit != sim.unit:
+                    if unit != sim.unit or time.monotonic() < sim._boot_until:
                         reply = bytes((pdu[0] | 0x80, 11))
                     else:
                         reply = sim._respond(pdu)
@@ -110,7 +112,11 @@ class Simulator:
     def __init__(self, profile, unit=1, delay=1.0):
         self.unit, self.delay = unit, delay
         self.port = None
-        self.requests = self.writes = self.connections = 0
+        self.requests = self.writes = self.connections = self.restarts = 0
+        self._boot_until = 0
+        self._restart_armed = False
+        self._mode_commands = {}
+        self._mode_owners = {}
         self._data = {"holding": {}, "coil": {}}
         self._writable = set()
         self._moving = {}
@@ -118,6 +124,13 @@ class Simulator:
         for point in profile["points"]:
             key = point["kind"], point["address"]
             self._data[key[0]][key[1]] = _seed(point)
+            if "ownership" in point:
+                command, owner = point["command"], point["ownership"]
+                self._mode_commands[command] = (key[1], owner)
+                self._mode_owners[owner] = key[1]
+                self._data["holding"][command] = 1
+                self._data["coil"][owner] = 1
+                self._writable.update({("holding", command), ("coil", owner)})
             if point["write"]:
                 self._writable.add(key)
             elif (
@@ -134,6 +147,10 @@ class Simulator:
             )
             self._moving.pop(("holding", address), None)
             self._writable.discard(("holding", address))
+        if STATION_ADDRESS in self._data["holding"]:
+            self._data["holding"][STATION_ADDRESS] = unit
+            self._data["holding"][SPECIAL_FUNCTIONS] = 0
+            self._writable.add(("holding", SPECIAL_FUNCTIONS))
         self._lock = threading.Lock()
         self._faults = collections.deque()
         self._closed = threading.Event()
@@ -169,6 +186,11 @@ class Simulator:
         self._server.server_close()
         self._thread.join()
         self._server = None
+
+    def change_unit(self, unit):
+        with self._lock:
+            self.unit = unit
+            self._data["holding"][STATION_ADDRESS] = unit
 
     def fault_next(self, name):
         if name not in (
@@ -230,6 +252,23 @@ class Simulator:
                 return bytes((fc | 0x80, 2))
             if fc == 5 and operand not in (0, 0xFF00):
                 return bytes((fc | 0x80, 3))
+            if fc == 6 and address == SPECIAL_FUNCTIONS:
+                if operand == RESTART_ARM:
+                    self._restart_armed = True
+                elif operand == RESTART_COMMAND and self._restart_armed:
+                    self._restart_armed = False
+                    self.restarts += 1
+                    self._boot_until = time.monotonic() + 0.9
+                else:
+                    return bytes((0x86, 3))
+            if fc == 6 and address in self._mode_commands:
+                if operand not in (2, 4, 5):
+                    return bytes((0x86, 3))
+                effective, owner = self._mode_commands[address]
+                self._data["holding"][effective] = operand
+                self._data["coil"][owner] = 0
+            if fc == 5 and address in self._mode_owners and operand:
+                self._data["holding"][self._mode_owners[address]] = 1
             self._data[kind][address] = int(operand > 0) if fc == 5 else operand
             self.writes += 1
             return pdu

@@ -31,7 +31,50 @@ const dictionaries = {
   noSchedulePeriods: ['Keine Nutzungszeiten', 'No periods'],
   emptyCalendar: ['Kein Datum', 'No date'],
   calendarInactive: ['Deaktiviert', 'Disabled'],
-  calendarWords: ['Die gelesenen Datumsregister werden als Rohwerte angezeigt.', 'Dates are shown as the values read from the registers.'],
+  chooseDeviceValues: ['Gerätewerte auswählen', 'Choose device readings'],
+  filterDeviceValues: ['Werte filtern', 'Filter readings'],
+  defaultDeviceValues: ['Standardauswahl', 'Default selection'],
+  save: ['Speichern', 'Save'],
+  selectedReadings: ['ausgewählt', 'selected'],
+  noDeviceSelection: ['Keine Gerätewerte ausgewählt.', 'No device readings selected.'],
+  readValueFirst: ['Wert zuerst auslesen', 'Read the value first'],
+  INVALID_DEVICE_VALUES: ['Diese Gerätewerte sind im Profil nicht verfügbar.', 'These readings are unavailable for this profile.'],
+  controlModeInfo: ['Auto übergibt die Betriebsart an den Regler. Für eine Vorgabe muss der Regler auf Automatik stehen.', 'Auto returns control to the controller. Set the controller to automatic to use a remote override.'],
+  calendarHolidayIntro: ['Bis zu 20 Feiertage (Tag und Monat). Dafür gilt das Sonntagsprogramm.', 'Up to 20 dates (day and month). The Sunday program applies on public holidays.'],
+  calendarVacationIntro: ['Bis zu zehn Ferienzeiträume mit Beginn, Ende und mindestens einem Regelkreis.', 'Up to ten vacation periods with a start, an end and at least one circuit.'],
+  calendarDate: ['Datum (TT.MM.)', 'Date (DD.MM.)'],
+  addCalendarEntry: ['Eintrag hinzufügen', 'Add entry'],
+  removeCalendarEntry: ['Entfernen', 'Remove'],
+  vacationHeating: ['Heizung Rk1', 'Heating Rk1'],
+  vacationDhw: ['Trinkwasser', 'Hot water'],
+  INVALID_CALENDAR: ['Prüfe Datum und Regelkreiszuordnung der Kalendereinträge.', 'Check the dates and circuit assignments of your calendar entries.'],
+  INVALID_TIME: ['Bitte eine Uhrzeit im 15-Minuten-Raster wählen.', 'Choose a time in 15-minute increments.'],
+  controllerActions: ['Regler', 'Controller'],
+  changeStation: ['Stationsadresse ändern', 'Change station address'],
+  newStation: ['Neue Stationsadresse', 'New station address'],
+  currentStation: ['Stationsadresse am Regler', 'Controller station address'],
+  stationPreparing: ['Aktuelle Stationsadresse wird geprüft …', 'Checking the current station address …'],
+  stationVerifying: ['Neue Adresse wird geprüft …', 'Checking the new address …'],
+  stationIntro: ['Stelle die neue Adresse am Regler unter PA6 → P01 ein. Falls der Proxy eine feste Regleradresse verwendet, passe sie dort ebenfalls an.', 'Set the new address on the controller under PA6 → P01. If the proxy uses a fixed controller address, update it there too.'],
+  stationDemo: ['Der Simulator übernimmt die neue Adresse beim Prüfen.', 'The simulator changes its address during verification.'],
+  confirmStation: ['Adresse prüfen und übernehmen', 'Verify and apply address'],
+  stationApplied: ['Stationsadresse im Verbindungsprofil übernommen.', 'Station address applied to the connection profile.'],
+  'station-prepare': ['Stationsadresse erfassen', 'Read station address'],
+  'station-adopt': ['Stationsadresse übernehmen', 'Apply station address'],
+  STATION_PREPARATION_REQUIRED: ['Lies zuerst die aktuelle Regleradresse über diesen Dialog.', 'Read the current controller address in this dialog first.'],
+  STATION_ADDRESS_MISMATCH: ['Der Regler meldet eine andere Stationsadresse.', 'The controller reports a different station address.'],
+  STATION_DEVICE_MISMATCH: ['Es antwortet ein anderer Regler.', 'A different controller responded.'],
+  INVALID_UNIT: ['Die Stationsadresse muss zwischen 1 und 247 liegen.', 'The station address must be between 1 and 247.'],
+  restartController: ['Regler neu starten', 'Restart controller'],
+  restartControllerTitle: ['Regler neu starten?', 'Restart controller?'],
+  restartControllerIntro: ['Der Regler setzt seine Regelung während des Neustarts kurz aus.', 'The controller briefly interrupts regulation during the restart.'],
+  restartPending: ['Neustart läuft. Die Verbindung zum Regler wird geprüft …', 'Restart in progress. Checking the controller connection …'],
+  restartComplete: ['Neustart bestätigt. Der Regler ist wieder erreichbar.', 'Restart acknowledged. The controller is reachable again.'],
+  'controller-restart': ['Reglerneustart', 'Controller restart'],
+  RESTART_ACK_UNKNOWN: ['Der Regler ist erreichbar. Die Bestätigung des Neustartbefehls fehlt.', 'The controller is reachable. Acknowledgment of the restart command is missing.'],
+  RESTART_UNREACHABLE: ['Der Regler antwortet nach dem Neustartauftrag noch nicht.', 'The controller has yet to respond after the restart request.'],
+  CONTROLLER_RESTART_CONFIRMATION: ['Bitte den Reglerneustart bestätigen.', 'Confirm the controller restart.'],
+  deviceJobPending: ['Der Auftrag läuft. Der Status steht unter Geräteaufträge.', 'The request is still running. See Device jobs for the status.'],
   roomDisplayInfo: ['Die Zuordnung der Anzeigeplätze erfolgt in TROVIS‑VIEW.', 'Configure display slots in TROVIS-VIEW.'],
   linkRestriction: ['Änderung über TROVIS‑VIEW', 'Change via TROVIS-VIEW'],
   onlyWritable: ['Nur schreibbare Parameter', 'Writable parameters only'],
@@ -305,7 +348,12 @@ const el = (tag, cls, value) => {
 };
 const label = p => p?.[language] || p?.id || '—';
 const point = id => state?.points?.find(p => p.id === id);
-const parameterPoint = id => state?.parameterPoints?.find(p => p.id === id);
+const devicePoint = id => state?.devicePoints?.find(p => p.id === id);
+const parameterPoint = id => state?.parameterPoints?.find(p => p.id === id) || devicePoint(id);
+const complexPoint = p => ['schedule', 'holiday', 'vacation'].includes(p.kind);
+const requestId = () => Array.from(
+  crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')
+).join('');
 const fmt = value => new Intl.NumberFormat(language, {
   maximumFractionDigits: 4
 }).format(value);
@@ -327,15 +375,19 @@ function display(p, v, unit = true) {
   if (p?.kind === 'schedule' && Array.isArray(v)) {
     return dayIntervals(v).map(([start, end]) => `${clockTime(start)}–${clockTime(end)}`).join(' · ') || t('noSchedulePeriods');
   }
+  if (p && ['holiday', 'vacation'].includes(p.kind) && Array.isArray(v)) {
+    const rows = calendarRows(p.kind, v);
+    return rows.map(([first, last, circuits]) => rowDate(first) +
+      (last ? '–' + rowDate(last) + ' · ' + circuitLabels(circuits) : '')).join(' · ') || t('emptyCalendar');
+  }
   if (v === undefined || !Number.isFinite(Number(v))) return '—';
   if (p?.format === 'calendar-word') {
     if (v === 0) return t('emptyCalendar');
     if (v === 9999) return t('calendarInactive');
+    return rowDate(v);
   }
-  if (p?.format === 'circuit-mask') {
-    if (v === 0) return t('calendarInactive');
-    if (v <= 15) return ['RK1', 'RK2', 'RK3', 'TWW'].filter((_, bit) => v & (1 << bit)).join(', ');
-  }
+  if (p?.format === 'circuit-mask') return v ? circuitLabels(v) : t('calendarInactive');
+  if (p?.format === 'time-hhmm') return String(Math.floor(v / 100)).padStart(2, '0') + ':' + String(v % 100).padStart(2, '0');
   if (p?.format === 'firmware') return Number(v).toFixed(2);
   if (p?.format === 'system') return Number(v).toFixed(1);
   if (p?.format === 'date-ddmm') {
@@ -450,7 +502,9 @@ function presentState(s) {
   }
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
   if (profileKey && (changedConnection || reset)) {
-    if (byId('scheduleDialog').open) byId('scheduleDialog').close();
+    for (const id of ['scheduleDialog', 'calendarDialog', 'deviceEditDialog', 'devicePickerDialog']) {
+      if (byId(id).open) byId(id).close();
+    }
     drafts.clear();
     cancelReview();
     compareData = null;
@@ -499,7 +553,7 @@ async function refresh() {
     if (state) {
       state.connected = false;
       renderStatus();
-      renderMetrics();
+      renderDeviceValues();
       if (page === 'parameters') renderParams();
     }
   } finally {
@@ -514,8 +568,15 @@ function renderState() {
   for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} / ${t('systemLabel')} ${system}`;
   byId('resetData').disabled = false;
   renderStatus();
-  renderMetrics();
+  renderDeviceValues();
   if (page === 'parameters') renderParams();
+  const address = byId('connectionStation');
+  address.hidden = state.stationAddress == null;
+  address.textContent = t('currentStation') + ' · ' + (state.stationAddress ?? '—');
+  const controllerBusy = state.jobs.some(activeJob);
+  byId('changeStation').disabled = controllerBusy;
+  byId('restartController').disabled = controllerBusy;
+  all('.device-picker').forEach(button => { button.disabled = false; });
   renderJobs();
   renderSnapshots();
   if (page === 'records') updateConfigFiles();
@@ -548,22 +609,43 @@ function series() {
   return telemetry().filter(heatPoint);
 }
 
-function renderMetrics() {
-  const points = telemetry();
-  const cards = points.map((p, i) => {
-    const row = state.values[p.id],
-      card = el('article', i < 4 ? 'metric mainmetric' : 'metric secondary');
-    card.style.setProperty('--tone', seriesStyle[p.id]?.color || '#647971');
-    card.append(el('h3', '', label(p)));
-    const number = el('div', 'number', display(p, row?.v, false) + ' ');
-    if (row?.v === null) number.classList.add('notAvailable');
-    if (p.unit && row?.v != null) number.append(el('small', '', p.unit));
-    card.append(number, el('div', 'sub', ageTag(row)));
-    return card;
-  });
-  byId('metrics').replaceChildren(...(cards.length ? cards.slice(0, 4) : [el('p', 'muted', t('noMetrics'))]));
-  byId('readings').replaceChildren(...cards.slice(4));
-  byId('otherValues').hidden = cards.length <= 4;
+let deviceRenderKey = '';
+
+function renderDeviceValues() {
+  const order = new Map(measureOrder.map((id, rank) => [id, rank]));
+  const points = (state.devicePoints || []).slice().sort((a, b) =>
+    (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+  const signature = JSON.stringify([language, profileKey, points.map(p => p.id)]);
+  if (signature !== deviceRenderKey) {
+    const cards = points.map((p, index) => {
+      const card = el('article', index < 4 ? 'metric mainmetric' : 'metric secondary');
+      card.dataset.id = p.id;
+      card.style.setProperty('--tone', seriesStyle[p.id]?.color || '#647971');
+      card.append(el('h3', '', label(p)), el('div', 'number'), el('div', 'sub'));
+      if (p.write || p.action) card.append(deviceEditButton(p));
+      return card;
+    });
+    byId('metrics').replaceChildren(...(cards.length ? cards.slice(0, 4) :
+      [el('p', 'muted', t('noDeviceSelection'))]));
+    byId('readings').replaceChildren(...cards.slice(4));
+    byId('parameterDeviceValues').replaceChildren(...(points.length ?
+      points.map(p => parameterRow(p, p.write || p.action, true)) :
+      [el('p', 'muted', t('noDeviceSelection'))]));
+    deviceRenderKey = signature;
+  }
+  for (const card of all('#metrics .metric, #readings .metric')) {
+    const p = devicePoint(card.dataset.id), reading = state.values[p.id];
+    const value = card.querySelector('.number');
+    value.textContent = display(p, reading?.v, false);
+    value.classList.toggle('notAvailable', reading?.v === null);
+    if (p.unit && reading?.v != null) value.append(' ', el('small', '', p.unit));
+    card.querySelector('.sub').textContent = ageTag(reading);
+    setEditorState(card.querySelector('button'), p, reading);
+  }
+  for (const row of all('#parameterDeviceValues .paramrow')) {
+    showParameterValue(row, devicePoint(row.dataset.id), state.values[row.dataset.id]);
+  }
+  updateCount();
 }
 
 function syncProfileForm() {
@@ -784,7 +866,7 @@ const parameterTree = [
   ]},
   {id:'parameters', children:[
     {id:'rk1'}, {id:'dhw'}, {id:'across', children:[
-      {id:'holiday', note:'calendarWords'}, {id:'vacation', note:'calendarWords'}
+      {id:'holiday'}, {id:'vacation'}
     ]}, {id:'communication'}
   ]},
   {id:'programs', children:[
@@ -815,21 +897,20 @@ function clockTime(minutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-function parameterEditor(p) {
-  if (p.kind === 'schedule') {
-    const button = el('button', 'edit-schedule', t('editSchedule'));
-    button.type = 'button';
-    button.onclick = () => openScheduleEditor(p);
-    button.setAttribute('aria-label', `${label(p)} · ${t('editSchedule')}`);
-    return button;
-  }
+function deviceEditButton(p) {
+  const button = el('button', 'device-edit', t('editSchedule'));
+  button.type = 'button';
+  button.setAttribute('aria-label', label(p) + ' · ' + t('editSchedule'));
+  button.onclick = () => p.action === 'station' ? openStationEditor() : openDeviceEditor(p);
+  return button;
+}
+
+function scalarInput(p) {
   const options = parameterChoices(p) || (boolPoint(p) ? [[0, t('off'), t('off')], [1, t('on'), t('on')]] : null);
   const input = el(options ? 'select' : 'input');
   if (options) {
-    for (const entry of [['', '—', '—'], ...options]) {
-      const [val, de, en] = entry;
-      const name = language === 'en' ? en : de;
-      const option = el('option', '', name);
+    for (const [val, de, en] of [['', '—', '—'], ...options]) {
+      const option = el('option', '', language === 'en' ? en : de);
       option.value = val;
       input.append(option);
     }
@@ -837,6 +918,11 @@ function parameterEditor(p) {
     input.type = 'text';
     input.pattern = '[0-9]{1,2}\\.[0-9]{1,2}\\.?';
     input.placeholder = language === 'de' ? 'TT.MM.' : 'DD.MM.';
+  } else if (p.format === 'time-hhmm') {
+    input.type = 'time';
+    input.min = '00:00';
+    input.max = '23:45';
+    input.step = '900';
   } else {
     input.type = 'number';
     input.inputMode = 'decimal';
@@ -846,12 +932,33 @@ function parameterEditor(p) {
     input.placeholder = '—';
     input.autocomplete = 'off';
   }
+  input.setAttribute('aria-label', label(p) + ' · ' + t('newValue'));
+  return input;
+}
+
+function valueFromInput(p, text) {
+  if (p.format === 'date-ddmm') return parseCalendarDate(text);
+  if (p.format === 'time-hhmm') {
+    const [hour, minute] = text.split(':').map(Number);
+    return [0, 15, 30, 45].includes(minute) ? hour * 100 + minute : NaN;
+  }
+  return Number(text);
+}
+
+function parameterEditor(p) {
+  if (complexPoint(p)) {
+    const button = el('button', 'edit-schedule', t('editSchedule'));
+    button.type = 'button';
+    button.onclick = () => p.kind === 'schedule' ? openScheduleEditor(p) : openCalendar(p);
+    button.setAttribute('aria-label', label(p) + ' · ' + t('editSchedule'));
+    return button;
+  }
+  const input = scalarInput(p);
   input.dataset.id = p.id;
-  input.setAttribute('aria-label', `${label(p)} · ${t('newValue')}`);
   input.value = drafts.get(p.id)?.text || '';
-  input.addEventListener(options ? 'change' : 'input', () => {
+  input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
     cancelReview();
-    const old = drafts.get(p.id)?.old ?? state.parameterValues[p.id]?.v;
+    const old = drafts.get(p.id)?.old ?? state.parameterValues?.[p.id]?.v ?? state.values[p.id]?.v;
     if (!input.value && !input.validity.badInput) drafts.delete(p.id);
     else drafts.set(p.id, {old, text: input.value, invalid: !input.validity.valid});
     updateCount();
@@ -859,26 +966,33 @@ function parameterEditor(p) {
   return input;
 }
 
-function parameterRow(p, editable) {
+function parameterRow(p, editable, inDeviceList = false) {
   const row = el('div', editable ? 'paramrow' : 'paramrow readonly');
   if (editable && parameterChoices(p)) row.classList.add('with-choices');
-  if (p.kind === 'schedule') row.classList.add('schedule-row');
+  if (complexPoint(p)) row.classList.add('schedule-row');
   row.dataset.id = p.id;
   const name = el('div', 'paramname', label(p));
-  const reference = p.reference || (p.address == null ? '' : `${p.kind === 'holding' ? 'HR' : 'Coil'} · PDU ${p.address}`);
+  const reference = p.reference || (p.address == null ? '' :
+    (p.kind === 'holding' ? 'HR' : 'Coil') + ' · PDU ' + p.address);
   if (reference) name.append(el('small', 'meta', reference));
-  if (p.writeRestriction === 'connection') name.append(el('small', 'meta', t('linkRestriction')));
+  if (p.writeRestriction === 'connection' && !p.action) name.append(el('small', 'meta', t('linkRestriction')));
+  if (p.format === 'operating-mode' && !inDeviceList) name.append(el('small', 'meta', t('controlModeInfo')));
   row.append(name, el('div', 'paramvalue'));
-  if (editable) row.append(parameterEditor(p));
+  if (editable) row.append(inDeviceList || p.action ? deviceEditButton(p) : parameterEditor(p));
   return row;
+}
+
+function setEditorState(editor, p, current) {
+  if (!editor) return;
+  editor.disabled = sending || (!p.action && current?.v == null);
+  editor.title = editor.disabled && !sending ? t('readValueFirst') : '';
 }
 
 function showParameterValue(row, p, current) {
   const value = row.querySelector('.paramvalue');
   value.textContent = display(p, current?.v);
   value.title = ageTag(current);
-  const editor = row.querySelector('input, select, button');
-  if (editor) editor.disabled = current?.v == null || sending;
+  setEditorState(row.querySelector('input, select, button'), p, current);
 }
 
 function parameterSection(node, groups, onlyWritable, root = false) {
@@ -888,12 +1002,14 @@ function parameterSection(node, groups, onlyWritable, root = false) {
   const section = el('details', root ? 'paramgroup root-group' : 'paramgroup');
   section.dataset.group = node.id;
   section.open = parameterGroupOpen.get(node.id) ?? ['configuration','parameters','programs','across'].includes(node.id);
-  section.ontoggle = () => parameterGroupOpen.set(node.id, section.open);
+  section.ontoggle = () => {
+    if (section.isConnected) parameterGroupOpen.set(node.id, section.open);
+  };
   section.append(el('summary', '', groupName(node.title || node.id)));
   if (node.note) section.append(el('p', 'parameter-note', t(node.note)));
   if (entries.length) {
     const grid = el('div', 'paramgrid');
-    grid.append(...entries.map(p => parameterRow(p, p.write)));
+    grid.append(...entries.map(p => parameterRow(p, Boolean(p.write || p.action))));
     section.append(grid);
   } else if (!children.length && !node.note) {
     section.append(el('p', 'parameter-note', t('noData')));
@@ -920,9 +1036,12 @@ function renderParams() {
     loaded ? '' : t('readParametersFirst');
   status.hidden = !status.textContent;
   if (signature !== paramKey) {
+    for (const group of all('#params details[data-group]')) {
+      parameterGroupOpen.set(group.dataset.group, group.open);
+    }
     const groups = new Map();
     for (const p of points.values()) {
-      if (onlyWritable && !p.write) continue;
+      if (onlyWritable && !(p.write || p.action)) continue;
       if (!groups.has(p.group)) groups.set(p.group, []);
       groups.get(p.group).push(p);
     }
@@ -931,14 +1050,12 @@ function renderParams() {
     const sections = parameterTree.map(node => parameterSection(node, groups, onlyWritable, true)).filter(Boolean);
     if (points.size && !sections.length) sections.push(el('p', 'muted', t('noWritable')));
     byId('params').replaceChildren(...sections);
-    byId('parameterDeviceValues').replaceChildren(...sensors.map(p => parameterRow(p, false)));
     paramKey = signature;
   }
   for (const row of all('#params .paramrow')) {
     const id = row.dataset.id;
     showParameterValue(row, points.get(id) || point(id), values[id] ?? state.values[id]);
   }
-  for (const row of all('#parameterDeviceValues .paramrow')) showParameterValue(row, point(row.dataset.id), state.values[row.dataset.id]);
   updateCount();
 }
 
@@ -947,15 +1064,11 @@ function changes() {
   for (const [id, draft] of drafts) {
     const p = parameterPoint(id);
     if (!p?.write) continue;
-    if (p.kind === 'schedule') {
+    if (complexPoint(p)) {
       result.push({id, old:draft.old, value:draft.value});
       continue;
     }
-    let value = Number(draft.text);
-    if (p.format === 'date-ddmm') {
-      const [day, month] = draft.text.split('.').map(Number);
-      value = day * 100 + month;
-    }
+    const value = valueFromInput(p, draft.text || '');
     if (draft.invalid || !draft.text || !Number.isFinite(value) || !Number.isFinite(draft.old)) throw Error(
       label(p) + ' · ' + t('fieldError'));
     if (value !== draft.old) result.push({
@@ -971,6 +1084,7 @@ function updateCount() {
   const count = drafts.size;
   byId('changeCount').textContent = count + ' ' + t('changes');
   byId('review').disabled = !count || sending;
+  all('.device-review').forEach(button => { button.disabled = !count || sending; });
 }
 
 function cancelReview() {
@@ -987,8 +1101,7 @@ function beginReview() {
       return;
     }
     reviewChanges = items;
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    writeToken = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+    writeToken = requestId();
     renderReview();
     byId('reviewPanel').scrollIntoView({
       block: 'center'
@@ -1014,7 +1127,8 @@ async function sendWrite() {
   sending = true;
   byId('send').disabled = true;
   byId('cancel').disabled = true;
-  renderParams();
+  renderDeviceValues();
+  if (page === 'parameters') renderParams();
   try {
     const job = await api('/api/write', {
       changes: reviewChanges,
@@ -1032,7 +1146,10 @@ async function sendWrite() {
     sending = false;
     byId('send').disabled = false;
     byId('cancel').disabled = false;
-    if (state) renderParams();
+    if (state) {
+      renderDeviceValues();
+      if (page === 'parameters') renderParams();
+    }
   }
 }
 async function readAll() {
@@ -1474,6 +1591,7 @@ byId('language').onchange = e => {
   translate();
 };
 all('.read').forEach(b => b.onclick = readAll);
+all('.device-review').forEach(b => b.onclick = beginReview);
 byId('readParameters').onclick = readParameters;
 all('[data-hours]').forEach(b => b.onclick = () => {
   hours = Number(b.dataset.hours);
@@ -1507,6 +1625,366 @@ function dialogError(id, message = '') {
   box.textContent = message;
   box.hidden = !message;
 }
+
+const devicePickerDialog = byId('devicePickerDialog');
+let picker;
+
+function renderDevicePicker() {
+  const filter = byId('deviceFilter').value.trim().toLocaleLowerCase(language);
+  const items = picker.options.filter(p =>
+    [label(p), p.reference, p.id].join(' ').toLocaleLowerCase(language).includes(filter));
+  byId('devicePickerCount').textContent = picker.selected.size + ' ' + t('selectedReadings');
+  byId('deviceOptions').replaceChildren(...(items.length ? items.map(p => {
+    const row = el('label', 'device-option');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.value = p.id;
+    box.checked = picker.selected.has(p.id);
+    row.append(box, el('span', '', label(p)));
+    if (p.reference) row.append(el('small', '', p.reference));
+    return row;
+  }) : [el('p', 'muted', t('noData'))]));
+}
+
+for (const button of all('.device-picker')) {
+  button.onclick = async () => {
+    const expected = configTarget();
+    button.disabled = true;
+    try {
+      const current = await api('/api/state?deviceOptions=1');
+      if (JSON.stringify(configTarget()) !== JSON.stringify(expected) ||
+          Object.keys(expected).some(key => current.profile[key] !== expected[key])) {
+        throw Error(t('PROFILE_CHANGED'));
+      }
+      picker = {
+        expected,
+        selected: new Set(current.devicePoints.map(p => p.id)),
+        defaults: current.defaultDevicePoints,
+        options: current.deviceOptions
+      };
+      byId('deviceFilter').value = '';
+      dialogError('devicePickerError');
+      renderDevicePicker();
+      devicePickerDialog.showModal();
+      byId('deviceFilter').focus();
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+byId('deviceFilter').oninput = renderDevicePicker;
+byId('deviceOptions').onchange = event => {
+  const option = event.target;
+  if (option.checked) picker.selected.add(option.value);
+  else picker.selected.delete(option.value);
+  byId('devicePickerCount').textContent = picker.selected.size + ' ' + t('selectedReadings');
+};
+byId('defaultDeviceSelection').onclick = () => {
+  picker.selected = new Set(picker.defaults);
+  renderDevicePicker();
+};
+byId('cancelDevicePicker').onclick = () => devicePickerDialog.close();
+byId('devicePickerForm').onsubmit = async event => {
+  event.preventDefault();
+  const button = byId('saveDeviceSelection');
+  button.disabled = true;
+  dialogError('devicePickerError');
+  try {
+    await api('/api/device-values', {points: [...picker.selected], expectedProfile: picker.expected});
+    devicePickerDialog.close();
+    await refresh();
+    await readAll();
+  } catch (error) {
+    dialogError('devicePickerError', error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+const deviceEditDialog = byId('deviceEditDialog');
+let deviceDraft;
+
+function openDeviceEditor(p) {
+  const current = state.values[p.id]?.v;
+  if (current == null) return;
+  const prior = drafts.get(p.id);
+  deviceDraft = {point: p, old: prior?.old ?? current};
+  byId('deviceEditTitle').textContent = label(p);
+  byId('deviceEditCurrent').textContent = t('current') + ' · ' + display(p, current);
+  dialogError('deviceEditError');
+  const field = el('label', 'stacked-field');
+  const input = scalarInput(p);
+  input.required = true;
+  input.value = prior?.text ?? (['date-ddmm', 'time-hhmm'].includes(p.format) ? display(p, current) : String(current));
+  field.append(el('span', '', t('newValue')), input);
+  const content = [field];
+  if (p.format === 'operating-mode') content.push(el('p', 'muted', t('controlModeInfo')));
+  byId('deviceEditField').replaceChildren(...content);
+  deviceEditDialog.showModal();
+  input.focus();
+}
+
+byId('cancelDeviceEdit').onclick = () => deviceEditDialog.close();
+byId('deviceEditForm').onsubmit = event => {
+  event.preventDefault();
+  const {point: p, old} = deviceDraft;
+  const input = byId('deviceEditField').querySelector('input, select');
+  const value = valueFromInput(p, input.value);
+  if (!input.validity.valid || !Number.isFinite(value)) {
+    dialogError('deviceEditError', t('fieldError'));
+    return;
+  }
+  cancelReview();
+  if (old === value) drafts.delete(p.id);
+  else drafts.set(p.id, {old, text: input.value});
+  deviceEditDialog.close();
+  paramKey = '';
+  if (page === 'parameters') renderParams();
+  updateCount();
+  beginReview();
+};
+
+const calendarDialog = byId('calendarDialog');
+const calendarCircuits = [[1, 'vacationHeating'], [2, 'RK2'], [4, 'RK3'], [8, 'vacationDhw']];
+let calendarDraft;
+
+function rowDate(value) {
+  return String(Math.floor(value / 100)).padStart(2, '0') + '.' + String(value % 100).padStart(2, '0') + '.';
+}
+
+function parseCalendarDate(text) {
+  const match = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(text.trim());
+  if (!match) return NaN;
+  const day = Number(match[1]), month = Number(match[2]);
+  const date = new Date(Date.UTC(2000, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? day * 100 + month : NaN;
+}
+
+function circuitLabels(mask) {
+  return calendarCircuits.filter(([bit]) => mask & bit).map(([, key]) => t(key)).join(', ');
+}
+
+function calendarRows(kind, words) {
+  const size = kind === 'holiday' ? 1 : 3;
+  const rows = [];
+  for (let i = 0; i < words.length; i += size) {
+    const row = words.slice(i, i + size);
+    if (row.includes(0)) break;
+    if (kind === 'holiday' && row[0] === 9999) continue;
+    rows.push(row);
+  }
+  return rows;
+}
+
+function appendCalendarRow([start, end, mask] = []) {
+  const holiday = calendarDraft.point.kind === 'holiday';
+  const entry = el('fieldset', 'calendar-entry');
+  const dates = holiday ? [['calendarDate', start]] : [['scheduleStart', start], ['scheduleEnd', end]];
+  for (const [key, word] of dates) {
+    const field = el('label', 'stacked-field');
+    const input = el('input');
+    input.type = 'text';
+    input.inputMode = 'text';
+    input.className = 'calendar-date';
+    input.placeholder = language === 'de' ? 'TT.MM.' : 'DD.MM.';
+    input.required = true;
+    if (word) input.value = rowDate(word);
+    field.append(el('span', '', t(key)), input);
+    entry.append(field);
+  }
+  if (!holiday) {
+    const circuits = el('div', 'calendar-circuits');
+    for (const [bit, key] of calendarCircuits) {
+      if ([2, 4].includes(bit) && !(mask & bit)) continue;
+      const label = el('label');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.value = bit;
+      box.checked = Boolean(mask & bit);
+      label.append(box, ' ', t(key));
+      circuits.append(label);
+    }
+    entry.append(circuits);
+  }
+  const remove = el('button', '', t('removeCalendarEntry'));
+  remove.type = 'button';
+  remove.onclick = () => {
+    entry.remove();
+    byId('addCalendarEntry').disabled = false;
+    byId('addCalendarEntry').focus();
+  };
+  entry.append(remove);
+  const list = byId('calendarEntries');
+  list.append(entry);
+  byId('addCalendarEntry').disabled = list.children.length >= (holiday ? 20 : 10);
+  return entry;
+}
+
+function openCalendar(p) {
+  const current = state.parameterValues?.[p.id]?.v;
+  if (!Array.isArray(current)) return;
+  const saved = drafts.get(p.id);
+  calendarDraft = {point: p, old: saved?.old ?? current};
+  byId('calendarTitle').textContent = label(p);
+  byId('calendarIntro').textContent = t(p.kind === 'holiday' ? 'calendarHolidayIntro' : 'calendarVacationIntro');
+  dialogError('calendarError');
+  byId('calendarEntries').replaceChildren();
+  byId('addCalendarEntry').disabled = false;
+  for (const row of calendarRows(p.kind, saved?.value ?? current)) appendCalendarRow(row);
+  calendarDialog.showModal();
+}
+
+byId('addCalendarEntry').onclick = () => appendCalendarRow().querySelector('input').focus();
+byId('cancelCalendar').onclick = () => calendarDialog.close();
+byId('calendarForm').onsubmit = event => {
+  event.preventDefault();
+  const {point: p, old} = calendarDraft;
+  const words = [];
+  for (const entry of all('#calendarEntries .calendar-entry')) {
+    const dates = [...entry.querySelectorAll('.calendar-date')].map(input => parseCalendarDate(input.value));
+    const mask = [...entry.querySelectorAll('input[type=checkbox]:checked')]
+      .reduce((bits, input) => bits | Number(input.value), 0);
+    if (dates.some(v => !Number.isFinite(v)) || (p.kind === 'vacation' && !mask)) {
+      dialogError('calendarError', t('INVALID_CALENDAR'));
+      return;
+    }
+    words.push(...dates);
+    if (p.kind === 'vacation') words.push(mask);
+  }
+  const value = [...words, ...Array(old.length - words.length).fill(0)];
+  cancelReview();
+  if (value.every((word, i) => word === old[i])) drafts.delete(p.id);
+  else drafts.set(p.id, {old, value});
+  updateCount();
+  calendarDialog.close();
+};
+
+async function runControllerAction(endpoint, body) {
+  const {id} = await api(endpoint, body);
+  const deadline = Date.now() + 70000;
+  for (;;) {
+    const job = await api('/api/jobs/' + encodeURIComponent(id));
+    if (!activeJob(job)) return job;
+    if (Date.now() >= deadline) throw Error(t('deviceJobPending'));
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+}
+
+const stationDialog = byId('stationDialog');
+let stationDraft;
+
+async function openStationEditor() {
+  if (!state || stationDialog.open) return;
+  const expectedProfile = configTarget();
+  stationDraft = {expectedProfile, busy: true};
+  const input = byId('stationUnit');
+  input.value = state.stationAddress ?? state.profile.unit;
+  input.disabled = true;
+  byId('confirmStation').disabled = true;
+  byId('stationIntro').textContent = t(state.mode === 'demo' ? 'stationDemo' : 'stationIntro');
+  byId('stationTarget').textContent = t('stationPreparing');
+  dialogError('stationError');
+  stationDialog.showModal();
+  const draft = stationDraft;
+  try {
+    const job = await runControllerAction('/api/station/prepare', {expectedProfile});
+    if (stationDraft !== draft || !stationDialog.open) return;
+    if (job.status !== 'done') throw Error(deviceError(job.error || 'requestError'));
+    draft.preparedJobId = job.id;
+    const value = job.results[0].value;
+    byId('stationTarget').textContent = t('currentStation') + ' · ' + value;
+    if (value >= 1 && value <= 247) input.value = value;
+    input.disabled = false;
+    byId('confirmStation').disabled = false;
+    input.focus();
+  } catch (error) {
+    if (stationDraft === draft && stationDialog.open) {
+      byId('stationTarget').textContent = '';
+      dialogError('stationError', error.message);
+    }
+  } finally {
+    draft.busy = false;
+  }
+}
+
+byId('changeStation').onclick = openStationEditor;
+byId('cancelStation').onclick = () => stationDialog.close();
+byId('stationForm').onsubmit = async event => {
+  event.preventDefault();
+  if (stationDraft.busy || !stationDraft.preparedJobId) return;
+  const {expectedProfile, preparedJobId} = stationDraft;
+  const input = byId('stationUnit');
+  const unit = Number(input.value);
+  const target = byId('stationTarget');
+  const previous = target.textContent;
+  stationDraft.busy = true;
+  byId('cancelStation').disabled = true;
+  byId('confirmStation').disabled = true;
+  input.disabled = true;
+  target.textContent = t('stationVerifying');
+  dialogError('stationError');
+  try {
+    const job = await runControllerAction('/api/station/adopt', {expectedProfile, preparedJobId, unit});
+    if (job.status !== 'done') throw Error(deviceError(job.error || 'requestError'));
+    profileDirty = false;
+    stationDialog.close();
+    await refresh();
+    notice(t('stationApplied'));
+  } catch (error) {
+    target.textContent = previous;
+    dialogError('stationError', error.message);
+  } finally {
+    stationDraft.busy = false;
+    byId('cancelStation').disabled = false;
+    input.disabled = false;
+    byId('confirmStation').disabled = false;
+  }
+};
+
+stationDialog.oncancel = event => {
+  if (byId('cancelStation').disabled) event.preventDefault();
+};
+
+const restartControllerDialog = byId('restartControllerDialog');
+let restartDraft;
+byId('restartController').onclick = () => {
+  restartDraft = {expectedProfile: configTarget(), requestId: requestId(), confirmed: true};
+  byId('restartTarget').textContent = targetName();
+  byId('restartStatus').hidden = true;
+  byId('confirmRestartController').disabled = false;
+  dialogError('restartControllerError');
+  restartControllerDialog.showModal();
+};
+byId('cancelRestartController').onclick = () => restartControllerDialog.close();
+byId('confirmRestartController').onclick = async () => {
+  const confirm = byId('confirmRestartController');
+  const cancel = byId('cancelRestartController');
+  const status = byId('restartStatus');
+  confirm.disabled = cancel.disabled = true;
+  status.textContent = t('restartPending');
+  status.hidden = false;
+  dialogError('restartControllerError');
+  let finished = false;
+  try {
+    const job = await runControllerAction('/api/controller/restart', restartDraft);
+    finished = true;
+    if (job.status !== 'done') throw Error(deviceError(job.error || 'requestError'));
+    restartControllerDialog.close();
+    await refresh();
+    notice(t('restartComplete'));
+  } catch (error) {
+    status.hidden = true;
+    dialogError('restartControllerError', error.message);
+  } finally {
+    cancel.disabled = false;
+    confirm.disabled = finished;
+  }
+};
+restartControllerDialog.oncancel = event => {
+  if (byId('cancelRestartController').disabled) event.preventDefault();
+};
 
 const scheduleDialog = byId('scheduleDialog');
 let scheduleDraft;

@@ -1,5 +1,12 @@
 # Testprotokoll
 
+## Release v0.9.2 · 15. Dezember 2026
+
+- Alle 39 Python-Tests bestanden. Dazu gehören die Proxy-Tests für Modbus TCP und RTU over TCP mit lokalen Simulatoren. Beide Firmwareprofile wurden mit Anzeigeauswahl, Auto/Standby/Day/Night, Kalenderbearbeitung, Desinfektionsparametern und Wiederherstellung geprüft.
+- Der Test zum Stationswechsel verwarf einen Regler mit abweichender Regler-ID. Nach der verifizierten Änderung blieben Messverlauf und Geräteauswahl verfügbar. Eine verlorene Neustartbestätigung führte zu einer erneuten Prüfung der Erreichbarkeit ohne erneuten Neustartauftrag.
+- Chrome, Firefox und Opera bestanden die vollständigen Browsertests. Die gepackte macOS-App startete auf arm64 und unter x86_64 via Rosetta. Vivaldi und System-WebKit prüften die Geräteauswahl und den Kalenderdialog. Die Signatur, das Finder-Icon und die Übereinstimmung der Programmdateien in den Paketen wurden geprüft.
+- Die Schreib- und Neustarttests verwendeten Simulatoren. Ein Start des Pakets unter Windows und ein Test der neuen Funktionen am physischen Regler stehen aus.
+
 ## Release v0.9.1 · 14. Dezember 2026
 
 - Alle 35 Python-Tests bestanden. Für FW 3.11 und FW 2.14 wurden CO1‑F01, CO1‑F02 und CO1‑F03 am Simulator geschrieben und zurückgelesen. Ein Tagesprogramm wurde trotz verlorener Schreibbestätigung genau einmal übertragen. Der Dienst wies ein viertes Zeitintervall, ein ungültiges Sommerdatum und eine unbekannte Datalogging-Quelle zurück.

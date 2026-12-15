@@ -8,14 +8,15 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from controllers import matches_identity
+from controllers import matches_identity, operating_modes
 from modbus import ModbusException, ModbusError
 from registers import batches, decode, encode
 from schedule_rules import (
+    CALENDARS,
     intervals,
     points as schedule_points,
     valid_words,
-    validate_schedule,
+    validate_group,
 )
 
 FORMAT = "trovis-web.configuration"
@@ -35,7 +36,7 @@ def utc():
 def point_info(point):
     return {
         k: point[k]
-        for k in ("id", "de", "en", "unit", "kind", "writeGroup")
+        for k in ("id", "de", "en", "unit", "kind", "writeGroup", "format", "choices")
         if k in point
     }
 
@@ -83,7 +84,11 @@ class ConfigurationStore:
                 ]
         self.parameters = {
             p["id"]: p
-            for p in (*self.points.values(), *self.catalog.get("diagnostics", ()))
+            for p in (
+                *self.points.values(),
+                *self.catalog.get("diagnostics", ()),
+                *operating_modes(self.app.controller["firmwareRaw"]),
+            )
             if p["group"] not in inactive
         }
         for p in self.app.points.values():
@@ -106,7 +111,7 @@ class ConfigurationStore:
             (id TEXT PRIMARY KEY, site TEXT NOT NULL, ts REAL NOT NULL, mode TEXT NOT NULL,
              count INTEGER NOT NULL, missing_count INTEGER NOT NULL, payload TEXT NOT NULL)""")
 
-    def parameter_view(self, parameters, values):
+    def parameter_info(self, p):
         fields = (
             "id",
             "de",
@@ -123,18 +128,21 @@ class ConfigurationStore:
             "choiceList",
             "format",
             "writeRestriction",
+            "address",
+            "action",
         )
+        return dict(
+            {key: p[key] for key in fields if key in p},
+            write=self.app._parameter_writable(p),
+        )
+
+    def parameter_view(self, parameters, values):
         points = []
         current = {}
         for p in parameters:
-            if p.get("scheduleKey"):
+            if p.get("writeGroup") in self.groups or p.get("scheduleKey"):
                 continue
-            points.append(
-                dict(
-                    {k: p[k] for k in fields if k in p},
-                    write=self.app._parameter_writable(p),
-                )
-            )
+            points.append(self.parameter_info(p))
             if p["id"] in values:
                 current[p["id"]] = values[p["id"]]
         for key, group in self.groups.items():
@@ -142,10 +150,10 @@ class ConfigurationStore:
             points.append(
                 dict(
                     id=key,
-                    de=day["deDay"],
-                    en=day["enDay"],
+                    de=day.get("deDay", day["deGroup"]),
+                    en=day.get("enDay", day["enGroup"]),
                     group=day["group"],
-                    kind="schedule",
+                    kind=day["group"] if key in CALENDARS else "schedule",
                     unit="",
                     write=True,
                 )
@@ -171,8 +179,8 @@ class ConfigurationStore:
             if key not in self.groups:
                 expanded.append(dict(id=key, old=old, value=desired))
                 continue
-            if not valid_words(old) or not validate_schedule(key, desired):
-                raise ValueError("INVALID_SCHEDULE")
+            if not valid_words(old, len(self.groups[key])) or not validate_group(key, desired):
+                raise ValueError("INVALID_CALENDAR" if key in CALENDARS else "INVALID_SCHEDULE")
             for p, baseline, target in zip(self.groups[key], old, desired):
                 expanded.append(
                     dict(id=p["id"], old=baseline, value=target, writeGroup=key)
@@ -205,11 +213,8 @@ class ConfigurationStore:
         began = utc()
 
         def read_block(block):
-            p = block[0]
             try:
-                words = self.app._read(
-                    job, "configuration-read", p["kind"], p["address"], len(block)
-                )
+                words = self.app._read_point_block(job, "configuration-read", block)
             except ModbusException as exc:
                 if len(block) > 1 and exc.code in (2, 3):
                     half = len(block) // 2
@@ -359,7 +364,7 @@ class ConfigurationStore:
             ids = [p["id"] for p in group]
             if any(pid in target for pid in ids) and (
                 not all(pid in target and pid in current for pid in ids)
-                or not validate_schedule(key, [target[pid] for pid in ids])
+                or not validate_group(key, [target[pid] for pid in ids])
             ):
                 invalid_groups.add(key)
         differences, blocked = [], []
@@ -401,7 +406,7 @@ class ConfigurationStore:
         # register addresses, arbitrary Modbus requests or client-supplied baselines.
         schedules = []
         changed_groups = {change.get("writeGroup") for change in differences}
-        for key in sorted(changed_groups - {None}):
+        for key in sorted(changed_groups - {None} - CALENDARS.keys()):
             group = self.groups[key]
             schedules.append(
                 dict(
@@ -449,6 +454,8 @@ class ConfigurationStore:
             bound = decode(self.points[pid], raw[pid]) if pid in raw else None
             if bound is None or not compare(value, bound):
                 return False
+        if point.get("requiresOn") and value and raw.get(point["requiresOn"]) != 1:
+            return False
         if "maxWhenSet" in point:
             pid, maximum = point["maxWhenSet"]
             if value > maximum and raw.get(pid) != 0:
@@ -457,6 +464,8 @@ class ConfigurationStore:
 
     def check_live_limits(self, job, point, value):
         linked = [pid for pid in point.get("rangeFrom", ()) if pid is not None]
+        if point.get("requiresOn") and value:
+            linked.append(point["requiresOn"])
         if "maxWhenSet" in point:
             switch, maximum = point["maxWhenSet"]
             if value > maximum:
@@ -548,7 +557,7 @@ class ConfigurationStore:
         ids = [p["id"] for p in group]
         addr = group[0]["address"]
         current = app._read(job, "group-preflight", "holding", addr, len(group))
-        if current != old or not validate_schedule(key, desired):
+        if current != old or not validate_group(key, desired):
             with app.lock:
                 for row in rows:
                     row.update(state="conflict", value=current[ids.index(row["id"])])

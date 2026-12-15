@@ -7,8 +7,10 @@ import unittest
 from unittest.mock import patch
 
 from app import Handler, HttpServer
+from controllers import CONTROLLER_ID, RESTART_COMMAND, SPECIAL_FUNCTIONS
 from modbus import ModbusConnectionError
 from service import DEFAULT, Service
+from simulator import Simulator
 
 
 class WorkflowTests(unittest.TestCase):
@@ -169,9 +171,158 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.api("/api/jobs/" + first["id"])[1]["status"], "done")
         self.assertEqual(self.app.sim.writes, 1)
 
+    def profile_target(self):
+        profile = self.api("/api/state")[1]["profile"]
+        return {key: profile[key] for key in ("mode", "host", "port", "unit", "controller")}
+
+    def test_device_selection_and_operating_modes(self):
+        selection = ["sensor.vf1", "hotwater.target", "rk1.operating-mode", "dhw.operating-mode"]
+        for controller in ("5573-1-311", "5573-214"):
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                expected = self.profile_target()
+                self.assertEqual(self.api("/api/device-values", {
+                    "points": selection, "expectedProfile": expected,
+                }), (200, {"points": selection}))
+                options = self.api("/api/state?deviceOptions=1")[1]["deviceOptions"]
+                self.assertTrue(any(p["id"] == "hotwater.target" and p["write"] for p in options))
+                self.assertEqual(self.api("/api/device-values", {
+                    "points": ["not-a-register"], "expectedProfile": expected,
+                })[1]["error"], "INVALID_DEVICE_VALUES")
+                self.assertEqual(self.execute("/api/read")["status"], "done")
+                current = self.api("/api/state")[1]
+                self.assertEqual([p["id"] for p in current["devicePoints"]], selection)
+                for mode in (2, 4, 5, 1):
+                    payload = {
+                        "requestId": f"{controller}-mode-{mode}",
+                        "expectedProfile": expected,
+                        "changes": [
+                            {"id": key, "old": current["values"][key]["v"], "value": mode}
+                            for key in selection[2:]
+                        ],
+                    }
+                    report = self.execute("/api/write", payload)
+                    self.assertEqual(report["status"], "done", report)
+                    self.assertEqual([r["value"] for r in report["results"]], [mode, mode])
+                    current = self.api("/api/state")[1]
+                    self.assertEqual(current["values"]["dhw.operating-mode"]["v"], mode)
+
+                # Return to the same settings through the standard profile loader.
+                self.app.configure(self.app.cfg.copy())
+                self.assertEqual(
+                    [p["id"] for p in self.api("/api/state")[1]["devicePoints"]], selection
+                )
+
+    def test_calendars_and_disinfection_write_and_restore(self):
+        for controller in ("5573-1-311", "5573-214"):
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                expected = self.profile_target()
+                self.assertEqual(self.execute("/api/parameters/read")["status"], "done")
+                values = self.api("/api/state?parameters=1")[1]["parameterValues"]
+                backup = self.execute("/api/config/backup")
+                saved = self.api("/api/config/files/" + backup["id"])[1]
+                points = {
+                    "calendar.holidays": [2512, 2902] + [0] * 18,
+                    "calendar.vacations": [2712, 201, 9] + [0] * 27,
+                    "dhw.disinfection.weekday": 7,
+                    "dhw.disinfection.start": 345,
+                    "dhw.disinfection.end": 630,
+                    "co4.f14": 1,
+                }
+
+                def write(key, value):
+                    return {"id": key, "old": values[key]["v"], "value": value}
+
+                for key, bad, error in (
+                    ("calendar.holidays", [3102] + [0] * 19, "INVALID_CALENDAR"),
+                    ("calendar.vacations", [1210, 1310, 16] + [0] * 27, "INVALID_CALENDAR"),
+                    ("dhw.disinfection.start", 368, "INVALID_TIME"),
+                ):
+                    self.assertEqual(self.api("/api/write", {
+                        "requestId": controller + key, "changes": [write(key, bad)],
+                    })[1]["error"], error)
+                report = self.execute("/api/write", {
+                    "requestId": controller + "-calendar-thermal",
+                    "changes": [write(key, value) for key, value in points.items()],
+                })
+                self.assertEqual((report["status"], report["done"]), ("done", 54), report)
+                self.assertEqual(self.app.sim.writes, 6)
+                refreshed = self.api("/api/state?parameters=1")[1]["parameterValues"]
+                self.assertEqual({key: refreshed[key]["v"] for key in points}, points)
+                plan = self.execute("/api/config/preview", {"expectedProfile": expected, "file": saved})
+                restore = self.execute("/api/config/restore", {
+                    "expectedProfile": expected, "requestId": controller + "-restore-calendar",
+                    "previewId": plan["id"], "skipBlocked": True,
+                })
+                self.assertEqual(restore["status"], "done", restore)
+                restored = self.api("/api/state?parameters=1")[1]["parameterValues"]
+                for key in points:
+                    self.assertEqual(restored[key]["v"], values[key]["v"])
+
+    def test_station_migration_verifies_address_and_same_device(self):
+        document = {**self.app.document, "points": list(self.app.all_points.values())}
+        simulator = Simulator(document, unit=247).start()
+        try:
+            self.app.configure(dict(
+                DEFAULT, mode="proxy", host="127.0.0.1", port=simulator.port,
+                pollSeconds=0, timeout=0.15,
+            ))
+            expected = self.profile_target()
+            self.assertEqual(self.execute("/api/read")["status"], "done")
+            self.assertEqual(self.api("/api/device-values", {
+                "expectedProfile": expected, "points": ["sensor.vf1"],
+            })[0], 200)
+            prepared = self.execute("/api/station/prepare", {"expectedProfile": expected})
+            target = {"expectedProfile": expected, "unit": 14, "preparedJobId": prepared["id"]}
+            self.assertEqual(self.execute("/api/station/adopt", target)["status"], "error")
+            self.assertEqual(self.profile_target()["unit"], 247)
+            simulator.change_unit(14)
+            with simulator._lock:
+                simulator._data["holding"][CONTROLLER_ID] = 2
+            failed = self.execute("/api/station/adopt", target)
+            self.assertEqual(failed["error"], "STATION_DEVICE_MISMATCH")
+            self.assertEqual(self.profile_target()["unit"], 247)
+            with simulator._lock:
+                simulator._data["holding"][CONTROLLER_ID] = 1
+            self.assertEqual(self.execute("/api/station/adopt", target)["status"], "done")
+            self.assertEqual(self.profile_target()["unit"], 14)
+            self.assertEqual(simulator.writes, 0)
+            self.assertEqual(len(self.api("/api/history?hours=6")[1]["samples"]), 1)
+            self.assertEqual(
+                [p["id"] for p in self.api("/api/state")[1]["devicePoints"]], ["sensor.vf1"]
+            )
+            self.assertEqual(self.execute("/api/read")["status"], "done")
+            self.assertEqual(self.app._link().unit, 14)
+        finally:
+            simulator.close()
+
+    def test_controller_restart_confirms_and_never_resends_on_lost_ack(self):
+        self.execute("/api/read")
+        expected = self.profile_target()
+        payload = {"expectedProfile": expected, "requestId": "restart-1"}
+        self.assertEqual(self.api("/api/controller/restart", payload)[1]["error"],
+                         "CONTROLLER_RESTART_CONFIRMATION")
+        payload["confirmed"] = True
+        report = self.execute("/api/controller/restart", payload)
+        self.assertEqual((report["status"], self.app.sim.restarts), ("done", 1), report)
+        self.assertEqual(self.api("/api/controller/restart", payload)[1]["id"], report["id"])
+        write = self.app.client.write
+
+        def lose_restart_response(kind, address, raw):
+            if (address, raw) == (SPECIAL_FUNCTIONS, RESTART_COMMAND):
+                self.app.sim.fault_next("lost_write_ack")
+            return write(kind, address, raw)
+
+        with patch.object(self.app.client, "write", side_effect=lose_restart_response):
+            result = self.execute("/api/controller/restart", {**payload, "requestId": "restart-2"})
+        self.assertEqual((result["status"], result["error"]), ("partial", "RESTART_ACK_UNKNOWN"))
+        self.assertEqual(self.app.sim.restarts, 2)
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+
     def test_controller_parameters_read_write_and_dependent_limits(self):
         path = "/api/state?parameters=1"
-        views = [("5573-1-311", 385, 198), ("5573-214", 352, 167)]
+        views = [("5573-1-311", 387, 205), ("5573-214", 354, 174)]
         for controller, fields, writable in views:
             with self.subTest(controller=controller):
                 self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))

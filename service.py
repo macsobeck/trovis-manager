@@ -12,7 +12,16 @@ import uuid
 from itertools import groupby
 from pathlib import Path
 
-from controllers import CONTROLLERS, DEFAULT_CONTROLLER, load_controller
+from controllers import (
+    CONTROLLER_ID,
+    CONTROLLERS,
+    DEFAULT_CONTROLLER,
+    RESTART_ARM,
+    RESTART_COMMAND,
+    SPECIAL_FUNCTIONS,
+    STATION_ADDRESS,
+    load_controller,
+)
 from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
 from native_config import archive_table
 from simulator import Simulator
@@ -34,6 +43,8 @@ DEFAULT = dict(
 TEMPERATURE_RANGE = (-60, 160)
 RECENT_JOBS = 10
 ACTIVE_JOB_STATES = ("queued", "running")
+PERSISTENT_OPERATIONS = ("write", "config-restore", "controller-restart")
+STATION_POINT = "communication.station"
 
 
 class Service:
@@ -141,13 +152,22 @@ class Service:
         return {key: (host.strip() if key == "host" else cfg[key]) for key in DEFAULT}
 
     def site(self):
+        with self.lock:
+            key = self._profile_site(self.cfg)
+            row = self.db.execute(
+                "SELECT value FROM app_state WHERE key=?", ("site_alias/" + key,)
+            ).fetchone()
+            return row[0] if row else key
+
+    @staticmethod
+    def _profile_site(profile):
         # Keep the existing 3.11 database keys. The legacy profile has its own history.
-        legacy = self.cfg["controller"] != DEFAULT_CONTROLLER
-        if self.cfg["mode"] == "demo":
-            return self.cfg["controller"] + "-demo" if legacy else "demo"
-        parts = [self.cfg["host"].lower(), self.cfg["port"], self.cfg["unit"]]
+        legacy = profile["controller"] != DEFAULT_CONTROLLER
+        if profile["mode"] == "demo":
+            return profile["controller"] + "-demo" if legacy else "demo"
+        parts = [profile["host"].lower(), profile["port"], profile["unit"]]
         if legacy:
-            parts.append(self.cfg["controller"])
+            parts.append(profile["controller"])
         return json.dumps(parts)
 
     def _load_controller(self):
@@ -187,7 +207,7 @@ class Service:
         self.db.commit()
 
     def _save_write(self, job):
-        if job["type"] in ("write", "config-restore"):
+        if job["type"] in PERSISTENT_OPERATIONS:
             self.db.execute(
                 "UPDATE write_jobs SET payload=? WHERE id=?",
                 (json.dumps(job), job["id"]),
@@ -199,6 +219,46 @@ class Service:
             for p in self.points.values()
             if self.cfg["mode"] == "demo" or p.get("live", True)
         ]
+
+    def _selectable_values(self):
+        active = {p["id"]: self._parameter(p["id"]) for p in self._active()}
+        active.update(
+            (point["id"], point) for point in self._active_parameters()
+            if not point.get("writeGroup") and not point.get("scheduleKey")
+        )
+        return active
+
+    def _device_selection(self, options):
+        row = self.db.execute(
+            "SELECT value FROM app_state WHERE key=?", ("device_values/" + self.site(),)
+        ).fetchone()
+        ids = json.loads(row[0]) if row else [p["id"] for p in self._active()]
+        return [key for key in ids if key in options]
+
+    def set_device_selection(self, payload):
+        with self.lock:
+            self._check_expected_profile(payload, required=True)
+            selected = payload.get("points")
+            options = self._selectable_values()
+            if (
+                not isinstance(selected, list) or len(selected) > len(options)
+                or any(not isinstance(key, str) or key not in options for key in selected)
+                or len(set(selected)) != len(selected)
+            ):
+                raise ValueError("INVALID_DEVICE_VALUES")
+            with self.db:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO app_state(key,value) VALUES (?,?)",
+                    ("device_values/" + self.site(), json.dumps(selected)),
+                )
+            return {"points": selected}
+
+    def _device_read_points(self):
+        options = self._selectable_values()
+        points = {p["id"]: p for p in self._active()}
+        for key in self._device_selection(options):
+            points.setdefault(key, options[key])
+        return list(points.values())
 
     def _parameter(self, key):
         return self.configuration.parameters.get(key) or self.points.get(key)
@@ -306,7 +366,8 @@ class Service:
                     self.db.execute("DELETE FROM native_files")
                     self.db.execute("DELETE FROM write_jobs")
                     self.db.execute(
-                        "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%'"
+                        "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%' "
+                        "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%'"
                     )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
@@ -354,13 +415,15 @@ class Service:
             if job["status"] in ACTIVE_JOB_STATES or (job.get("ended") or 0) > cutoff
         ][:RECENT_JOBS]
 
-    def state(self, include_parameters=False):
+    def state(self, include_parameters=False, include_device_options=False):
         with self.lock:
             snaps = self.db.execute(
                 "SELECT id,name,ts FROM snapshots WHERE site=? ORDER BY ts DESC",
                 (self.site(),),
             )
             values = self._values()
+            options = self._selectable_values()
+            selected = self._device_selection(options)
             data = dict(
                 mode=self.cfg["mode"],
                 profile=self.cfg.copy(),
@@ -372,7 +435,10 @@ class Service:
                 lastSuccess=self.last_success,
                 temperatureRange=TEMPERATURE_RANGE,
                 dataReset=self.data_reset,
-                values={key: values[key] for key in self.points if key in values},
+                values={key: values[key] for key in set(self.points) | set(selected) if key in values},
+                devicePoints=[self.configuration.parameter_info(options[key]) for key in selected],
+                parameterChoices=self.configuration.catalog.get("choices", {}),
+                stationAddress=values.get(STATION_POINT, {}).get("v"),
                 points=[
                     dict(
                         p,
@@ -389,6 +455,9 @@ class Service:
                     count=len(self.configuration.points),
                 ),
             )
+            if include_device_options:
+                data["deviceOptions"] = [self.configuration.parameter_info(p) for p in options.values()]
+                data["defaultDevicePoints"] = [p["id"] for p in self._active()]
             if include_parameters:
                 data.update(
                     self.configuration.parameter_view(self._active_parameters(), values)
@@ -465,16 +534,27 @@ class Service:
         with self.lock:
             if self.stop.is_set():
                 raise ValueError("SERVICE_STOPPING")
+            if any(
+                j["type"] == "station-adopt" and j["status"] in ACTIVE_JOB_STATES
+                for j in self.jobs.values()
+            ):
+                raise ValueError("JOB_ACTIVE")
             changes = []
             payload = payload or {}
+            persistent = op in PERSISTENT_OPERATIONS
             self._check_expected_profile(
-                payload, required=op in ("config-preview", "config-restore")
+                payload, required=op in (
+                    "config-preview", "config-restore", "station-prepare", "station-adopt",
+                    "controller-restart",
+                )
             )
             if op == "parameters-read":
                 for job in self.jobs.values():
                     if job["type"] == op and job["status"] in ACTIVE_JOB_STATES:
                         return {"id": job["id"]}
-            if op in ("write", "config-restore"):
+            if op == "controller-restart" and payload.get("confirmed") is not True:
+                raise ValueError("CONTROLLER_RESTART_CONFIRMATION")
+            if persistent:
                 key = payload.get("requestId")
                 if not isinstance(key, str) or not 1 <= len(key) <= 128:
                     raise ValueError("REQUEST_ID_REQUIRED")
@@ -513,6 +593,8 @@ class Service:
                     ):
                         raise ValueError("CONFIG_RESTORE_BLOCKED")
                     changes = result["changes"]
+            writing = op in ("write", "config-restore")
+            if writing:
                 if not isinstance(changes, list) or not 1 <= len(changes) <= len(
                     self.all_points
                 ):
@@ -567,18 +649,33 @@ class Service:
                 else:
                     self.configuration.validate(payload.get("file"))
                     changes = {"file": payload["file"]}
-            elif op not in ("read", "parameters-read", "config-backup"):
+            elif op == "station-adopt":
+                self._require_idle()
+                unit = payload.get("unit")
+                if type(unit) is not int or not 1 <= unit <= 247:
+                    raise ValueError("INVALID_UNIT")
+                prepared = payload.get("preparedJobId")
+                source = self.jobs.get(prepared) if isinstance(prepared, str) else None
+                if not source or source["type"] != "station-prepare" or source["status"] != "done":
+                    raise ValueError("STATION_PREPARATION_REQUIRED")
+                changes = {"unit": unit, **source["stationSource"]}
+            elif op == "controller-restart":
+                self._require_idle()
+            elif op not in ("read", "parameters-read", "config-backup", "station-prepare"):
                 raise ValueError("INVALID_OPERATION")
             if self.q.qsize() >= 24:
                 raise ValueError("QUEUE_FULL")
             job_id = uuid.uuid4().hex
-            writing = op in ("write", "config-restore")
             if writing:
                 items = changes
             elif op == "read":
-                items = self._active()
+                items = self._device_read_points()
             elif op == "parameters-read":
                 items = self._active_parameters()
+            elif op.startswith("station-"):
+                items = [self._parameter(STATION_POINT)]
+            elif op == "controller-restart":
+                items = [dict(id="controller.restart", de="Reglerneustart", en="Controller restart")]
             else:
                 items = []
             results = [dict(id=i["id"], state="pending") for i in items]
@@ -589,7 +686,7 @@ class Service:
                         r.update({k: c[k] for k in ("de", "en", "unit")})
                     else:
                         r.update(point_info(self._parameter(r["id"])))
-            elif op == "parameters-read":
+            elif op == "parameters-read" or op.startswith(("station-", "controller-")):
                 for r, p in zip(results, items):
                     r.update(point_info(p))
             job = dict(
@@ -606,7 +703,7 @@ class Service:
                 ),
                 log=[],
             )
-            if writing:
+            if persistent:
                 self.db.execute(
                     "INSERT INTO write_jobs VALUES (?,?,?,?,?)",
                     (key, digest, self.site(), job_id, json.dumps(job)),
@@ -621,8 +718,8 @@ class Service:
             self.q.put((job, changes))
             return {"id": job_id}
 
-    def _io(self, job, phase, kind, addr, count_or_value, write=False):
-        client = self._link()
+    def _io(self, job, phase, kind, addr, count_or_value, write=False, *, client=None):
+        client = client or self._link()
         before = client.connects
         with self.lock:
             job["metrics"]["requests"] += 1
@@ -657,20 +754,20 @@ class Service:
             with self.lock:
                 job["metrics"]["reconnects"] += max(0, client.connects - max(before, 1))
 
-    def _identity(self, job, retry=True):
+    def _identity(self, job, retry=True, *, client=None):
         ident = self.document["identity"]
         if set(ident) != {"model", "firmware", "system"}:
             raise ValueError("MISSING_IDENTITY_DEFINITION")
         fields = list(ident.values())
         lo, hi = min(f["address"] for f in fields), max(f["address"] for f in fields)
         try:
-            words = self._io(job, "identity", "holding", lo, hi - lo + 1)
+            words = self._io(job, "identity", "holding", lo, hi - lo + 1, client=client)
         except (ModbusError, OSError) as exc:
             if not retry or isinstance(exc, ModbusException):
                 raise
             with self.lock:
                 job["metrics"]["retries"] += 1
-            return self._identity(job, False)
+            return self._identity(job, False, client=client)
         observed = {key: words[field["address"] - lo] for key, field in ident.items()}
         for key, field in ident.items():
             allowed = field["raw"] if isinstance(field["raw"], list) else [field["raw"]]
@@ -693,6 +790,16 @@ class Service:
             self._identity(job, False)
             return self._io(job, phase, kind, addr, count)
 
+    def _read_point_block(self, job, phase, points):
+        first = points[0]
+        words = self._read(job, phase, first["kind"], first["address"], len(points))
+        for index, point in enumerate(points):
+            if "ownership" in point and self._read(
+                job, "mode-ownership", "coil", point["ownership"], 1
+            )[0]:
+                words[index] = 1  # Auto releases remote ownership to the controller.
+        return words
+
     def _record(self, point_id, value, ts):
         if self._parameter(point_id) is None:
             return
@@ -709,7 +816,7 @@ class Service:
             ).fetchall()
         for pid, old_id, expected in rows:
             p = self.all_points[pid]
-            actual = self._read(job, "reconcile", p["kind"], p["address"], 1)[0]
+            actual = self._read_point_block(job, "reconcile", [p])[0]
             with self.lock:
                 previous = self.jobs.get(old_id)
                 if previous is None:
@@ -745,12 +852,14 @@ class Service:
 
     def _read_job(self, job):
         sample = {}
+        base = {p["id"] for p in self._active()}
         by_id = {r["id"]: r for r in job["results"]}
-        for block in batches(self._active()):
+        # Additional selected values can fail independently of the measured series.
+        blocks = batches(self.points[key] for key in by_id if key in base)
+        blocks.extend(batches(self._parameter(key) for key in by_id if key not in base))
+        for block in blocks:
             try:
-                raw = self._read(
-                    job, "block", block[0]["kind"], block[0]["address"], len(block)
-                )
+                raw = self._read_point_block(job, "block", block)
             except ModbusException as exc:
                 with self.lock:
                     for p in block:
@@ -761,7 +870,8 @@ class Service:
                 ts = time.time()
                 for p, word in zip(block, raw):
                     v = self._plausible_value(p["id"], decode(p, word))
-                    sample[p["id"]] = v
+                    if p["id"] in base:
+                        sample[p["id"]] = v
                     self._record(p["id"], v, ts)
                     by_id[p["id"]].update(state="read", value=v)
                 self.db.commit()
@@ -774,10 +884,10 @@ class Service:
             )
             self.db.execute("DELETE FROM samples WHERE ts<?", (ts - 3 * 86400,))
             self.db.commit()
-            if sample and len(sample) == job["total"]:
+            if sample and base == sample.keys():
                 self.last_success = ts
-                return "done"
-            return "partial" if sample else "error"
+            passed = sum(result["state"] == "read" for result in by_id.values())
+            return "done" if passed == job["total"] else "partial" if passed else "error"
 
     def _write_job(self, job, changes, results=None):
         if results is None:
@@ -793,7 +903,7 @@ class Service:
             target = encode(p, value)
 
             def read_one(phase):
-                return self._read(job, phase, p["kind"], p["address"], 1)[0]
+                return self._read_point_block(job, phase, [p])[0]
 
             current = read_one("preflight")
             if decode(p, current) != change["old"]:
@@ -820,7 +930,12 @@ class Service:
                         result.update(state="unknown")
                         self._save_write(job)
                         self.db.commit()
-                    self._io(job, "write", p["kind"], p["address"], target, True)
+                    if "ownership" not in p:
+                        self._io(job, "write", p["kind"], p["address"], target, True)
+                    elif target == 1:
+                        self._io(job, "mode-auto", "coil", p["ownership"], 1, True)
+                    else:
+                        self._io(job, "mode-command", "holding", p["command"], target, True)
             except ModbusException as exc:
                 if exc.code in (1, 2, 3):
                     with self.lock:
@@ -842,6 +957,10 @@ class Service:
             with self.lock:
                 result.update(state="unknown")
             actual = read_one("readback")
+            if "ownership" in p:
+                deadline = time.monotonic() + 3
+                while actual != target and time.monotonic() < deadline and not self.stop.wait(0.25):
+                    actual = read_one("mode-settling")
             with self.lock:
                 v = decode(p, actual)
                 result.update(
@@ -881,15 +1000,127 @@ class Service:
                 return "partial"
         return "done"
 
+    def _prepare_station(self, job, identity):
+        address = self._read(job, "station-prepare", "holding", STATION_ADDRESS, 1)[0]
+        serial = self._read(job, "station-prepare", "holding", CONTROLLER_ID, 1)[0]
+        with self.lock:
+            job["stationSource"] = {"identity": identity, "serial": serial}
+            job["results"][0].update(state="read", value=address)
+            job["done"] = 1
+            self._record(STATION_POINT, address, time.time())
+        return "done"
+
+    def _adopt_station(self, job, prepared):
+        unit = prepared["unit"]
+        old_site = self.site()
+        cfg = {**self.cfg, "unit": unit}
+        current = self.client
+        host, port = cfg["host"], cfg["port"]
+        demo = self.sim if cfg["mode"] == "demo" else None
+        if demo:
+            host, port = "127.0.0.1", demo.port
+            demo.change_unit(unit)
+        candidate = ModbusClient(host, port, unit, cfg["timeout"])
+        adopted = False
+        try:
+            identity = self._identity(job, client=candidate)
+            address = self._io(job, "station-verify", "holding", STATION_ADDRESS, 1, client=candidate)[0]
+            serial = self._io(job, "station-verify", "holding", CONTROLLER_ID, 1, client=candidate)[0]
+            if address != unit:
+                raise ValueError("STATION_ADDRESS_MISMATCH")
+            if serial != prepared["serial"] or identity != prepared["identity"]:
+                raise ValueError("STATION_DEVICE_MISMATCH")
+            with self.lock:
+                with self.db:
+                    physical_site = self._profile_site(cfg)
+                    self.db.execute(
+                        "INSERT OR REPLACE INTO app_state VALUES (?,?)",
+                        ("site_alias/" + physical_site, old_site),
+                    )
+                    self.db.execute(
+                        "INSERT OR REPLACE INTO settings VALUES (1,?)", (json.dumps(cfg),)
+                    )
+                    self._record(STATION_POINT, address, time.time())
+                self.cfg = cfg
+                self.configuration.previews.clear()
+                self.client = candidate
+                adopted = True
+                job["results"][0].update(state="verified", value=address)
+                job["done"] = 1
+            if current:
+                current.close()
+        finally:
+            if not adopted:
+                candidate.close()
+                if demo:
+                    demo.change_unit(self.cfg["unit"])
+        return "done"
+
+    def _restart_controller(self, job, identity):
+        serial = self._read(job, "restart-before", "holding", CONTROLLER_ID, 1)[0]
+        self._io(job, "restart-arm", "holding", SPECIAL_FUNCTIONS, RESTART_ARM, True)
+        row = job["results"][0]
+        with self.lock:
+            row["state"] = "unknown"
+            self._save_write(job)
+            self.db.commit()
+        acknowledged = True
+        try:
+            self._io(job, "restart", "holding", SPECIAL_FUNCTIONS, RESTART_COMMAND, True)
+        except ModbusException as exc:
+            if exc.code in (1, 2, 3):
+                with self.lock:
+                    row.update(state="failed", error=str(exc))
+                raise
+            acknowledged = False
+        except (OSError, ModbusError):
+            acknowledged = False
+        self.client.close()
+        with self.lock:
+            self.connected = False
+            self.last_success = None
+        # RTU gateways may keep the TCP socket open while the controller reboots.
+        # Probe with a fresh connection, and never retransmit the restart command.
+        client = self.client
+        probe = ModbusClient(client.host, client.port, client.unit, min(client.timeout, 2))
+        deadline = time.monotonic() + 15
+        try:
+            while time.monotonic() < deadline and not self.stop.wait(0.6):
+                try:
+                    observed = self._identity(job, False, client=probe)
+                    observed_id = self._io(job, "restart-verify", "holding", CONTROLLER_ID, 1, client=probe)[0]
+                except (OSError, ModbusError):
+                    probe.close()
+                    continue
+                if observed != identity or observed_id != serial:
+                    raise ValueError("STATION_DEVICE_MISMATCH")
+                with self.lock:
+                    if acknowledged:
+                        row["state"] = "verified"
+                        job["done"] = 1
+                    else:
+                        job["error"] = "RESTART_ACK_UNKNOWN"
+                return "done" if acknowledged else "partial"
+        finally:
+            probe.close()
+        raise ValueError("RESTART_UNREACHABLE")
+
     def _run(self, job, changes):
         started = time.monotonic()
         with self.lock:
             job.update(status="running", started=time.time())
         try:
-            identity = self._identity(job)
-            self._reconcile(job)
             operation = job["type"]
-            if operation == "read":
+            if operation != "station-adopt":
+                identity = self._identity(job)
+                self._reconcile(job)
+            if operation == "station-prepare":
+                status = self._prepare_station(job, identity)
+            elif operation == "station-adopt":
+                status = self._adopt_station(job, changes)
+            elif operation == "controller-restart":
+                status = self._restart_controller(job, identity)
+            elif operation == "read":
                 status = self._read_job(job)
             elif operation == "parameters-read":
                 status = self.configuration.read_parameters(job)

@@ -15,7 +15,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "0.9.1"
+RELEASE = "0.9.2"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -122,6 +122,15 @@ class Handler(BaseHTTPRequestHandler):
                     payload.get("scope"), payload.get("confirmed")
                 )
                 return self.reply(200, reset)
+            if path.path == "/api/device-values":
+                return self.reply(200, app.set_device_selection(payload))
+            actions = {
+                "/api/station/prepare": "station-prepare",
+                "/api/station/adopt": "station-adopt",
+                "/api/controller/restart": "controller-restart",
+            }
+            if path.path in actions:
+                return self.reply(202, app.submit(actions[path.path], payload))
             if path.path == "/api/profile":
                 app.configure(payload)
                 return self.reply(200, {"ok": True})
@@ -133,8 +142,11 @@ class Handler(BaseHTTPRequestHandler):
                     200, {"app": APP_ID, "version": 1, "release": RELEASE}
                 )
             if path.path == "/api/state":
-                parameters = parse_qs(path.query).get("parameters") == ["1"]
-                return self.reply(200, app.state(include_parameters=parameters))
+                flags = parse_qs(path.query)
+                return self.reply(200, app.state(
+                    include_parameters=flags.get("parameters") == ["1"],
+                    include_device_options=flags.get("deviceOptions") == ["1"],
+                ))
             if path.path.startswith("/api/jobs/"):
                 return self.reply(200, app.job(path.path.split("/")[-1]))
             if path.path.startswith("/api/config/files/"):

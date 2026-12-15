@@ -2,6 +2,8 @@
 
 import re
 
+from registers import valid_month_day
+
 WEEKDAYS = (
     ("mon", "Montag", "Monday"),
     ("tue", "Dienstag", "Tuesday"),
@@ -14,6 +16,10 @@ WEEKDAYS = (
 
 # SAMSON, Zugriff auf die Zeitprogramme der Fernheizungsregler der Serie 5500,
 # 16.09.2020, pp. 1–2. The table uses one-based holding register numbers.
+CALENDARS = {
+    "calendar.holidays": (20, 1, "Feiertage", "Public holidays"),
+    "calendar.vacations": (30, 3, "Ferien", "Vacation periods"),
+}
 PROGRAMS = (
     ("hk1", "Heizkreis Rk1", "Heating circuit Rk1", 3000, 1801, True),
     ("hk2", "Heizkreis Rk2", "Heating circuit Rk2", 3042, 1901, True),
@@ -57,48 +63,43 @@ def points():
                         enGroup=f"{en} · {en_day}",
                     )
                 result.append(item)
-    for index in range(20):
-        result.append(
-            dict(
-                id=f"holiday.{index + 1}",
-                de=f"Feiertag {index + 1}",
-                en=f"Holiday {index + 1}",
-                address=3499 + index,
-                kind="holding",
-                scale=1,
-                signed=False,
-                unit="",
-                group="holiday",
-                reference=f"HR{3500 + index}",
-                format="calendar-word",
-                write=False,
-            )
+    for key, (size, stride, title_de, title_en) in CALENDARS.items():
+        holiday = stride == 1
+        register = 3500 if holiday else 3520
+        parts = (("", "", ""),) if holiday else (
+            (".start", " · Beginn", " · Start"),
+            (".end", " · Ende", " · End"),
+            (".circuit", " · Regelkreis", " · Circuit"),
         )
-    for index in range(10):
-        for offset, (key, de, en) in enumerate(
-            (
-                ("start", "Beginn", "Start"),
-                ("end", "Ende", "End"),
-                ("circuit", "Regelkreis", "Circuit"),
-            )
-        ):
-            result.append(
-                dict(
-                    id=f"vacation.{index + 1}.{key}",
-                    de=f"Ferien {index + 1} · {de}",
-                    en=f"Vacation {index + 1} · {en}",
-                    address=3519 + index * 3 + offset,
-                    kind="holding",
-                    scale=1,
-                    signed=False,
-                    unit="",
-                    group="vacation",
-                    reference=f"HR{3520 + index * 3 + offset}",
-                    format="circuit-mask" if key == "circuit" else "calendar-word",
-                    write=False,
-                    demoRaw=15 if key == "circuit" else 0,
+        for index in range(size // stride):
+            for offset, (suffix, de, en) in enumerate(parts):
+                hr = register + index * stride + offset
+                stem = "holiday" if holiday else "vacation"
+                name_de, name_en = ("Feiertag", "Holiday") if holiday else ("Ferien", "Vacation")
+                result.append(
+                    dict(
+                        id=f"{stem}.{index + 1}{suffix}",
+                        de=f"{name_de} {index + 1}{de}",
+                        en=f"{name_en} {index + 1}{en}",
+                        address=hr - 1,
+                        kind="holding",
+                        scale=1,
+                        signed=False,
+                        unit="",
+                        group=stem,
+                        reference=f"HR{hr}",
+                        format="circuit-mask" if suffix == ".circuit" else "calendar-word",
+                        calendarKey=key,
+                        writeGroup=key,
+                        deGroup=title_de,
+                        enGroup=title_en,
+                        write=True,
+                        min=0,
+                        max=65535,
+                        step=1,
+                        demoRaw=0,
+                    )
                 )
-            )
     return result
 
 
@@ -116,10 +117,10 @@ def intervals(words):
         yield start, 1440
 
 
-def valid_words(words):
+def valid_words(words, length=6):
     return (
         isinstance(words, list)
-        and len(words) == 6
+        and len(words) == length
         and all(type(word) is int and 0 <= word <= 65535 for word in words)
     )
 
@@ -130,6 +131,31 @@ def validate_schedule(group, words):
         and valid_words(words)
         and len(list(intervals(words))) <= 3
     )
+
+
+def validate_group(key, words):
+    if key not in CALENDARS:
+        return validate_schedule(key, words)
+    length, stride, _, _ = CALENDARS[key]
+    if not valid_words(words, length):
+        return False
+
+    # Zero terminates the list. Keep the remaining slots empty when writing.
+    # A legacy 9999 holiday is skipped by the controller without ending its list.
+    ended = False
+    for i in range(0, length, stride):
+        row = words[i : i + stride]
+        if not any(row) or (stride == 3 and row[:2] == [0, 0] and 0 <= row[2] <= 15):
+            # Some existing files retain the circuit mask after both dates are cleared.
+            ended = True
+        elif ended:
+            return False
+        elif stride == 1:
+            if row[0] != 9999 and not valid_month_day(row[0]):
+                return False
+        elif not (valid_month_day(row[0]) and valid_month_day(row[1]) and 1 <= row[2] <= 15):
+            return False
+    return True
 
 
 def decode_native_day(text):

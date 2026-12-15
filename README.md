@@ -1,4 +1,4 @@
-# TROVIS Web v0.9.1
+# TROVIS Web v0.9.2
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
@@ -12,19 +12,27 @@ Das macOS-Paket öffnet ein eigenes Fenster. Über **Fenster → Im Browser öff
 
 ### Mit dem eigenen Proxy verbinden
 
-Unter **Verbindung** das passende **Reglerprofil** und den Modus **Modbus TCP · Proxy** auswählen, dann den Host und den Modbus-Clientport des TROVIS-Proxys eintragen und die Geräteadresse prüfen. Bestehende Profile ohne Firmwareauswahl verwenden weiterhin FW 3.11. Voreinstellungen sind Port 7112, Unit-ID 247 und 2 Sekunden Zeitlimit. Verwende die tatsächlich eingerichteten Werte. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Vollständig auslesen** werden die drei Identitätswörter geprüft und alle 13 unterstützten Datenpunkte frisch gelesen.
+Unter **Verbindung** das passende **Reglerprofil** und den Modus **Modbus TCP · Proxy** auswählen, dann den Host und den Modbus-Clientport des TROVIS-Proxys eintragen und die Geräteadresse prüfen. Bestehende Profile ohne Firmwareauswahl verwenden weiterhin FW 3.11. Voreinstellungen sind Port 7112, Unit-ID 247 und 2 Sekunden Zeitlimit. Verwende die tatsächlich eingerichteten Werte. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Vollständig auslesen** werden die drei Identitätswörter, die 13 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
 
 Der Proxy übernimmt die Verbindung zum Regler und kann dahinter auch einen transparenten USR-Adapter über RTU over TCP ansprechen. Die Webanwendung verwendet zum Proxy Modbus TCP. Direktzugriff auf einen transparenten USR-Adapter gehört zur vorgesehenen zweiten Ausbaustufe.
 
 ### Lesen, Schreiben und Vergleichen
 
-- Die Übersicht zeigt Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Jede Temperaturreihe hat eine feste Farbe und ein Linienmuster. Messwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf. Das gilt auch für vorhandene Verlaufswerte.
-- **Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Feiertage und Ferien stehen unter **Parameter → Anlagenübergreifend**. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+- **Gerätewerte → Gerätewerte auswählen** konfiguriert die Anzeige in der Übersicht und auf der Parameterseite. Die Auswahl wird für die Verbindung gespeichert. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten.
+- Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Jede Temperaturreihe hat eine feste Farbe und ein Linienmuster. Messwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf. Das gilt auch für vorhandene Verlaufswerte.
+- **Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Unter **Parameter → Anlagenübergreifend** lassen sich bis zu 20 Feiertage und zehn Ferienzeiträume eintragen, bearbeiten und löschen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
 - Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15‑Minuten‑Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
+- In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Trinkwasserkreis** sind Wochentag, Start, Ende, Temperatur und Haltezeit der thermischen Desinfektion einstellbar. Der Funktionsblock **CO4 F14** schaltet die Desinfektion ein oder aus.
 - Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
 - Unter **Parametersätze** lässt sich der letzte vollständig gelesene Satz speichern. Nach Änderungen erneut vollständig auslesen, den zweiten Satz speichern und beide vergleichen.
 - **Geräteaufträge** zeigt die letzten zehn Aufträge in einer scrollbaren Liste. **Liste leeren** blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar. Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage.
+
+### Stationsadresse und Reglerneustart
+
+Unter **Verbindung → Regler → Stationsadresse ändern** liest die App zunächst den aktuellen Regler. Die Adresse am physischen Regler wird über **PA6 → P01** eingestellt. Bei einem Proxy mit fester Regleradresse wird auch dort die neue Adresse eingetragen. **Adresse prüfen und übernehmen** kontrolliert Gerätekennung und Stationsadresse. Danach übernimmt die App die neue Adresse in das Verbindungsprofil. Der Test im Simulator übernimmt den ersten Schritt automatisch.
+
+**Regler neu starten** sendet nach Bestätigung einen Neustartauftrag. Der Dienst prüft anschließend, ob der identifizierte Regler wieder erreichbar ist. Eine fehlende Schreibbestätigung erscheint im Geräteauftrag.
 
 Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFILE.md). Der Hardwaretest für die Schreibfreigabe der Anlage steht aus.
 
@@ -44,7 +52,7 @@ Im laufenden Dienst den richtigen Proxy wählen. Dann im Quellcodeordner den fol
 python3 read_twice.py --expect-mode proxy
 ```
 
-Unter Windows lautet der Aufruf `py -3 read_twice.py --expect-mode proxy`. Für den Simulator `--expect-mode demo` verwenden. Erwartet werden zwei verschiedene Auftrags-IDs, jeweils `status="done"`, 13 von 13 Punkten und neue Geräteanfragen in jedem Durchlauf. Vor dem ersten physischen Schreibtest den Ausgangswert notieren, einen vom Betreiber gewählten Sollwert testen, zurücklesen und den Ausgangswert wiederherstellen.
+Unter Windows lautet der Aufruf `py -3 read_twice.py --expect-mode proxy`. Für den Simulator `--expect-mode demo` verwenden. Erwartet werden zwei verschiedene Auftrags-IDs, jeweils `status="done"`, 13 von 13 Punkten bei Standardauswahl und neue Geräteanfragen in jedem Durchlauf. Vor dem ersten physischen Schreibtest den Ausgangswert notieren, einen vom Betreiber gewählten Sollwert testen, zurücklesen und den Ausgangswert wiederherstellen.
 
 ### Lokale Daten
 
@@ -65,10 +73,14 @@ Der Webdienst lauscht ausschließlich auf IPv4-Loopback. Die macOS-Pfade der urs
 TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, both with system configuration **2.1**. Extract the complete Windows x64 package and run `Start.cmd`, or extract and open the macOS application. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. For the source distribution, use Python 3.9+ with SQLite and run `python3 -B app.py` (Windows `py -3 -B app.py`). The browser address is [127.0.0.1:8791](http://127.0.0.1:8791/). Select **English** in the top-right menu.
 
 1. The first launch uses the simulator with a labeled 48-hour simulated trend. Open **Connection**, select your controller profile and **Modbus TCP · Proxy**, then enter your proxy host, Modbus port, unit ID and timeout. The defaults are 7112, 247 and 2 seconds. Set polling to zero for manual operation, or to at least 5 seconds for background reads. Subsequent launches use your saved profile.
-2. Select **Read all parameters** to identify the controller and read the complete set of 13 supported points. The proxy handles any downstream RTU-over-TCP connection. Direct access to a transparent USR adapter is planned separately.
+2. Select **Read all parameters** to identify the controller and read the 13 default points plus any additional selected device readings. The proxy handles any downstream RTU-over-TCP connection. Direct access to a transparent USR adapter is planned separately.
 3. Select **Parameters → Read controller parameters** to load the system 2.1 tree. Open **Configuration → Heating circuit Rk1** for function blocks and **Time programs** for the three weekly programs. Review the old and new values before submitting changes. The service checks current values and applicable limits and verifies each write by reading it back. A lost write acknowledgement triggers readback and reconciliation.
 4. Save the last complete read under **Snapshots**. After a change, perform another full read, save a second snapshot and compare both. The macOS window prompts you to keep the service running or stop it when you close. From a regular browser tab, use **Connection → Close interface** for the same choice. Closing the tab directly leaves the service running.
-5. For a read-only two-run check against your selected proxy, run `python3 read_twice.py --expect-mode proxy` from the source directory. Use `--expect-mode demo` for the simulator. Each successful job has a new ID, a nonzero request count and 13 results.
+5. For a read-only two-run check against your selected proxy, run `python3 read_twice.py --expect-mode proxy` from the source directory. Use `--expect-mode demo` for the simulator. Each successful job has a new ID and a nonzero request count. The default selection returns 13 results.
+
+Use **Device readings → Choose device readings** to select readings and edit writable parameters in the dashboard. The heating and domestic hot water circuits offer **Auto**, **Standby**, **Day** and **Night**. **Auto** releases remote control to the controller. **Parameters** also contains the public holiday and vacation calendars and the thermal-disinfection settings.
+
+In **Connection**, **Change station address** verifies the same controller at the new address before updating the profile. Set PA6 → P01 at the physical controller first after opening the dialog and adjust the proxy if its upstream address is fixed. **Restart controller** asks for confirmation, then checks whether the controller returns.
 
 Open **Snapshots** to read and download the configuration as JSON. Later, choose the file, review the differences and confirm the eligible changes. The service saves the current settings before applying changes and verifies the result. The same section archives original `.tro_55xx` files and previews their mapped Modbus settings. A complete manufacturer image remains available via the original file and TROVIS-VIEW. See [configuration coverage](COVERAGE.md).
 

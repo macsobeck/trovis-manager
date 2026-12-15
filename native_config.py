@@ -164,7 +164,7 @@ def mapped_values(meta, rows, points):
             continue
         if (
             p.get("nativeId") is None
-            or p.get("nativeScale") is None
+            or (p.get("nativeScale") is None and not p.get("nativeFormat"))
             or not p.get("write")
             or not p.get("live", True)
             or not p.get("liveWrite", True)
@@ -179,7 +179,19 @@ def mapped_values(meta, rows, points):
         if p["kind"] == "coil" and text not in ("0", "1"):
             continue
         try:
-            value = Decimal(text) * Decimal(str(p["nativeScale"]))
+            if p.get("nativeFormat") == "weekday":
+                day = int(text)
+                if not 0 <= day <= 7:
+                    continue
+                value = Decimal((day + 1) % 8)
+            elif p.get("nativeFormat") == "quarter-time":
+                quarters = int(text)
+                if not 0 <= quarters < 96:
+                    continue
+                hour, quarter = divmod(quarters, 4)
+                value = Decimal(hour * 100 + quarter * 15)
+            else:
+                value = Decimal(text) * Decimal(str(p["nativeScale"]))
             lo, hi = Decimal(str(p["min"])), Decimal(str(p["max"]))
             step = Decimal(str(p.get("step", p["scale"])))
             raw = value / Decimal(str(p["scale"]))

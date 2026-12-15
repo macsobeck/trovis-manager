@@ -1,4 +1,4 @@
-# Parameter und Konfigurationssicherung · TROVIS Web v0.9.1
+# Parameter und Konfigurationssicherung · TROVIS Web v0.9.2
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
@@ -6,11 +6,11 @@ Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seine
 
 | Bereich | Gesicherte Modbus-Werte | Wiederherstellung in der App |
 |---|---:|---|
-| Einzelne Katalogwerte einschließlich Funktionsblöcken und Datalogging | 241 | 177 einzeln freigegebene Einstellungen für Anlage 2.1 |
+| Einzelne Katalogwerte einschließlich Funktionsblöcken und Datalogging | 241 | 180 einzeln freigegebene Einstellungen für Anlage 2.1 |
 | Wochenprogramme Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe | 126 | 21 Tagesprogramme mit sechs Wörtern je Tag und bis zu drei Nutzungszeiten je Tag |
 | Wochenprogramme Heizkreis Rk2 und Zählerbus | 84 | Register für Sicherung und Vergleich mit früheren Versionen |
-| Feiertage, Ferien und zugehörige Kreiszuordnung | 50 | Rohwerte |
-| **Summe** | **501** | **303 direkt beschreibbare Registerwerte**, vorbehaltlich Schreibfreigabe des Reglers und gültiger Abhängigkeiten |
+| Feiertage, Ferien und zugehörige Kreiszuordnung | 50 | 20 Feiertage und zehn Ferienzeiträume |
+| **Summe** | **501** | **356 direkt beschreibbare Registerwerte**, vorbehaltlich Schreibfreigabe des Reglers und gültiger Abhängigkeiten |
 
 Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeitstempel, Modellkennung, Anlagenkennziffer und Firmware. Bei fehlenden Werten protokolliert die App jedes nicht gelesene Feld. Ältere JSON-Sicherungen mit kompatiblen Felddefinitionen können auch nach einer Katalogerweiterung als Vorschau geöffnet werden.
 
@@ -18,15 +18,25 @@ Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vo
 
 ## TROVIS 5573 · Firmware 2.14 · Anlage 2.1
 
-Der Katalog enthält 467 Modbus-Werte. Davon sind 207 einzelne Katalogwerte und 260 Wörter der Wochen- und Kalenderprogramme. Für Anlage 2.1 stehen 146 einzelne Einstellungen und 21 Tagesprogramme zum direkten Bearbeiten zur Verfügung. Die direkte Sicherung und Wiederherstellung wurden für FW 2.14 am Simulator geprüft.
+Der Katalog enthält 467 Modbus-Werte. Davon sind 207 einzelne Katalogwerte und 260 Wörter der Wochen- und Kalenderprogramme. Für Anlage 2.1 stehen 149 einzelne Einstellungen, 21 Tagesprogramme und beide Kalender zum direkten Bearbeiten zur Verfügung. Die direkte Sicherung und Wiederherstellung wurden für FW 2.14 am Simulator geprüft.
 
 ## Direktes Bearbeiten
 
 Der Baum für Anlage 2.1 folgt den Kategorien Konfiguration, Parameter, Zeitprogramme, Sensoren, Firmwareversion und Seriennummer, Erweiterte Anzeige sowie Datalogging. Die Funktionsblöcke der Gruppen CO1, CO4, CO5, CO6 und CO8 wurden mit dem Modbus-Schreibkennzeichen `RO=0` und dem für die Firmware passenden TROVIS-VIEW-Gerätebaum abgeglichen. Für Anlage 2.1 sind 65 Schalter bei FW 3.11 und 34 bei FW 2.14 freigegeben. CO1‑F01, CO1‑F02 und CO1‑F03 entsprechen CL1025 bis CL1027. Vor jeder Änderung wird der aktuelle Wert gelesen und der neue Wert nach dem Schreiben kontrolliert. Für Wochenprogramme prüft der Dienst den ganzen Tagesblock und schreibt die sechs Wörter zusammen.
 
-Feiertage und Ferien erscheinen als Registerwerte. Für die Eingabe von Kalenderdaten, für Anzeigeplätze des Raumleitgeräts und für Änderungen am Modbus-Verbindungsmodus verwendet man TROVIS-VIEW. CO6‑F01 und CO6‑F02 bleiben im Baum lesbar, weil sie die Verbindung für die anschließende Rückleseprüfung verändern können. Die freigegebenen Datalogging-Felder betreffen die Reglerkonfiguration. Der in der Übersicht gezeigte Messverlauf wird von TROVIS Web aufgezeichnet.
+Die Kalender werden als zusammenhängende Modbus-Blöcke gelesen und geschrieben (HR3500 bis HR3519 und HR3520 bis HR3549). Ausgewählte Ferien gelten für Heizkreis Rk1, Trinkwasser oder beide. Neue Kalendereingaben kommen in die gemeinsame Schreibvorschau und lassen sich auch aus einer JSON-Sicherung wiederherstellen. Die Bedienoberfläche zeigt Datum und Regelkreis statt Rohwort.
+
+CO4 F14 und die Einstellungen Wochentag (HR41831), Start (HR41832), Ende (HR41833), Temperatur (HR41830) und Haltezeit (HR41839) stehen für die thermische Desinfektion zur Verfügung. Beim Einschalten prüft der Dienst, ob der Speichersensor SF1 konfiguriert ist. Start und Ende sind in 15-Minuten-Schritten einstellbar. Anzeigeplätze des Raumleitgeräts und Modbus-Verbindungsmodus bleiben in TROVIS-VIEW einstellbar. CO6‑F01 und CO6‑F02 bleiben im Baum lesbar, weil sie die Verbindung für die anschließende Rückleseprüfung verändern können. Die freigegebenen Datalogging-Felder betreffen die Reglerkonfiguration. Der in der Übersicht gezeigte Messverlauf wird von TROVIS Web aufgezeichnet.
 
 Vor dem Schreiben prüft die App gekoppelte Grenzwerte und bei aktiver Fußbodenheizung die Obergrenzen für Vorlauftemperatur und Heizkennliniensteigung. Die Wochenprogramme bleiben auf maximal drei Nutzungszeiten je Tag begrenzt. [SAMSON EB 5573-1, Abschnitt 16.2](https://www.samsongroup.com/document/e55731de_3.10.xx.pdf#page=109)
+
+## Betriebsarten, Stationsadresse und Neustart
+
+Die Vorgaben für Rk1 und Trinkwasser verwenden HR40106 und HR40112. Auto gibt die Regelung über CL89 beziehungsweise CL95 an den Regler zurück. Die App prüft die Betriebsart nach der Änderung. Bei FW 3.11 liest sie den wirksamen Modus über HR40074 und HR40077. Betriebsmodi und Neustart sind Bedienaufträge außerhalb des wiederherstellbaren Parametersatzes. [GLT- und Auto-Verhalten](https://github.com/Tom-Bom-badil/samson_trovis_557x/discussions/87)
+
+HR40143 ist im SAMSON-Modbus-Registerplan als lesbar ausgewiesen. Nach einer Änderung in PA6 → P01 prüft die App die neue Adresse zusammen mit Modell, Anlagenkennziffer, Firmware und Regler-ID. Bei erfolgreicher Prüfung übernimmt sie die Adresse und behält die lokale Historie derselben Verbindung.
+
+Der Neustart verwendet die Sonderfunktion am Register HR40005, abgeglichen mit dem SAMSON-Bootmanager 1.62. Der Dienst sendet den Neustart genau einmal und prüft anschließend, ob derselbe Regler antwortet. Die Befehlsfolge wurde in beiden Firmwareprofilen simuliert.
 
 ## TROVIS-VIEW-Original
 
