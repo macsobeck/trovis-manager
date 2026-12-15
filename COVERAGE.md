@@ -1,4 +1,4 @@
-# Parameter und Konfigurationssicherung · TROVIS Web v0.9.2
+# Parameter und Konfigurationssicherung · TROVIS Web v0.9.3
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
@@ -24,7 +24,7 @@ Der Katalog enthält 467 Modbus-Werte. Davon sind 207 einzelne Katalogwerte und 
 
 Der Baum für Anlage 2.1 folgt den Kategorien Konfiguration, Parameter, Zeitprogramme, Sensoren, Firmwareversion und Seriennummer, Erweiterte Anzeige sowie Datalogging. Die Funktionsblöcke der Gruppen CO1, CO4, CO5, CO6 und CO8 wurden mit dem Modbus-Schreibkennzeichen `RO=0` und dem für die Firmware passenden TROVIS-VIEW-Gerätebaum abgeglichen. Für Anlage 2.1 sind 65 Schalter bei FW 3.11 und 34 bei FW 2.14 freigegeben. CO1‑F01, CO1‑F02 und CO1‑F03 entsprechen CL1025 bis CL1027. Vor jeder Änderung wird der aktuelle Wert gelesen und der neue Wert nach dem Schreiben kontrolliert. Für Wochenprogramme prüft der Dienst den ganzen Tagesblock und schreibt die sechs Wörter zusammen.
 
-Die Kalender werden als zusammenhängende Modbus-Blöcke gelesen und geschrieben (HR3500 bis HR3519 und HR3520 bis HR3549). Ausgewählte Ferien gelten für Heizkreis Rk1, Trinkwasser oder beide. Neue Kalendereingaben kommen in die gemeinsame Schreibvorschau und lassen sich auch aus einer JSON-Sicherung wiederherstellen. Die Bedienoberfläche zeigt Datum und Regelkreis statt Rohwort.
+Die Kalender werden als zusammenhängende Modbus-Blöcke gelesen und geschrieben (HR3500 bis HR3519 und HR3520 bis HR3549). Ausgewählte Ferien gelten für Heizkreis Rk1, Trinkwasser oder beide. Der Kalenderdialog liest den aktuellen Stand. Die Vorschau zeigt Datum, Regelkreis und Kommentar. Die App schreibt die geplanten Reglerdaten erst nach Bestätigung und prüft die aktiven Einträge beim Rücklesen. Leere Ferienplätze können ihre Standard-Kreiszuordnung behalten. Kommentare gehören zur lokalen Datenbank der App und bleiben dem jeweiligen Datum oder Zeitraum zugeordnet. Kalenderdaten können weiterhin aus einer JSON-Sicherung wiederhergestellt werden.
 
 CO4 F14 und die Einstellungen Wochentag (HR41831), Start (HR41832), Ende (HR41833), Temperatur (HR41830) und Haltezeit (HR41839) stehen für die thermische Desinfektion zur Verfügung. Beim Einschalten prüft der Dienst, ob der Speichersensor SF1 konfiguriert ist. Start und Ende sind in 15-Minuten-Schritten einstellbar. Anzeigeplätze des Raumleitgeräts und Modbus-Verbindungsmodus bleiben in TROVIS-VIEW einstellbar. CO6‑F01 und CO6‑F02 bleiben im Baum lesbar, weil sie die Verbindung für die anschließende Rückleseprüfung verändern können. Die freigegebenen Datalogging-Felder betreffen die Reglerkonfiguration. Der in der Übersicht gezeigte Messverlauf wird von TROVIS Web aufgezeichnet.
 

@@ -1017,12 +1017,25 @@ dialog::backdrop {
 }
 
 .calendar-entry .stacked-field {
-  flex: 1 1 95px;
+  flex: 1 1 92px;
   margin: 0;
+}
+
+.calendar-entry .calendar-label {
+  flex: 2 1 150px;
+  min-width: 0;
+}
+
+.calendar-entry legend {
+  margin-inline: -4px 0;
+  padding-inline: 4px;
+  font-size: 13px;
+  font-weight: 650;
 }
 
 .calendar-circuits {
   display: flex;
+  flex: 1 1 60%;
   flex-wrap: wrap;
   align-self: center;
   gap: 6px 12px;
@@ -1031,4 +1044,52 @@ dialog::backdrop {
 .calendar-circuits label {
   white-space: nowrap;
   font-size: 13px;
+}
+
+#calendarComparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin-top: 8px;
+}
+
+.calendar-summary {
+  align-self: start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.calendar-summary h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.calendar-summary ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.calendar-summary li {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.calendar-summary small {
+  display: block;
+  color: var(--muted);
+}
+
+.calendar-status {
+  margin-block: 8px;
+  color: var(--deep);
+}
+
+@media (max-width: 520px) {
+  #calendarComparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

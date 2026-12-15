@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Release v0.9.3 · 15. Dezember 2026
+
+- Alle 42 Python-Tests bestanden. Die neue Kalenderprüfung deckt Kommentare nach einem Dienstneustart, nach Umordnung der Einträge und nach erfolgreich nachgeholtem Rücklesen ab. Reine Kommentaränderungen erzeugen keinen Modbus-Schreibzugriff.
+- Chrome, Firefox und Opera prüften Feiertage und Ferien mit Datum, Regelkreisen und Kommentar in der Vorschau. Die Vorschau und der Rücksprung zur Eingabe lösten keinen Schreibauftrag aus. Nach bestätigtem Schreiben blieb der Kommentar beim erneuten Öffnen erhalten. Die Vorschau wurde auch bei 390 Pixeln Breite geprüft.
+- Die macOS-App startete auf arm64 und unter x86_64 via Rosetta. System-WebKit prüfte die Vorschau vor dem Schreiben. Die Paketdateien, das Finder-Icon und die macOS-Signatur wurden geprüft. Die Schreibtests verwendeten Simulatoren.
+
 ## Release v0.9.2 · 15. Dezember 2026
 
 - Alle 39 Python-Tests bestanden. Dazu gehören die Proxy-Tests für Modbus TCP und RTU over TCP mit lokalen Simulatoren. Beide Firmwareprofile wurden mit Anzeigeauswahl, Auto/Standby/Day/Night, Kalenderbearbeitung, Desinfektionsparametern und Wiederherstellung geprüft.

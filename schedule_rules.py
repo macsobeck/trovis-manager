@@ -133,6 +133,29 @@ def validate_schedule(group, words):
     )
 
 
+def calendar_rows(key, words):
+    _, stride, _, _ = CALENDARS[key]
+    for start in range(0, len(words), stride):
+        row = words[start : start + stride]
+        if 0 in row:
+            break
+        if stride != 1 or row[0] != 9999:
+            yield row
+
+
+def calendar_matches(key, actual, expected):
+    return list(calendar_rows(key, actual)) == list(calendar_rows(key, expected))
+
+
+def calendar_entry_keys(key, words):
+    occurrences = {}
+    for row in calendar_rows(key, words):
+        dates = "/".join(str(word) for word in row)
+        occurrence = occurrences.get(dates, 0) + 1
+        occurrences[dates] = occurrence
+        yield f"{dates}/{occurrence}"
+
+
 def validate_group(key, words):
     if key not in CALENDARS:
         return validate_schedule(key, words)

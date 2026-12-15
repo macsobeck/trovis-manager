@@ -25,6 +25,7 @@ from controllers import (
 from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
 from native_config import archive_table
 from simulator import Simulator
+from schedule_rules import CALENDARS
 from registers import numeric, decode, encode, batches
 from configuration import ConfigurationStore, point_info
 
@@ -367,7 +368,8 @@ class Service:
                     self.db.execute("DELETE FROM write_jobs")
                     self.db.execute(
                         "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%' "
-                        "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%'"
+                        "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%' "
+                        "OR key LIKE 'calendar_comments/%'"
                     )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
@@ -540,12 +542,13 @@ class Service:
             ):
                 raise ValueError("JOB_ACTIVE")
             changes = []
+            calendar_edits = {}
             payload = payload or {}
             persistent = op in PERSISTENT_OPERATIONS
             self._check_expected_profile(
                 payload, required=op in (
                     "config-preview", "config-restore", "station-prepare", "station-adopt",
-                    "controller-restart",
+                    "controller-restart", "calendar-read",
                 )
             )
             if op == "parameters-read":
@@ -600,7 +603,7 @@ class Service:
                 ):
                     raise ValueError("INVALID_CHANGES")
                 if op == "write":
-                    changes = self.configuration.expand_direct_changes(changes)
+                    changes, calendar_edits = self.configuration.expand_direct_changes(changes)
                 ids = set()
                 for change in changes:
                     if not isinstance(change, dict):
@@ -649,6 +652,10 @@ class Service:
                 else:
                     self.configuration.validate(payload.get("file"))
                     changes = {"file": payload["file"]}
+            elif op == "calendar-read":
+                changes = payload.get("calendar")
+                if not isinstance(changes, str) or changes not in CALENDARS:
+                    raise ValueError("INVALID_CALENDAR")
             elif op == "station-adopt":
                 self._require_idle()
                 unit = payload.get("unit")
@@ -672,6 +679,8 @@ class Service:
                 items = self._device_read_points()
             elif op == "parameters-read":
                 items = self._active_parameters()
+            elif op == "calendar-read":
+                items = self.configuration.groups[changes]
             elif op.startswith("station-"):
                 items = [self._parameter(STATION_POINT)]
             elif op == "controller-restart":
@@ -686,7 +695,7 @@ class Service:
                         r.update({k: c[k] for k in ("de", "en", "unit")})
                     else:
                         r.update(point_info(self._parameter(r["id"])))
-            elif op == "parameters-read" or op.startswith(("station-", "controller-")):
+            elif op in ("parameters-read", "calendar-read") or op.startswith(("station-", "controller-")):
                 for r, p in zip(results, items):
                     r.update(point_info(p))
             job = dict(
@@ -703,6 +712,8 @@ class Service:
                 ),
                 log=[],
             )
+            if calendar_edits:
+                job["calendarEdits"] = calendar_edits
             if persistent:
                 self.db.execute(
                     "INSERT INTO write_jobs VALUES (?,?,?,?,?)",
@@ -844,6 +855,8 @@ class Service:
                     dict(ts=time.time(), phase="reconciled", point=pid)
                 )
                 self._record(pid, item["value"], time.time())
+                if (group := p.get("writeGroup")) in CALENDARS:
+                    self.configuration._store_verified_calendar_comments(previous, group)
                 self._save_write(previous)
                 self.db.execute(
                     "DELETE FROM uncertain WHERE site=? AND point=?", (self.site(), pid)
@@ -1124,6 +1137,8 @@ class Service:
                 status = self._read_job(job)
             elif operation == "parameters-read":
                 status = self.configuration.read_parameters(job)
+            elif operation == "calendar-read":
+                status = self.configuration.read_parameters(job, calendar=changes)
             elif operation == "write":
                 status = self._direct_write(job, changes)
             elif operation == "config-backup":

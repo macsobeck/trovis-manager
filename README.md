@@ -1,4 +1,4 @@
-# TROVIS Web v0.9.2
+# TROVIS Web v0.9.3
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
@@ -20,13 +20,19 @@ Der Proxy übernimmt die Verbindung zum Regler und kann dahinter auch einen tran
 
 - **Gerätewerte → Gerätewerte auswählen** konfiguriert die Anzeige in der Übersicht und auf der Parameterseite. Die Auswahl wird für die Verbindung gespeichert. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten.
 - Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Jede Temperaturreihe hat eine feste Farbe und ein Linienmuster. Messwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf. Das gilt auch für vorhandene Verlaufswerte.
-- **Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Unter **Parameter → Anlagenübergreifend** lassen sich bis zu 20 Feiertage und zehn Ferienzeiträume eintragen, bearbeiten und löschen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+- **Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Unter **Parameter → Anlagenübergreifend** stehen die Kalender für bis zu 20 Feiertage und zehn Ferienzeiträume. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
 - Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15‑Minuten‑Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
 - In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Trinkwasserkreis** sind Wochentag, Start, Ende, Temperatur und Haltezeit der thermischen Desinfektion einstellbar. Der Funktionsblock **CO4 F14** schaltet die Desinfektion ein oder aus.
 - Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
 - Unter **Parametersätze** lässt sich der letzte vollständig gelesene Satz speichern. Nach Änderungen erneut vollständig auslesen, den zweiten Satz speichern und beide vergleichen.
 - **Geräteaufträge** zeigt die letzten zehn Aufträge in einer scrollbaren Liste. **Liste leeren** blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar. Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage.
+
+### Feiertage und Ferien
+
+Öffne **Parameter → Anlagenübergreifend → Feiertage** oder **Ferien** und wähle **Bearbeiten**. Der Dialog liest den Kalender direkt vom Regler. Du kannst einen Feiertag oder Ferienzeitraum eintragen, ändern oder löschen und einen Kommentar wie „Weihnachten“ oder „Winterurlaub“ ergänzen. Der Regler speichert wiederkehrende Daten aus Tag und Monat.
+
+**Vorschau** zeigt die bisherigen und die geplanten Einträge mit Datum, Kommentar und den gewählten Regelkreisen. Über **Zurück** kannst du weiter bearbeiten. **Am Regler speichern** bestätigt die angezeigte Änderung. Der Dialog zeigt anschließend das Rückleseergebnis. Kommentare bleiben je Datum oder Zeitraum in der lokalen App gespeichert. Bei einer reinen Kommentaränderung heißt die Bestätigung **Kommentare speichern**.
 
 ### Stationsadresse und Reglerneustart
 
@@ -78,7 +84,7 @@ TROVIS Web supports the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, b
 4. Save the last complete read under **Snapshots**. After a change, perform another full read, save a second snapshot and compare both. The macOS window prompts you to keep the service running or stop it when you close. From a regular browser tab, use **Connection → Close interface** for the same choice. Closing the tab directly leaves the service running.
 5. For a read-only two-run check against your selected proxy, run `python3 read_twice.py --expect-mode proxy` from the source directory. Use `--expect-mode demo` for the simulator. Each successful job has a new ID and a nonzero request count. The default selection returns 13 results.
 
-Use **Device readings → Choose device readings** to select readings and edit writable parameters in the dashboard. The heating and domestic hot water circuits offer **Auto**, **Standby**, **Day** and **Night**. **Auto** releases remote control to the controller. **Parameters** also contains the public holiday and vacation calendars and the thermal-disinfection settings.
+Use **Device readings → Choose device readings** to select readings and edit writable parameters in the dashboard. The heating and domestic hot water circuits offer **Auto**, **Standby**, **Day** and **Night**. **Auto** releases remote control to the controller. **Parameters** also contains the thermal-disinfection settings. Open **System-wide settings → Public holidays** or **Vacation periods** and select **Edit** to read the current calendar. Add a comment per entry, review the dates and assigned circuits in **Preview**, then select **Save to controller**. Comments are stored in the local app.
 
 In **Connection**, **Change station address** verifies the same controller at the new address before updating the profile. Set PA6 → P01 at the physical controller first after opening the dialog and adjust the proxy if its upstream address is fixed. **Restart controller** asks for confirmation, then checks whether the controller returns.
 

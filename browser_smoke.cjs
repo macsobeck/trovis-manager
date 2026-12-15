@@ -106,7 +106,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.2 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.3 · Design by macsobeck");
     await page.locator("#deviceValues summary").click();
     await page.locator("#parameterDeviceValues .paramrow").first().waitFor();
     await page.locator("#deviceValues summary").click();
@@ -250,26 +250,71 @@ async function main() {
     assert.deepEqual(mode.results.map(item => [item.id, item.value]), [["rk1.operating-mode", 4]]);
 
     await page.locator("#reviewPanel").waitFor({state: "hidden"});
-    for (const id of ["parameters", "across", "vacation"]) {
-      const group = page.locator('#params [data-group="' + id + '"]');
-      if (!(await group.evaluate(details => details.open))) {
-        await group.locator(":scope > summary").click();
+    let calendarWrites = 0;
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/write") {
+        calendarWrites++;
       }
+    });
+    async function openCalendar(id, groupId) {
+      for (const id of ["parameters", "across", groupId]) {
+        const group = page.locator('#params [data-group="' + id + '"]');
+        if (!(await group.evaluate(details => details.open))) {
+          await group.locator(":scope > summary").click();
+        }
+      }
+      await page.locator('#params [data-id="' + id + '"] button').click();
+      await page.locator("#calendarEditor").waitFor();
     }
-    await page.locator('#params [data-id="calendar.vacations"] button').click();
+    await openCalendar("calendar.holidays", "holiday");
+    await page.locator("#addCalendarEntry").click();
+    await page.locator(".calendar-date").fill("31.02.");
+    await page.locator(".calendar-comment").fill("Weihnachten");
+    await page.locator("#previewCalendar").click();
+    await page.locator("#calendarError").waitFor();
+    assert.equal(calendarWrites, 0);
+    await page.locator(".calendar-date").fill("25.12.2026");
+    await page.locator("#previewCalendar").click();
+    const publicHoliday = await page.locator("#calendarComparison").innerText();
+    assert.ok(publicHoliday.includes("25.12.") && publicHoliday.includes("Weihnachten"), publicHoliday);
+    assert.ok(await page.locator("#calendarPreview").isVisible());
+    assert.equal(calendarWrites, 0);
+    await page.locator("#backCalendar").click();
+    assert.equal(await page.locator(".calendar-comment").inputValue(), "Weihnachten");
+    await page.locator("#previewCalendar").click();
+    const holiday = await finished(await submit("#confirmCalendar", "/api/write"));
+    assert.equal(holiday.done, 20);
+    await page.locator("#calendarStatus").waitFor();
+    await page.waitForFunction(() => document.querySelector("#calendarStatus").textContent.includes("Gespeichert"));
+    await page.locator("#cancelCalendar").click();
+
+    await openCalendar("calendar.vacations", "vacation");
     await page.locator("#addCalendarEntry").click();
     await page.locator(".calendar-date").nth(0).fill("28.12.");
-    await page.locator(".calendar-date").nth(1).fill("05.01.");
+    await page.locator(".calendar-date").nth(1).fill("2027-01-05");
+    await page.locator(".calendar-comment").fill("Winterurlaub");
     await page.locator(".calendar-circuits input[value='1']").check();
     await page.locator(".calendar-circuits input[value='8']").check();
+    await page.locator("#previewCalendar").click();
+    const vacation = await page.locator("#calendarComparison").innerText();
+    for (const text of ["28.12.–05.01.", "Winterurlaub", "Heizung Rk1", "Trinkwasser"]) {
+      assert.ok(vacation.includes(text), vacation);
+    }
+    assert.equal(calendarWrites, 1);
     if (process.env.FEATURE_SCREENSHOT) {
       await page.screenshot({path: process.env.FEATURE_SCREENSHOT});
     }
-    await page.locator("#calendarForm button[type=submit]").click();
-    await page.locator("#review").click();
-    assert.ok((await page.locator("#reviewRows").innerText()).includes("28.12.–05.01."));
-    const holiday = await finished(await submit("#send", "/api/write"));
-    assert.equal(holiday.done, 30);
+    await page.setViewportSize({width: 390, height: 844});
+    assert.equal(await page.locator("#calendarComparison").evaluate(grid =>
+      getComputedStyle(grid).gridTemplateColumns.split(" ").length), 1);
+    await page.setViewportSize({width: 1280, height: 900});
+    assert.equal((await finished(await submit("#confirmCalendar", "/api/write"))).done, 30);
+    await page.waitForFunction(() => document.querySelector("#calendarStatus").textContent.includes("Gespeichert"));
+    await page.locator("#cancelCalendar").click();
+    await page.reload();
+    await openCalendar("calendar.vacations", "vacation");
+    assert.equal(await page.locator(".calendar-comment").inputValue(), "Winterurlaub");
+    await page.locator("#cancelCalendar").click();
 
     await page.locator("[data-nav=connection]").click();
     await page.locator("#changeStation").click();

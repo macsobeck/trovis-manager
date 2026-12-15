@@ -112,7 +112,7 @@
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
     <aside id="jobsPanel" class="panel jobs"><div class="panelhead"><div><div class="kicker" data-t="diagnostics"></div><h2 id="jobsTitle" data-t="jobs"></h2></div><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div><div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div></aside>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 0.9.2 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 0.9.3 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
@@ -158,13 +158,23 @@
   <dialog id="calendarDialog" aria-labelledby="calendarTitle" aria-describedby="calendarIntro">
     <h2 id="calendarTitle"></h2>
     <p id="calendarIntro"></p>
-    <form id="calendarForm">
-      <div id="calendarEntries"></div>
-      <button id="addCalendarEntry" type="button" data-t="addCalendarEntry"></button>
+    <p id="calendarStatus" class="calendar-status" role="status" hidden></p>
+    <form id="calendarForm" novalidate>
+      <div id="calendarEditor" hidden>
+        <div id="calendarEntries"></div>
+        <button id="addCalendarEntry" type="button" data-t="addCalendarEntry"></button>
+      </div>
+      <section id="calendarPreview" aria-labelledby="calendarPreviewTitle" hidden>
+        <h3 id="calendarPreviewTitle" data-t="calendarPreview"></h3>
+        <div id="calendarComparison"></div>
+      </section>
       <p id="calendarError" class="notice error" role="alert" hidden></p>
       <div class="actions dialog-actions">
         <button id="cancelCalendar" type="button" data-t="cancel"></button>
-        <button type="submit" class="primary" data-t="stageSchedule"></button>
+        <button id="retryCalendarRead" type="button" data-t="calendarReadAgain" hidden></button>
+        <button id="backCalendar" type="button" data-t="back" hidden></button>
+        <button id="previewCalendar" type="submit" class="primary" data-t="calendarPreview" hidden></button>
+        <button id="confirmCalendar" type="button" class="primary" data-t="calendarSave" hidden></button>
       </div>
     </form>
   </dialog>

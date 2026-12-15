@@ -43,6 +43,28 @@ const dictionaries = {
   calendarHolidayIntro: ['Bis zu 20 Feiertage (Tag und Monat). Dafür gilt das Sonntagsprogramm.', 'Up to 20 dates (day and month). The Sunday program applies on public holidays.'],
   calendarVacationIntro: ['Bis zu zehn Ferienzeiträume mit Beginn, Ende und mindestens einem Regelkreis.', 'Up to ten vacation periods with a start, an end and at least one circuit.'],
   calendarDate: ['Datum (TT.MM.)', 'Date (DD.MM.)'],
+  calendarAnnualDates: ['Der Regler speichert Tag und Monat.', 'The controller saves the day and month.'],
+  calendarComment: ['Kommentar', 'Comment'],
+  holidayHeading: ['Feiertag', 'Public holiday'],
+  vacationHeading: ['Ferienzeitraum', 'Vacation period'],
+  close: ['Schließen', 'Close'],
+  calendarCommentHint: ['Kommentare bleiben in dieser App gespeichert.', 'Comments are stored in this app.'],
+  calendarPreview: ['Vorschau', 'Preview'],
+  calendarProposed: ['Geplante Einträge', 'Proposed entries'],
+  calendarPrevious: ['Bisherige Einträge', 'Current entries'],
+  calendarNoEntries: ['Keine Einträge', 'No entries'],
+  calendarReadAgain: ['Erneut auslesen', 'Read again'],
+  calendarReading: ['Kalender wird vom Regler gelesen …', 'Reading calendar from the controller …'],
+  calendarSaving: ['Änderungen werden gespeichert und geprüft …', 'Saving and verifying the changes …'],
+  calendarSaved: ['Gespeichert und geprüft.', 'Saved and verified.'],
+  calendarSave: ['Am Regler speichern', 'Save to controller'],
+  calendarSaveComments: ['Kommentare speichern', 'Save comments'],
+  calendarNeedsCircuit: ['Wähle mindestens einen Regelkreis für diesen Ferienzeitraum.', 'Choose at least one circuit for this vacation period.'],
+  calendarCurrentLoaded: ['Aktueller Reglerstand geladen. Prüfe die Eingaben erneut.', 'The current calendar was read. Review the entries again.'],
+  calendarUnchanged: ['Die Einträge stimmen mit dem aktuellen Stand überein.', 'The entries match the current calendar.'],
+  'calendar-read': ['Kalender lesen', 'Read calendar'],
+  CALENDAR_CHANGED: ['Der Kalender wurde zwischenzeitlich geändert. Lies den aktuellen Stand erneut aus.', 'The calendar changed. Read the current entries again.'],
+  INVALID_CALENDAR_COMMENT: ['Je Eintrag sind bis zu 160 Zeichen für den Kommentar möglich.', 'Each entry can have a comment of up to 160 characters.'],
   addCalendarEntry: ['Eintrag hinzufügen', 'Add entry'],
   removeCalendarEntry: ['Entfernen', 'Remove'],
   vacationHeating: ['Heizung Rk1', 'Heating Rk1'],
@@ -350,7 +372,8 @@ const label = p => p?.[language] || p?.id || '—';
 const point = id => state?.points?.find(p => p.id === id);
 const devicePoint = id => state?.devicePoints?.find(p => p.id === id);
 const parameterPoint = id => state?.parameterPoints?.find(p => p.id === id) || devicePoint(id);
-const complexPoint = p => ['schedule', 'holiday', 'vacation'].includes(p.kind);
+const calendarPoint = p => ['holiday', 'vacation'].includes(p?.kind);
+const complexPoint = p => p.kind === 'schedule' || calendarPoint(p);
 const requestId = () => Array.from(
   crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')
 ).join('');
@@ -984,13 +1007,21 @@ function parameterRow(p, editable, inDeviceList = false) {
 
 function setEditorState(editor, p, current) {
   if (!editor) return;
-  editor.disabled = sending || (!p.action && current?.v == null);
+  editor.disabled = sending || (!p.action && !calendarPoint(p) && current?.v == null);
   editor.title = editor.disabled && !sending ? t('readValueFirst') : '';
 }
 
 function showParameterValue(row, p, current) {
   const value = row.querySelector('.paramvalue');
-  value.textContent = display(p, current?.v);
+  if (calendarPoint(p) && Array.isArray(current?.v)) {
+    const rows = calendarRows(p.kind, current.v);
+    const entries = rows.slice(0, 2).map((row, i) => {
+      const comment = current.comments?.[i];
+      return calendarEntryDate(row) + (comment ? ' · ' + comment : '');
+    });
+    if (rows.length > entries.length) entries.push('+' + (rows.length - entries.length));
+    value.textContent = entries.join('  /  ') || t('calendarNoEntries');
+  } else value.textContent = display(p, current?.v);
   value.title = ageTag(current);
   setEditorState(row.querySelector('input, select, button'), p, current);
 }
@@ -1748,22 +1779,27 @@ byId('deviceEditForm').onsubmit = event => {
 
 const calendarDialog = byId('calendarDialog');
 const calendarCircuits = [[1, 'vacationHeating'], [2, 'RK2'], [4, 'RK3'], [8, 'vacationDhw']];
-let calendarDraft;
+let calendarDraft = null;
 
 function rowDate(value) {
   return String(Math.floor(value / 100)).padStart(2, '0') + '.' + String(value % 100).padStart(2, '0') + '.';
 }
 
 function parseCalendarDate(text) {
-  const match = /^(\d{1,2})\.(\d{1,2})\.?$/.exec(text.trim());
-  if (!match) return NaN;
-  const day = Number(match[1]), month = Number(match[2]);
-  const date = new Date(Date.UTC(2000, month - 1, day));
+  const match = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?$/.exec(text.trim());
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text.trim());
+  if (!match && !iso) return NaN;
+  const [day, month, year] = (match ? [match[1], match[2], match[3] || 2000] : [iso[3], iso[2], iso[1]]).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? day * 100 + month : NaN;
 }
 
 function circuitLabels(mask) {
   return calendarCircuits.filter(([bit]) => mask & bit).map(([, key]) => t(key)).join(', ');
+}
+
+function calendarEntryDate([start, end]) {
+  return rowDate(start) + (end ? '–' + rowDate(end) : '');
 }
 
 function calendarRows(kind, words) {
@@ -1778,15 +1814,24 @@ function calendarRows(kind, words) {
   return rows;
 }
 
-function appendCalendarRow([start, end, mask] = []) {
+function updateCalendarRows() {
+  const list = byId('calendarEntries');
+  const vacation = calendarDraft.point.kind === 'vacation';
+  byId('addCalendarEntry').disabled = list.children.length >= (vacation ? 10 : 20);
+  [...list.children].forEach((row, index) => {
+    row.querySelector('legend').textContent = t(vacation ? 'vacationHeading' : 'holidayHeading') + ' ' + (index + 1);
+  });
+}
+
+function appendCalendarRow([start, end, mask] = [], comment = '') {
   const holiday = calendarDraft.point.kind === 'holiday';
   const entry = el('fieldset', 'calendar-entry');
+  entry.append(el('legend'));
   const dates = holiday ? [['calendarDate', start]] : [['scheduleStart', start], ['scheduleEnd', end]];
   for (const [key, word] of dates) {
     const field = el('label', 'stacked-field');
     const input = el('input');
     input.type = 'text';
-    input.inputMode = 'text';
     input.className = 'calendar-date';
     input.placeholder = language === 'de' ? 'TT.MM.' : 'DD.MM.';
     input.required = true;
@@ -1794,6 +1839,13 @@ function appendCalendarRow([start, end, mask] = []) {
     field.append(el('span', '', t(key)), input);
     entry.append(field);
   }
+  const field = el('label', 'stacked-field calendar-label');
+  const note = el('input', 'calendar-comment');
+  note.type = 'text';
+  note.maxLength = 160;
+  note.value = comment;
+  field.append(el('span', '', t('calendarComment')), note);
+  entry.append(field);
   if (!holiday) {
     const circuits = el('div', 'calendar-circuits');
     for (const [bit, key] of calendarCircuits) {
@@ -1812,53 +1864,213 @@ function appendCalendarRow([start, end, mask] = []) {
   remove.type = 'button';
   remove.onclick = () => {
     entry.remove();
-    byId('addCalendarEntry').disabled = false;
+    updateCalendarRows();
     byId('addCalendarEntry').focus();
   };
   entry.append(remove);
-  const list = byId('calendarEntries');
-  list.append(entry);
-  byId('addCalendarEntry').disabled = list.children.length >= (holiday ? 20 : 10);
+  byId('calendarEntries').append(entry);
+  updateCalendarRows();
   return entry;
 }
 
-function openCalendar(p) {
-  const current = state.parameterValues?.[p.id]?.v;
-  if (!Array.isArray(current)) return;
-  const saved = drafts.get(p.id);
-  calendarDraft = {point: p, old: saved?.old ?? current};
-  byId('calendarTitle').textContent = label(p);
-  byId('calendarIntro').textContent = t(p.kind === 'holiday' ? 'calendarHolidayIntro' : 'calendarVacationIntro');
+function calendarSummary(title, rows, comments) {
+  const section = el('div', 'calendar-summary');
+  section.append(el('h4', '', t(title)));
+  if (!rows.length) {
+    section.append(el('p', 'muted', t('calendarNoEntries')));
+    return section;
+  }
+  const list = el('ul');
+  rows.forEach((row, i) => {
+    const item = el('li');
+    item.append(el('strong', '', calendarEntryDate(row)));
+    if (row.length === 3) item.append(el('small', '', circuitLabels(row[2])));
+    if (comments[i]) item.append(el('div', '', comments[i]));
+    list.append(item);
+  });
+  section.append(list);
+  return section;
+}
+
+function calendarStatus(status = '') {
+  byId('calendarStatus').textContent = status ? t(status) : '';
+  byId('calendarStatus').hidden = !status;
+}
+
+function showCalendarStep(step) {
+  const editing = step === 'edit';
+  const preview = step === 'preview';
+  byId('calendarEditor').hidden = !editing;
+  byId('previewCalendar').hidden = !editing;
+  byId('calendarPreview').hidden = !preview;
+  byId('backCalendar').hidden = !preview;
+  byId('confirmCalendar').hidden = !preview;
+  byId('retryCalendarRead').hidden = true;
+}
+
+function calendarJobError(job) {
+  return job.error || job.results.find(result => result.error)?.error || 'requestError';
+}
+
+async function loadCalendar(keepEntries = false) {
+  const draft = calendarDraft;
+  if (draft.busy) return;
+  draft.busy = true;
+  showCalendarStep('loading');
+  calendarStatus('calendarReading');
   dialogError('calendarError');
+  try {
+    const job = await runControllerAction('/api/calendars/read', {
+      expectedProfile: draft.expectedProfile, calendar: draft.point.id
+    });
+    if (calendarDraft !== draft || !calendarDialog.open) return;
+    if (job.status !== 'done' || !job.calendar) throw Error(deviceError(calendarJobError(job)));
+    draft.old = job.calendar.words;
+    draft.oldComments = job.calendar.comments;
+    if (!keepEntries) {
+      byId('calendarEntries').replaceChildren();
+      calendarRows(draft.point.kind, draft.old).forEach((row, i) => appendCalendarRow(row, draft.oldComments[i]));
+    }
+    updateCalendarRows();
+    showCalendarStep('edit');
+    calendarStatus(keepEntries ? 'calendarCurrentLoaded' : '');
+  } catch (error) {
+    if (calendarDraft !== draft || !calendarDialog.open) return;
+    calendarStatus();
+    dialogError('calendarError', error.message);
+    byId('retryCalendarRead').hidden = false;
+  } finally {
+    draft.busy = false;
+  }
+}
+
+function openCalendar(p) {
+  if (calendarDialog.open) return;
+  calendarDraft = {point: p, expectedProfile: configTarget(), busy: false};
+  byId('calendarTitle').textContent = label(p);
+  byId('calendarIntro').textContent = [
+    t(p.kind === 'holiday' ? 'calendarHolidayIntro' : 'calendarVacationIntro'),
+    t('calendarAnnualDates'), t('calendarCommentHint')
+  ].join(' ');
   byId('calendarEntries').replaceChildren();
-  byId('addCalendarEntry').disabled = false;
-  for (const row of calendarRows(p.kind, saved?.value ?? current)) appendCalendarRow(row);
+  byId('cancelCalendar').textContent = t('cancel');
   calendarDialog.showModal();
+  loadCalendar();
 }
 
 byId('addCalendarEntry').onclick = () => appendCalendarRow().querySelector('input').focus();
 byId('cancelCalendar').onclick = () => calendarDialog.close();
+byId('retryCalendarRead').onclick = () => loadCalendar(Array.isArray(calendarDraft.old));
+byId('backCalendar').onclick = () => {
+  dialogError('calendarError');
+  calendarStatus();
+  byId('cancelCalendar').textContent = t('cancel');
+  showCalendarStep('edit');
+};
+calendarDialog.oncancel = event => {
+  if (byId('cancelCalendar').disabled) event.preventDefault();
+};
+calendarDialog.onclose = () => {
+  if (!calendarDialog.open) calendarDraft = null;
+};
+
 byId('calendarForm').onsubmit = event => {
   event.preventDefault();
-  const {point: p, old} = calendarDraft;
-  const words = [];
+  const draft = calendarDraft;
+  if (draft.busy || byId('calendarEditor').hidden) return;
+  const {point: p, old, oldComments} = draft;
+  const rows = [];
+  const comments = [];
+  dialogError('calendarError');
   for (const entry of all('#calendarEntries .calendar-entry')) {
-    const dates = [...entry.querySelectorAll('.calendar-date')].map(input => parseCalendarDate(input.value));
-    const mask = [...entry.querySelectorAll('input[type=checkbox]:checked')]
-      .reduce((bits, input) => bits | Number(input.value), 0);
-    if (dates.some(v => !Number.isFinite(v)) || (p.kind === 'vacation' && !mask)) {
-      dialogError('calendarError', t('INVALID_CALENDAR'));
+    const fields = [...entry.querySelectorAll('.calendar-date')];
+    const dates = fields.map(input => parseCalendarDate(input.value));
+    const invalid = dates.findIndex(value => !Number.isFinite(value));
+    if (invalid !== -1) {
+      dialogError('calendarError', t('INVALID_DATE'));
+      fields[invalid].focus();
       return;
     }
-    words.push(...dates);
-    if (p.kind === 'vacation') words.push(mask);
+    if (p.kind === 'vacation') {
+      const mask = [...entry.querySelectorAll('input[type=checkbox]:checked')]
+        .reduce((bits, input) => bits | Number(input.value), 0);
+      if (!mask) {
+        dialogError('calendarError', t('calendarNeedsCircuit'));
+        entry.querySelector('input[type=checkbox]').focus();
+        return;
+      }
+      dates.push(mask);
+    }
+    rows.push(dates);
+    comments.push(entry.querySelector('.calendar-comment').value.trim());
   }
-  const value = [...words, ...Array(old.length - words.length).fill(0)];
-  cancelReview();
-  if (value.every((word, i) => word === old[i])) drafts.delete(p.id);
-  else drafts.set(p.id, {old, value});
-  updateCount();
-  calendarDialog.close();
+  const current = calendarRows(p.kind, old);
+  const datesChanged = JSON.stringify(rows) !== JSON.stringify(current);
+  const words = rows.flat();
+  const value = datesChanged ? old.map((word, i) => {
+    if (i < words.length) return words[i];
+    // Preserve the controller's existing circuit defaults for already empty periods.
+    const emptyMask = p.kind === 'vacation' && i % 3 === 2 && old[i - 1] === 0 && old[i - 2] === 0;
+    return emptyMask && word <= 15 ? word : 0;
+  }) : old;
+  const change = {id: p.id, old, value, oldComments, comments};
+  const proposed = JSON.stringify(change);
+  if (draft.proposed !== proposed) {
+    draft.requestId = requestId();
+    draft.proposed = proposed;
+  }
+  draft.change = change;
+  byId('calendarComparison').replaceChildren(
+    calendarSummary('calendarPrevious', current, oldComments),
+    calendarSummary('calendarProposed', rows, comments)
+  );
+  showCalendarStep('preview');
+  const changed = datesChanged || JSON.stringify(comments) !== JSON.stringify(oldComments);
+  const button = byId('confirmCalendar');
+  button.textContent = t(datesChanged ? 'calendarSave' : 'calendarSaveComments');
+  button.disabled = !changed;
+  calendarStatus(changed ? '' : 'calendarUnchanged');
+  byId('calendarPreview').scrollIntoView({block: 'nearest'});
+  byId('backCalendar').focus({preventScroll: true});
+};
+
+byId('confirmCalendar').onclick = async () => {
+  const draft = calendarDraft;
+  if (draft.busy) return;
+  const confirm = byId('confirmCalendar'), cancel = byId('cancelCalendar'), back = byId('backCalendar');
+  draft.busy = true;
+  confirm.disabled = cancel.disabled = back.disabled = true;
+  calendarStatus('calendarSaving');
+  dialogError('calendarError');
+  let allowRetry = true;
+  try {
+    const job = await runControllerAction('/api/write', {
+      requestId: draft.requestId, expectedProfile: draft.expectedProfile, changes: [draft.change]
+    });
+    if (calendarDraft !== draft || !calendarDialog.open) return;
+    if (job.status !== 'done') {
+      const failure = calendarJobError(job);
+      // A completed conflict needs a fresh baseline. A failed request can have reached
+      // the controller, so never issue a second write from this preview.
+      byId('retryCalendarRead').hidden = false;
+      allowRetry = false;
+      throw Error(deviceError(failure));
+    }
+    draft.old = job.results.map(result => result.value);
+    draft.oldComments = draft.change.comments;
+    draft.proposed = null;
+    allowRetry = false;
+    calendarStatus('calendarSaved');
+    cancel.textContent = t('close');
+    await refresh();
+  } catch (error) {
+    calendarStatus();
+    dialogError('calendarError', error.message);
+  } finally {
+    draft.busy = false;
+    cancel.disabled = back.disabled = false;
+    confirm.disabled = !allowRetry;
+  }
 };
 
 async function runControllerAction(endpoint, body) {

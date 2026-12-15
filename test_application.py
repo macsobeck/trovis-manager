@@ -260,6 +260,121 @@ class WorkflowTests(unittest.TestCase):
                 for key in points:
                     self.assertEqual(restored[key]["v"], values[key]["v"])
 
+    def test_calendar_comments_follow_entries_and_survive_service_restart(self):
+        document = {**self.app.document, "points": list(self.app.all_points.values())}
+        simulator = Simulator(document, unit=247).start()
+        try:
+            self.app.configure(dict(
+                DEFAULT, mode="proxy", host="127.0.0.1", port=simulator.port,
+                pollSeconds=0, timeout=0.15,
+            ))
+            expected = self.profile_target()
+            key = "calendar.holidays"
+            first_register = self.app.configuration.groups[key][0]["address"]
+
+            def read_calendar():
+                job = self.execute("/api/calendars/read", {
+                    "expectedProfile": expected, "calendar": key,
+                })
+                self.assertEqual(job["status"], "done", job)
+                return job["calendar"]
+
+            def save_calendar(token, old, target, comments):
+                return self.execute("/api/write", {
+                    "requestId": token, "expectedProfile": expected,
+                    "changes": [{
+                        "id": key, "old": old["words"], "value": target,
+                        "oldComments": old["comments"], "comments": comments,
+                    }],
+                })
+
+            baseline = read_calendar()
+            target = [112, 2512] + [0] * 18
+            result = save_calendar("new-holidays", baseline, target, ["Advent", "Weihnachten"])
+            self.assertEqual((result["status"], simulator.writes), ("done", 1))
+            self.assertEqual(read_calendar()["comments"], ["Advent", "Weihnachten"])
+            saved = read_calendar()
+            result = save_calendar("rename-holiday", saved, target, ["Erster Advent", "Weihnachten"])
+            self.assertEqual((result["status"], simulator.writes), ("done", 1))
+            result = save_calendar("stale-holiday-label", saved, target, ["Alt", "Alt"])
+            self.assertEqual(result["results"][0]["error"], "CALENDAR_CHANGED")
+            self.assertEqual(simulator.writes, 1)
+
+            # A different tool may move an entry to another slot on the same controller.
+            with simulator._lock:
+                simulator._data["holding"][first_register] = 2512
+                simulator._data["holding"][first_register + 1] = 112
+            self.app.close()
+            self.app = Service(self.temp.name)
+            self.server.application = self.app
+            changed = read_calendar()
+            self.assertEqual(changed["comments"], ["Weihnachten", "Erster Advent"])
+            self.assertEqual(changed["words"][:2], [2512, 112])
+        finally:
+            simulator.close()
+
+    def test_calendar_readback_accepts_default_mask_for_empty_vacation_period(self):
+        key = "calendar.vacations"
+        expected = self.profile_target()
+        before = self.execute("/api/calendars/read", {
+            "expectedProfile": expected, "calendar": key,
+        })["calendar"]
+        desired = [2312, 401, 9] + [0] * 27
+        original = self.app._read
+        start = self.app.configuration.groups[key][0]["address"]
+
+        def read_with_defaults(job, phase, kind, address, count):
+            if phase == "group-readback":
+                with self.app.sim._lock:
+                    # The 5573-1 leaves a default circuit mask in unused slots.
+                    self.app.sim._data["holding"][start + 5] = 15
+            return original(job, phase, kind, address, count)
+
+        with patch.object(self.app, "_read", side_effect=read_with_defaults):
+            report = self.execute("/api/write", {
+                "requestId": "calendar-empty-masks",
+                "changes": [{
+                    "id": key, "old": before["words"], "value": desired,
+                    "comments": ["Winterferien"], "oldComments": before["comments"],
+                }],
+            })
+        self.assertEqual(report["status"], "done")
+        fresh = self.execute("/api/calendars/read", {
+            "expectedProfile": expected, "calendar": key,
+        })["calendar"]
+        self.assertEqual(fresh["words"][:6], [2312, 401, 9, 0, 0, 15])
+        self.assertEqual(fresh["comments"], ["Winterferien"])
+        self.assertEqual(self.app.sim.writes, 1)
+
+    def test_calendar_comments_wait_for_verified_words(self):
+        expected = self.profile_target()
+        key = "calendar.vacations"
+        before = self.execute("/api/calendars/read", {
+            "expectedProfile": expected, "calendar": key,
+        })["calendar"]
+        desired = [2312, 401, 9] + [0] * 27
+        change = {
+            "id": key, "old": before["words"], "value": desired,
+            "oldComments": before["comments"], "comments": ["Winterferien"],
+        }
+        original = self.app._read
+
+        def unavailable(job, phase, kind, address, count):
+            if phase == "group-readback":
+                raise ModbusConnectionError("test readback unavailable")
+            return original(job, phase, kind, address, count)
+
+        with patch.object(self.app, "_read", side_effect=unavailable):
+            job = self.execute("/api/write", {"requestId": "calendar-uncertain", "changes": [change]})
+        self.assertEqual(job["status"], "partial")
+        with self.app.lock:
+            self.assertEqual(self.app.configuration.calendar_comments(key, desired), [""])
+        checked = self.execute("/api/calendars/read", {
+            "expectedProfile": expected, "calendar": key,
+        })
+        self.assertEqual(checked["calendar"], {"words": desired, "comments": ["Winterferien"]})
+        self.assertEqual(self.app.sim.writes, 1)
+
     def test_station_migration_verifies_address_and_same_device(self):
         document = {**self.app.document, "points": list(self.app.all_points.values())}
         simulator = Simulator(document, unit=247).start()

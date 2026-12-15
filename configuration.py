@@ -13,6 +13,8 @@ from modbus import ModbusException, ModbusError
 from registers import batches, decode, encode
 from schedule_rules import (
     CALENDARS,
+    calendar_entry_keys,
+    calendar_matches,
     intervals,
     points as schedule_points,
     valid_words,
@@ -20,6 +22,7 @@ from schedule_rules import (
 )
 
 FORMAT = "trovis-web.configuration"
+CALENDAR_COMMENT_LIMIT = 160
 
 
 def digest(data):
@@ -160,18 +163,58 @@ class ConfigurationStore:
             )
             readings = [values.get(p["id"]) for p in group]
             if all(row and row["v"] is not None for row in readings):
-                current[key] = dict(
-                    v=[int(row["v"]) for row in readings],
-                    ts=min(row["ts"] for row in readings),
-                )
+                words = [int(row["v"]) for row in readings]
+                current[key] = dict(v=words, ts=min(row["ts"] for row in readings))
+                if key in CALENDARS:
+                    current[key]["comments"] = self.calendar_comments(key, words)
         return dict(
             parameterPoints=points,
             parameterValues=current,
             parameterChoices=self.catalog.get("choices", {}),
         )
 
+    def _calendar_comment_key(self, key):
+        return f"calendar_comments/{key}/{self.app.site()}"
+
+    def calendar_comments(self, key, words):
+        row = self.app.db.execute(
+            "SELECT value FROM app_state WHERE key=?", (self._calendar_comment_key(key),)
+        ).fetchone()
+        saved = json.loads(row[0]) if row else {}
+        return [saved.get(entry, "") for entry in calendar_entry_keys(key, words)]
+
+    @staticmethod
+    def _validate_calendar_comments(key, words, comments):
+        entries = list(calendar_entry_keys(key, words))
+        if (
+            not isinstance(comments, list)
+            or len(comments) != len(entries)
+            or any(not isinstance(text, str) or len(text) > CALENDAR_COMMENT_LIMIT for text in comments)
+        ):
+            raise ValueError("INVALID_CALENDAR_COMMENT")
+        return [text.strip() for text in comments]
+
+    def _store_verified_calendar_comments(self, job, key):
+        edit = job.get("calendarEdits", {}).get(key)
+        if not edit:
+            return
+        rows = [r for r in job["results"] if r.get("writeGroup") == key]
+        if len(rows) != len(self.groups[key]) or any(r["state"] != "verified" for r in rows):
+            return
+        entries = calendar_entry_keys(key, edit["words"])
+        comments = {entry: text for entry, text in zip(entries, edit["comments"]) if text}
+        storage_key = self._calendar_comment_key(key)
+        if comments:
+            self.app.db.execute(
+                "INSERT OR REPLACE INTO app_state(key,value) VALUES (?,?)",
+                (storage_key, json.dumps(comments, ensure_ascii=False)),
+            )
+        else:
+            self.app.db.execute("DELETE FROM app_state WHERE key=?", (storage_key,))
+
     def expand_direct_changes(self, changes):
         expanded = []
+        calendar_edits = {}
         for change in changes:
             if not isinstance(change, dict) or not isinstance(change.get("id"), str):
                 raise ValueError("INVALID_CHANGE")
@@ -179,13 +222,22 @@ class ConfigurationStore:
             if key not in self.groups:
                 expanded.append(dict(id=key, old=old, value=desired))
                 continue
-            if not valid_words(old, len(self.groups[key])) or not validate_group(key, desired):
+            size = len(self.groups[key])
+            if not valid_words(old, size) or not valid_words(desired, size) or (
+                (key not in CALENDARS or desired != old) and not validate_group(key, desired)
+            ):
                 raise ValueError("INVALID_CALENDAR" if key in CALENDARS else "INVALID_SCHEDULE")
+            if key in CALENDARS and ("comments" in change or "oldComments" in change):
+                calendar_edits[key] = {
+                    "words": desired,
+                    "comments": self._validate_calendar_comments(key, desired, change.get("comments")),
+                    "oldComments": self._validate_calendar_comments(key, old, change.get("oldComments")),
+                }
             for p, baseline, target in zip(self.groups[key], old, desired):
                 expanded.append(
                     dict(id=p["id"], old=baseline, value=target, writeGroup=key)
                 )
-        return expanded
+        return expanded, calendar_edits
 
     def index(self):
         rows = self.app.db.execute(
@@ -235,7 +287,7 @@ class ConfigurationStore:
             read_block(block)
         return values, missing, began
 
-    def read_parameters(self, job):
+    def read_parameters(self, job, *, calendar=None):
         entries = [self.parameters[r["id"]] for r in job["results"]]
         values, missing, _ = self._read_fields(job, entries)
         stamp = time.time()
@@ -250,6 +302,9 @@ class ConfigurationStore:
                     result.update(state="failed", error=missing[key])
                 else:
                     result.update(state="read", value=value)
+            if calendar and not missing:
+                words = [values[p["id"]] for p in entries]
+                job["calendar"] = dict(words=words, comments=self.calendar_comments(calendar, words))
         return "done" if not missing else "partial" if values else "error"
 
     def _document(self, identity, values, missing, began):
@@ -527,6 +582,12 @@ class ConfigurationStore:
         self._phase(job, "configVerifyAfter")
         final, _, _ = self._read_fields(job, self.points.values())
         excluded = {b["id"] for b in plan["result"]["blocked"]}
+        for key in CALENDARS.keys() & pending.keys():
+            ids = [point["id"] for point in self.groups[key]]
+            if all(pid in final for pid in ids) and calendar_matches(
+                key, [final[pid] for pid in ids], [plan["target"][pid] for pid in ids]
+            ):
+                excluded.update(ids)
         mismatches = [
             key
             for key, raw in plan["target"].items()
@@ -557,12 +618,27 @@ class ConfigurationStore:
         ids = [p["id"] for p in group]
         addr = group[0]["address"]
         current = app._read(job, "group-preflight", "holding", addr, len(group))
-        if current != old or not validate_group(key, desired):
-            with app.lock:
+        edit = job.get("calendarEdits", {}).get(key)
+        with app.lock, app.db:
+            comments_changed = edit and edit["oldComments"] != self.calendar_comments(key, current)
+            if current != old or comments_changed or (
+                current != desired and not validate_group(key, desired)
+            ):
                 for row in rows:
                     row.update(state="conflict", value=current[ids.index(row["id"])])
+                    if key in CALENDARS:
+                        row["error"] = "CALENDAR_CHANGED"
+                for pid, raw in zip(ids, current):
+                    app._record(pid, raw, time.time())
                 job["done"] += len(rows)
-            return False
+                return False
+            if current == desired:
+                for row in rows:
+                    row.update(state="verified", value=current[ids.index(row["id"])])
+                self._store_verified_calendar_comments(job, key)
+                job["done"] += len(rows)
+                app._save_write(job)
+                return True
         with app.lock:
             for row in rows:
                 pid = row["id"]
@@ -584,7 +660,9 @@ class ConfigurationStore:
         except (ModbusError, OSError):
             app._identity(job)
         final = app._read(job, "group-readback", "holding", addr, len(group))
-        ok = not rejected and final == desired
+        ok = not rejected and (
+            final == desired or (key in CALENDARS and calendar_matches(key, final, desired))
+        )
         with app.lock:
             stamp = time.time()
             for pid, raw in zip(ids, final):
@@ -599,6 +677,8 @@ class ConfigurationStore:
                 app.db.execute(
                     "DELETE FROM uncertain WHERE site=? AND point=?", (app.site(), pid)
                 )
+            if ok:
+                self._store_verified_calendar_comments(job, key)
             job["done"] += len(rows)
             app._save_write(job)
             app.db.commit()

@@ -6,10 +6,10 @@ From the project root, run the following command using Python 3.9 or later.
 python3 packaging/windows/build.py
 ```
 
-On Windows, use `py -3` in place of `python3`. The output is `TROVIS-Web-v0.9.2-Windows-x64.zip` in the current directory. The first run downloads the official CPython 3.14.11 embedded AMD64 runtime, the corresponding python.org SPDX manifest and the tagged CPython third-party notices. Their pinned HTTPS URLs and SHA-256 digests are recorded in `build.py`. With a populated cache the build works offline.
+On Windows, use `py -3` in place of `python3`. The output is `TROVIS-Web-v0.9.3-Windows-x64.zip` in the current directory. The first run downloads the official CPython 3.14.11 embedded AMD64 runtime, the corresponding python.org SPDX manifest and the tagged CPython third-party notices. Their pinned HTTPS URLs and SHA-256 digests are recorded in `build.py`. With a populated cache the build works offline.
 
 ```sh
-python3 packaging/windows/build.py --cache windows-build-cache --offline --output TROVIS-Web-v0.9.2-Windows-x64.zip
+python3 packaging/windows/build.py --cache windows-build-cache --offline --output TROVIS-Web-v0.9.3-Windows-x64.zip
 ```
 
 The archive uses sorted paths, fixed timestamps and fixed permissions. The same source bytes, cached inputs, Python and zlib produce the same archive bytes. For a repeatable checkout, preserve the line endings of the application source. The build normalizes `Start.cmd` and the user instructions to Windows line endings.
