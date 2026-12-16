@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Release v1.0.3 · 16. Dezember 2026
+
+- Der vollständige Chrome-Browsertest prüfte die Versionsanzeige und den Text der grünen Auftragsmeldung nach dem Auslesen und Schreiben in Deutsch und Englisch.
+- Alle 58 Python-Tests einschließlich der Modbus-TCP- und RTU-over-TCP-Proxy-Integration bestanden.
+- Die Pakete starteten auf macOS unter ARM64 und x86-64 sowie unter Linux ARM64. Die Archive enthalten die Lizenz aus dem GitHub-Repository. Das Windows-x64-Archiv wurde auf Integrität und Übereinstimmung mit den Quelldateien geprüft.
+
 ## Release v1.0.2 · 16. Dezember 2026
 
 - Der vollständige Chrome-Browsertest prüfte die Anzeige von Version 1.0.2 und die ausgeblendete Auftragsmeldung nach dem Auslesen und Schreiben in der Übersicht.

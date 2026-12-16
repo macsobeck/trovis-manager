@@ -1,4 +1,4 @@
-# TROVIS MANAGER · v1.0.2
+# TROVIS MANAGER · v1.0.3
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 

@@ -2,7 +2,7 @@
 
 Requires macOS, Xcode Command Line Tools and Python 3.9+ on the build machine.
 Download https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg
-Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-v1.0.2-macOS.zip
+Run: python3 packaging/macos/build.py python-3.14.11-macos11.pkg TROVIS-Web-v1.0.3-macOS.zip
 The installer is unpacked as data. It is never executed or installed.
 """
 import argparse
@@ -70,6 +70,7 @@ def build(package, output, directory):
     for folder in (macos, helpers, frameworks, app, notices):
         folder.mkdir(parents=True)
 
+    shutil.copy2(ROOT / "LICENSE", notices / "TROVIS-MANAGER.txt")
     shutil.copy2(stdlib / "LICENSE.txt", notices / "Python.txt")
     shutil.copy2(expanded / "Resources/License.rtf", notices / "Python-distribution.rtf")
     shutil.copy2(expanded / "Python_Documentation.pkg/Payload/license.html", notices / "Third-party.html")
@@ -110,7 +111,7 @@ def build(package, output, directory):
         HERE / "Launcher.m", "-o", macos / "TROVIS Web")
     plist = {"CFBundleName": "TROVIS Web", "CFBundleDisplayName": "TROVIS Web",
              "CFBundleIdentifier": "local.trovis.webmonitor", "CFBundleExecutable": "TROVIS Web",
-             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.0.2", "CFBundleVersion": "17",
+             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.0.3", "CFBundleVersion": "18",
              "CFBundleIconFile": "Trovis.icns",
              "LSMinimumSystemVersion": "11.0", "NSHighResolutionCapable": True}
     (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
