@@ -63,6 +63,7 @@ async function main() {
       await page.locator("[data-nav=overview]").click();
       const job = await finished(await submit("#overview .read", "/api/read"));
       assert.equal(job.done, 13);
+      await page.locator("#message").waitFor({state: "hidden"});
       return job;
     }
     await read();
@@ -102,6 +103,7 @@ async function main() {
     assert.ok(await colorInput.isVisible());
     await page.setViewportSize({width: 1280, height: 900});
     await page.locator("[data-nav=maintenance]").click();
+    await page.locator("#maintenance").waitFor();
     assert.equal(await page.locator("#maintenance h1").textContent(), "Maintenance");
     assert.equal(await page.locator("#measurementComparisons h2").textContent(), "Measurement comparisons");
     assert.deepEqual(await page.locator("#compareForm legend").allTextContents(), ["Baseline", "Comparison"]);
@@ -164,7 +166,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.1 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.2 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -404,6 +406,7 @@ async function main() {
     await page.locator("#deviceEditField select").selectOption("4");
     await page.locator("#deviceEditForm button[type=submit]").click();
     const mode = await finished(await submit("#send", "/api/write"));
+    await page.locator("#message").waitFor({state: "hidden"});
     assert.deepEqual(mode.results.map(item => [item.id, item.value]), [["rk1.operating-mode", 4]]);
 
     await page.locator("#reviewPanel").waitFor({state: "hidden"});
