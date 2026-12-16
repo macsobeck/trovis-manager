@@ -524,11 +524,17 @@ async function api(path, body) {
   return result;
 }
 
-function notice(msg, bad = false) {
+function updateNoticeVisibility() {
+  const box = byId('message');
+  box.hidden = !box.textContent || (page === 'overview' && box.dataset.hideInOverview === 'true');
+}
+
+function notice(msg, bad = false, {hideInOverview = false} = {}) {
   const box = byId('message');
   box.textContent = msg;
-  box.hidden = !msg;
+  box.dataset.hideInOverview = String(hideInOverview);
   box.classList.toggle('error', bad);
+  updateNoticeVisibility();
 }
 
 function route() {
@@ -537,6 +543,7 @@ function route() {
   const requested = location.hash.slice(1);
   page = ['overview', 'parameters', 'records', 'connection', 'maintenance'].includes(requested)
     ? requested : 'overview';
+  updateNoticeVisibility();
   all('.page').forEach(section => {
     section.hidden = section.id !== page;
   });
@@ -1488,7 +1495,7 @@ async function sendWrite() {
     drafts.clear();
     cancelReview();
     paramKey = '';
-    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    notice(t('submitted') + ' · ' + job.id.slice(0, 8), false, {hideInOverview: true});
     await refresh();
   } catch (e) {
     notice(e.message, true);
@@ -1507,8 +1514,8 @@ async function readAll() {
   readBusy = true;
   all('.read').forEach(b => b.disabled = true);
   try {
-    const job = await api('/api/read', {});
-    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    await api('/api/read', {});
+    if (page === 'overview') notice('');
     await refresh();
     lastHistory = 0;
   } catch (e) {
@@ -1524,7 +1531,7 @@ async function readParameters() {
   renderParams();
   try {
     const job = await api('/api/parameters/read', {expectedProfile: configTarget()});
-    notice(t('submitted') + ' · ' + job.id.slice(0, 8));
+    notice(t('submitted') + ' · ' + job.id.slice(0, 8), false, {hideInOverview: true});
     await refresh();
   } catch (error) {
     notice(error.message, true);
