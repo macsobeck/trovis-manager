@@ -59,11 +59,17 @@ async function main() {
       assert.equal(job.status, "done", JSON.stringify(job));
       return job;
     }
+    async function expectSubmissionNotice() {
+      const language = await page.locator("#language").inputValue();
+      const text = language === "de" ? "Auftrag angelegt" : "Job submitted";
+      await page.waitForFunction(expected =>
+        document.querySelector("#message:not([hidden]):not(.error)")?.textContent === expected, text);
+    }
     async function read() {
       await page.locator("[data-nav=overview]").click();
       const job = await finished(await submit("#overview .read", "/api/read"));
       assert.equal(job.done, 13);
-      await page.locator("#message").waitFor({state: "hidden"});
+      await expectSubmissionNotice();
       return job;
     }
     await read();
@@ -137,6 +143,7 @@ async function main() {
     assert.equal(await parameterTime(checkedPoints[0]).getAttribute("datetime"), null);
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
     assert.equal(parameters.done, 387);
+    await expectSubmissionNotice();
     const extras = await get("/api/state?parameters=1");
     for (const id of checkedPoints) {
       const expected = new Date(extras.parameterValues[id].ts * 1000).toISOString();
@@ -406,7 +413,7 @@ async function main() {
     await page.locator("#deviceEditField select").selectOption("4");
     await page.locator("#deviceEditForm button[type=submit]").click();
     const mode = await finished(await submit("#send", "/api/write"));
-    await page.locator("#message").waitFor({state: "hidden"});
+    await expectSubmissionNotice();
     assert.deepEqual(mode.results.map(item => [item.id, item.value]), [["rk1.operating-mode", 4]]);
 
     await page.locator("#reviewPanel").waitFor({state: "hidden"});
