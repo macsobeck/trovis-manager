@@ -1,10 +1,15 @@
-"""Synchronous Modbus TCP client. All addresses are zero-based PDU addresses."""
+"""Synchronous Modbus clients using zero-based PDU addresses."""
 
 import math
+import select
 import socket
 import struct
 import threading
 import time
+
+
+RTU_OVER_TCP = "rtu_over_tcp"
+RTU_CONNECT_QUIET = 0.05
 
 
 class ModbusError(Exception):
@@ -93,34 +98,36 @@ class ModbusClient:
             data.extend(part)
         return data
 
+    def _ensure_connection(self, deadline):
+        if self._socket is None:
+            self._socket = socket.create_connection(
+                (self.host, self.port), self._remaining(deadline)
+            )
+            self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.connects += 1
+
+    def _request_frame(self, pdu):
+        self._transaction = (self._transaction + 1) & 0xFFFF
+        return struct.pack(">HHHB", self._transaction, 0, len(pdu) + 1, self.unit) + pdu
+
+    def _response_pdu(self, function, deadline):
+        tx, protocol, length, unit = struct.unpack(">HHHB", self._receive(7, deadline))
+        if (tx, protocol, unit) != (self._transaction, 0, self.unit):
+            raise ModbusConnectionError("Unexpected transaction, protocol or unit identifier")
+        if not 2 <= length <= 254:
+            raise ModbusConnectionError("Invalid MBAP length")
+        return self._receive(length - 1, deadline)
+
     def _exchange(self, pdu, validate):
         # Validation is part of the locked exchange. A malformed response must
         # dispose of its socket before another caller can use that socket.
         with self._lock:
             deadline = time.monotonic() + self.timeout
             try:
-                if self._socket is None:
-                    self._socket = socket.create_connection(
-                        (self.host, self.port), self.timeout
-                    )
-                    self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-                    self.connects += 1
-                self._transaction = (self._transaction + 1) & 0xFFFF
-                header = struct.pack(
-                    ">HHHB", self._transaction, 0, len(pdu) + 1, self.unit
-                )
+                self._ensure_connection(deadline)
                 self._socket.settimeout(self._remaining(deadline))
-                self._socket.sendall(header + pdu)
-                tx, protocol, length, unit = struct.unpack(
-                    ">HHHB", self._receive(7, deadline)
-                )
-                if (tx, protocol, unit) != (self._transaction, 0, self.unit):
-                    raise ModbusConnectionError(
-                        "Unexpected transaction, protocol or unit identifier"
-                    )
-                if not 2 <= length <= 254:
-                    raise ModbusConnectionError("Invalid MBAP length")
-                reply = self._receive(length - 1, deadline)
+                self._socket.sendall(self._request_frame(pdu))
+                reply = self._response_pdu(pdu[0], deadline)
                 if reply[0] == (pdu[0] | 0x80) and len(reply) == 2:
                     raise ModbusException(pdu[0], reply[1])
                 if reply[0] != pdu[0]:
@@ -194,3 +201,55 @@ class ModbusClient:
                 )
 
         self._exchange(request, validate_echo)
+
+
+def crc16(data):
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+class RtuOverTcpClient(ModbusClient):
+    """RTU frames over a transparent TCP connection, with one request in flight."""
+
+    def _ensure_connection(self, deadline):
+        if self._socket is not None:
+            if not select.select([self._socket], [], [], 0)[0]:
+                return
+            # Pending bytes or EOF before a request cannot belong to its reply.
+            self._disconnect()
+        super()._ensure_connection(deadline)
+        # Some transparent adapters forward bytes left over from an earlier
+        # connection. Allow them to drain before sending on a fresh socket.
+        while select.select(
+            [self._socket], [], [], min(RTU_CONNECT_QUIET, self._remaining(deadline))
+        )[0]:
+            if not self._socket.recv(256):
+                raise ModbusConnectionError("RTU connection closed before the request")
+
+    def _request_frame(self, pdu):
+        data = bytes((self.unit,)) + pdu
+        return data + crc16(data).to_bytes(2, "little")
+
+    def _response_pdu(self, function, deadline):
+        header = self._receive(2, deadline)
+        if header[0] != self.unit:
+            raise ModbusConnectionError("Unexpected RTU unit identifier")
+        if header[1] == (function | 0x80):
+            data_length = 1
+        elif header[1] != function:
+            raise ModbusConnectionError("Unexpected RTU response function")
+        elif function in (1, 3):
+            header.extend(self._receive(1, deadline))
+            data_length = header[2]
+            if not 1 <= data_length <= 250:
+                raise ModbusConnectionError("Invalid RTU response byte count")
+        else:
+            data_length = 4
+        frame = header + self._receive(data_length + 2, deadline)
+        if crc16(frame[:-2]) != int.from_bytes(frame[-2:], "little"):
+            raise ModbusConnectionError("Invalid RTU response CRC")
+        return frame[1:-2]

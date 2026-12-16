@@ -5,10 +5,12 @@ import hashlib
 import json
 import math
 import queue
+import re
 import sqlite3
 import threading
 import time
 import uuid
+from colorsys import hls_to_rgb
 from itertools import groupby
 from pathlib import Path
 
@@ -22,7 +24,10 @@ from controllers import (
     STATION_ADDRESS,
     load_controller,
 )
-from modbus import ModbusClient, ModbusError, ModbusException, ModbusTimeout
+from modbus import (
+    RTU_OVER_TCP, ModbusClient, ModbusError, ModbusException, ModbusTimeout,
+    RtuOverTcpClient,
+)
 from native_config import archive_table
 from simulator import Simulator
 from schedule_rules import CALENDARS
@@ -46,6 +51,62 @@ RECENT_JOBS = 10
 ACTIVE_JOB_STATES = ("queued", "running")
 PERSISTENT_OPERATIONS = ("write", "config-restore", "controller-restart")
 STATION_POINT = "communication.station"
+PUMP_POINTS = {"heating.up1", "hotwater.slp", "hotwater.zp"}
+CURVE_PATTERNS = ("solid", "dashed", "dotted", "dash-dot")
+CURVE_DEFAULTS = {
+    "sensor.vf1": ("#be332a", "solid"),
+    "heating.flow.target": ("#217345", "dashed"),
+    "sensor.ruef1": ("#00008b", "dotted"),
+    "sensor.af1": ("#007eb5", "dash-dot"),
+    "sensor.rf1": ("#9050a2", "dashed"),
+    "sensor.sf1": ("#c25d08", "dashed"),
+    "hotwater.target": ("#77543b", "dash-dot"),
+    "rk1.room.day": ("#8e6022", "dashed"),
+    "rk1.room.night": ("#66568e", "dash-dot"),
+    "heating.up1": ("#217365", "solid"),
+    "hotwater.slp": ("#a43e70", "dashed"),
+    "hotwater.zp": ("#536919", "dotted"),
+}
+
+
+def default_curve_style(point_id):
+    if point_id in CURVE_DEFAULTS:
+        color, pattern = CURVE_DEFAULTS[point_id]
+    else:
+        code = 0
+        for char in point_id:
+            code = (31 * code + ord(char)) & 0xFFFFFFFF
+        rgb = hls_to_rgb((code % 360) / 360, 0.37, 0.54)
+        color = "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
+        pattern = CURVE_PATTERNS[code % len(CURVE_PATTERNS)]
+    return dict(color=color, pattern=pattern)
+
+
+def validate_curve_style(style):
+    if not isinstance(style, dict) or set(style) != {"color", "pattern"}:
+        raise ValueError("INVALID_CURVE_STYLE")
+    color, pattern = style["color"], style["pattern"]
+    if (
+        not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+        or pattern not in CURVE_PATTERNS
+    ):
+        raise ValueError("INVALID_CURVE_STYLE")
+    return dict(color=color.lower(), pattern=pattern)
+
+
+def chart_unit(point):
+    if point["id"] in PUMP_POINTS:
+        return "switch"
+    if point["kind"] not in ("holding", "input") or any(
+        point.get(field) for field in ("format", "choices", "choiceList", "action")
+    ):
+        return None
+    unit = point.get("unit")
+    if unit:
+        return unit
+    if point.get("group") in ("rk1", "dhw", "co6"):
+        return ""
+    return None
 
 
 class Service:
@@ -118,6 +179,11 @@ class Service:
                     "sensor.rf1": round(19.9 + 0.4 * weather, 1),
                     "sensor.sf1": round(49.1 + 1.5 * math.sin(angle * 6), 1),
                     "hotwater.target": 50,
+                    "rk1.room.day": 20,
+                    "rk1.room.night": 18,
+                    "heating.up1": int(load > -0.76),
+                    "hotwater.slp": int(minute % 360 < 24),
+                    "hotwater.zp": int(minute % 60 < 12),
                 }
                 records.append((self.site(), now + minute * 60, json.dumps(values)))
             self.db.executemany("INSERT INTO samples VALUES (?,?,?)", records)
@@ -128,7 +194,7 @@ class Service:
         cfg = {"controller": DEFAULT_CONTROLLER, **cfg}
         mode, host = cfg.get("mode"), cfg.get("host")
         if (
-            mode not in ("demo", "proxy")
+            mode not in ("demo", "proxy", RTU_OVER_TCP)
             or not isinstance(host, str)
             or not host.strip()
             or len(host) > 253
@@ -169,6 +235,8 @@ class Service:
         parts = [profile["host"].lower(), profile["port"], profile["unit"]]
         if legacy:
             parts.append(profile["controller"])
+        if profile["mode"] == RTU_OVER_TCP:
+            parts.insert(0, RTU_OVER_TCP)
         return json.dumps(parts)
 
     def _load_controller(self):
@@ -229,30 +297,111 @@ class Service:
         )
         return active
 
-    def _device_selection(self, options):
+    def _display_setting(self, name, default):
         row = self.db.execute(
-            "SELECT value FROM app_state WHERE key=?", ("device_values/" + self.site(),)
+            "SELECT value FROM app_state WHERE key=?", (name + "/" + self.site(),)
         ).fetchone()
-        ids = json.loads(row[0]) if row else [p["id"] for p in self._active()]
+        return json.loads(row[0]) if row else default
+
+    def _save_display_setting(self, name, value):
+        self.db.execute(
+            "INSERT OR REPLACE INTO app_state(key,value) VALUES (?,?)",
+            (name + "/" + self.site(), json.dumps(value)),
+        )
+
+    def _device_selection(self, options):
+        ids = self._display_setting("device_values", None)
+        if ids is None:
+            ids = [point["id"] for point in self._active()]
         return [key for key in ids if key in options]
 
+    def _validate_device_selection(self, selected, options):
+        if (
+            not isinstance(selected, list) or len(selected) > len(options)
+            or any(not isinstance(key, str) or key not in options for key in selected)
+            or len(set(selected)) != len(selected)
+        ):
+            raise ValueError("INVALID_DEVICE_VALUES")
+
     def set_device_selection(self, payload):
-        with self.lock:
+        with self.lock, self.db:
             self._check_expected_profile(payload, required=True)
             selected = payload.get("points")
-            options = self._selectable_values()
-            if (
-                not isinstance(selected, list) or len(selected) > len(options)
-                or any(not isinstance(key, str) or key not in options for key in selected)
-                or len(set(selected)) != len(selected)
-            ):
-                raise ValueError("INVALID_DEVICE_VALUES")
-            with self.db:
-                self.db.execute(
-                    "INSERT OR REPLACE INTO app_state(key,value) VALUES (?,?)",
-                    ("device_values/" + self.site(), json.dumps(selected)),
-                )
+            self._validate_device_selection(selected, self._selectable_values())
+            self._save_display_setting("device_values", selected)
             return {"points": selected}
+
+    def _curve_overrides(self, options):
+        return {
+            key: style
+            for key, style in self._display_setting("curve_styles", {}).items()
+            if key in options and chart_unit(options[key]) is not None
+        }
+
+    def set_curve_style(self, payload):
+        with self.lock, self.db:
+            self._check_expected_profile(payload, required=True)
+            key = payload.get("point")
+            options = self._selectable_values()
+            if not isinstance(key, str) or key not in options or chart_unit(options[key]) is None:
+                raise ValueError("INVALID_CURVE_STYLE")
+            overrides = self._curve_overrides(options)
+            default = default_curve_style(key)
+            change = payload.get("style")
+            if change is None and "style" in payload:
+                style = default
+            elif isinstance(change, dict) and change and set(change) <= {"color", "pattern"}:
+                style = validate_curve_style({**overrides.get(key, default), **change})
+            else:
+                raise ValueError("INVALID_CURVE_STYLE")
+            if style == default:
+                overrides.pop(key, None)
+            else:
+                overrides[key] = style
+            self._save_display_setting("curve_styles", overrides)
+            return {"style": style}
+
+    def dashboard(self, options=None):
+        if options is None:
+            options = self._selectable_values()
+        selected = self._device_selection(options)
+        styles = self._curve_overrides(options)
+        return dict(devicePoints=selected, seriesStyles=self._with_default_styles(selected, styles, options))
+
+    @staticmethod
+    def _with_default_styles(selected, styles, options):
+        return {
+            **{
+                key: default_curve_style(key)
+                for key in selected
+                if key not in styles and chart_unit(options[key]) is not None
+            },
+            **styles,
+        }
+
+    def validate_dashboard(self, data):
+        if not isinstance(data, dict) or set(data) != {"devicePoints", "seriesStyles"}:
+            raise ValueError("CONFIG_DASHBOARD_INVALID")
+        options = self._selectable_values()
+        selected, styles = data["devicePoints"], data["seriesStyles"]
+        if not isinstance(styles, dict) or len(styles) > len(options) or any(
+            key not in options or chart_unit(options[key]) is None for key in styles
+        ):
+            raise ValueError("CONFIG_DASHBOARD_INVALID")
+        try:
+            self._validate_device_selection(selected, options)
+            styles = {key: validate_curve_style(style) for key, style in styles.items()}
+        except ValueError as exc:
+            raise ValueError("CONFIG_DASHBOARD_INVALID") from exc
+        return dict(devicePoints=selected, seriesStyles=self._with_default_styles(selected, styles, options))
+
+    def store_dashboard(self, data):
+        styles = {
+            key: style for key, style in data["seriesStyles"].items()
+            if style != default_curve_style(key)
+        }
+        self._save_display_setting("device_values", data["devicePoints"])
+        self._save_display_setting("curve_styles", styles)
 
     def _device_read_points(self):
         options = self._selectable_values()
@@ -312,6 +461,11 @@ class Service:
             self.db.commit()
             self.next_poll = time.monotonic() + 1
 
+    @staticmethod
+    def _new_client(cfg, host, port):
+        client_type = RtuOverTcpClient if cfg["mode"] == RTU_OVER_TCP else ModbusClient
+        return client_type(host, port, cfg["unit"], cfg["timeout"])
+
     def _link(self):
         if self.client is None:
             host, port = self.cfg["host"], self.cfg["port"]
@@ -322,19 +476,21 @@ class Service:
                 )
                 self.sim.start()
                 host, port = "127.0.0.1", self.sim.port
-            self.client = ModbusClient(
-                host, port, self.cfg["unit"], self.cfg["timeout"]
-            )
+            self.client = self._new_client(self.cfg, host, port)
         return self.client
 
     def _values(self):
         rows = self.db.execute(
             "SELECT point,value,ts FROM latest WHERE site=?", (self.site(),)
         )
-        return {k: {"v": self._plausible_value(k, v), "ts": ts} for k, v, ts in rows}
+        return {
+            key: {"v": self._plausible_value(self.points.get(key), value), "ts": ts}
+            for key, value, ts in rows
+        }
 
-    def _plausible_value(self, key, value):
-        if self.points.get(key, {}).get("unit") == "°C":
+    @staticmethod
+    def _plausible_value(point, value):
+        if point and point.get("unit") == "°C":
             low, high = TEMPERATURE_RANGE
             if not numeric(value) or not low <= value <= high:
                 return None
@@ -369,7 +525,7 @@ class Service:
                     self.db.execute(
                         "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%' "
                         "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%' "
-                        "OR key LIKE 'calendar_comments/%'"
+                        "OR key LIKE 'calendar_comments/%' OR key LIKE 'curve_styles/%'"
                     )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
@@ -425,7 +581,8 @@ class Service:
             )
             values = self._values()
             options = self._selectable_values()
-            selected = self._device_selection(options)
+            dashboard = self.dashboard(options)
+            selected = dashboard["devicePoints"]
             data = dict(
                 mode=self.cfg["mode"],
                 profile=self.cfg.copy(),
@@ -438,7 +595,11 @@ class Service:
                 temperatureRange=TEMPERATURE_RANGE,
                 dataReset=self.data_reset,
                 values={key: values[key] for key in set(self.points) | set(selected) if key in values},
-                devicePoints=[self.configuration.parameter_info(options[key]) for key in selected],
+                devicePoints=[
+                    dict(self.configuration.parameter_info(options[key]), chartUnit=chart_unit(options[key]))
+                    for key in selected
+                ],
+                seriesStyles=dashboard["seriesStyles"],
                 parameterChoices=self.configuration.catalog.get("choices", {}),
                 stationAddress=values.get(STATION_POINT, {}).get("v"),
                 points=[
@@ -478,12 +639,20 @@ class Service:
                                       GROUP BY CAST(ts/? AS INTEGER) ORDER BY MAX(ts)""",
                 (self.site(), time.time() - hours * 3600, bucket),
             )
+            options = self._selectable_values()
+            points = dict(self.points)
+            points.update(
+                (key, options[key]) for key in self._device_selection(options)
+                if chart_unit(options[key]) is not None
+            )
             samples = []
             excluded = 0
             for timestamp, payload in rows:
-                values = json.loads(payload)
-                for key, value in values.items():
-                    filtered = self._plausible_value(key, value)
+                values = {}
+                for key, value in json.loads(payload).items():
+                    if key not in points:
+                        continue
+                    filtered = self._plausible_value(points[key], value)
                     if value is not None and filtered is None:
                         excluded += 1
                     values[key] = filtered
@@ -504,9 +673,13 @@ class Service:
             if not row:
                 raise ValueError("COMPLETE_READ_REQUIRED")
             key = uuid.uuid4().hex
+            values = {
+                point: value for point, value in json.loads(row[0]).items()
+                if point in self.points
+            }
             self.db.execute(
                 "INSERT INTO snapshots VALUES (?,?,?,?,?)",
-                (key, self.site(), name.strip(), self.last_success, row[0]),
+                (key, self.site(), name.strip(), self.last_success, json.dumps(values)),
             )
             self.db.commit()
             return {"id": key}
@@ -602,15 +775,15 @@ class Service:
                     result = plan["result"]
                     if plan.get("claimed"):
                         raise ValueError("CONFIG_PREVIEW_STALE")
-                    if not result["changes"]:
+                    if not result["canRestore"]:
                         raise ValueError("CONFIG_NO_CHANGES")
-                    if not result["canRestore"] or (
-                        (result["blocked"] or result.get("nativeOmitted"))
+                    changes = result["changes"]
+                    if (
+                        changes and (result["blocked"] or result.get("nativeOmitted"))
                         and payload.get("skipBlocked") is not True
                     ):
                         raise ValueError("CONFIG_RESTORE_BLOCKED")
-                    changes = result["changes"]
-            writing = op in ("write", "config-restore")
+            writing = op == "write" or (op == "config-restore" and bool(changes))
             if writing:
                 if not isinstance(changes, list) or not 1 <= len(changes) <= len(
                     self.all_points
@@ -645,7 +818,7 @@ class Service:
                             and not self._parameter_writable(p)
                         )
                         or (
-                            self.cfg["mode"] == "proxy"
+                            self.cfg["mode"] != "demo"
                             and (
                                 not p.get("live", True) or not p.get("liveWrite", True)
                             )
@@ -664,8 +837,11 @@ class Service:
 
                     changes = {"native": mapped_native(self, payload["nativeId"])}
                 else:
-                    self.configuration.validate(payload.get("file"))
-                    changes = {"file": payload["file"]}
+                    doc = payload.get("file")
+                    values, dashboard = self.configuration.validate(doc)
+                    changes = {"values": values, "sourceMode": doc["sourceMode"], "dashboard": dashboard}
+            elif op == "config-backup":
+                changes = self.dashboard()
             elif op == "calendar-read":
                 changes = payload.get("calendar")
                 if not isinstance(changes, str) or changes not in CALENDARS:
@@ -682,7 +858,7 @@ class Service:
                 changes = {"unit": unit, **source["stationSource"]}
             elif op == "controller-restart":
                 self._require_idle()
-            elif op not in ("read", "parameters-read", "config-backup", "station-prepare"):
+            elif op not in ("read", "parameters-read", "config-restore", "station-prepare"):
                 raise ValueError("INVALID_OPERATION")
             if self.q.qsize() >= 24:
                 raise ValueError("QUEUE_FULL")
@@ -896,8 +1072,8 @@ class Service:
             with self.lock:
                 ts = time.time()
                 for p, word in zip(block, raw):
-                    v = self._plausible_value(p["id"], decode(p, word))
-                    if p["id"] in base:
+                    v = self._plausible_value(self.points.get(p["id"]), decode(p, word))
+                    if p["id"] in base or chart_unit(p) is not None:
                         sample[p["id"]] = v
                     self._record(p["id"], v, ts)
                     by_id[p["id"]].update(state="read", value=v)
@@ -911,7 +1087,7 @@ class Service:
             )
             self.db.execute("DELETE FROM samples WHERE ts<?", (ts - 3 * 86400,))
             self.db.commit()
-            if sample and base == sample.keys():
+            if base and base.issubset(sample):
                 self.last_success = ts
             passed = sum(result["state"] == "read" for result in by_id.values())
             return "done" if passed == job["total"] else "partial" if passed else "error"
@@ -1047,7 +1223,9 @@ class Service:
         if demo:
             host, port = "127.0.0.1", demo.port
             demo.change_unit(unit)
-        candidate = ModbusClient(host, port, unit, cfg["timeout"])
+        if current and cfg["mode"] == RTU_OVER_TCP:
+            current.close()  # A transparent adapter may only accept one TCP client.
+        candidate = self._new_client(cfg, host, port)
         adopted = False
         try:
             identity = self._identity(job, client=candidate)
@@ -1109,7 +1287,7 @@ class Service:
         # RTU gateways may keep the TCP socket open while the controller reboots.
         # Probe with a fresh connection, and never retransmit the restart command.
         client = self.client
-        probe = ModbusClient(client.host, client.port, client.unit, min(client.timeout, 2))
+        probe = type(client)(client.host, client.port, client.unit, min(client.timeout, 2))
         deadline = time.monotonic() + 15
         try:
             while time.monotonic() < deadline and not self.stop.wait(0.6):
@@ -1135,6 +1313,8 @@ class Service:
     def _run(self, job, changes):
         started = time.monotonic()
         with self.lock:
+            if self.stop.is_set():
+                return
             job.update(status="running", started=time.time())
         try:
             operation = job["type"]
@@ -1156,7 +1336,7 @@ class Service:
             elif operation == "write":
                 status = self._direct_write(job, changes)
             elif operation == "config-backup":
-                status = self.configuration.backup(job, identity)
+                status = self.configuration.backup(job, identity, changes)
             elif operation == "config-preview":
                 status = self.configuration.preview(job, changes)
             else:
@@ -1221,9 +1401,10 @@ class Service:
         if any(j["status"] in ACTIVE_JOB_STATES for j in self.jobs.values()):
             raise ValueError("JOB_ACTIVE")
 
-    def request_shutdown(self):
+    def request_shutdown(self, *, finish_current=False):
         with self.lock:
-            self._require_idle()
+            if not finish_current:
+                self._require_idle()
             self.stop.set()
 
     def close(self):

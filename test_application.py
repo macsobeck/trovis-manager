@@ -8,9 +8,10 @@ from unittest.mock import patch
 
 from app import Handler, HttpServer
 from controllers import CONTROLLER_ID, RESTART_COMMAND, SPECIAL_FUNCTIONS
-from modbus import ModbusConnectionError
+from modbus import RTU_OVER_TCP, ModbusConnectionError
 from service import DEFAULT, Service
 from simulator import Simulator
+from test_transport import RtuSimulator
 
 
 class WorkflowTests(unittest.TestCase):
@@ -88,6 +89,54 @@ class WorkflowTests(unittest.TestCase):
             ).fetchone()[0],
             100,
         )
+
+    def test_direct_rtu_reads_write_recovery_and_configuration(self):
+        document = {**self.app.document, "points": list(self.app.all_points.values())}
+        simulator = RtuSimulator(document, unit=247, delay=0.45).start()
+        self.addCleanup(simulator.close)
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+        demo_backup = self.execute("/api/config/backup")
+        _, saved_demo = self.api("/api/config/files/" + demo_backup["id"])
+        profile = dict(
+            DEFAULT, mode=RTU_OVER_TCP, host="127.0.0.1", port=simulator.port,
+            pollSeconds=0, timeout=0.25,
+        )
+        self.assertEqual(self.api("/api/profile", profile)[0], 200)
+        expected = self.profile_target()
+        self.assertEqual(expected["mode"], RTU_OVER_TCP)
+        self.assertEqual(
+            self.api("/api/config/preview", {"expectedProfile": expected, "file": saved_demo})[1]["error"],
+            "CONFIG_FILE_SOURCE",
+        )
+
+        for _ in range(2):
+            read = self.execute("/api/read")
+            self.assertEqual((read["status"], read["done"]), ("done", 13), read)
+            self.assertEqual(read["metrics"]["retries"], 0)
+        self.assertEqual(simulator.connections, 1)
+        simulator.fault_next("late")
+        recovered = self.execute("/api/read")
+        self.assertEqual(recovered["status"], "done", recovered)
+        self.assertEqual(recovered["metrics"]["retries"], 1)
+        self.assertEqual(recovered["metrics"]["reconnects"], 1)
+
+        change = self.change()
+        simulator.fault_next("lost_write_ack")
+        written = self.execute("/api/write", {"requestId": "rtu-write", "changes": [change]})
+        self.assertEqual(written["status"], "done", written)
+        self.assertEqual(written["results"][0]["value"], change["value"])
+        self.assertEqual(simulator.writes, 1)
+
+        backup = self.execute("/api/config/backup", {"expectedProfile": expected})
+        self.assertEqual(backup["status"], "done", backup)
+        _, saved = self.api("/api/config/files/" + backup["id"])
+        self.assertEqual(saved["sourceMode"], RTU_OVER_TCP)
+        preview = self.execute("/api/config/preview", {"expectedProfile": expected, "file": saved})
+        self.assertEqual(preview["status"], "done", preview)
+        self.assertTrue(self.api("/api/history?hours=6")[1]["samples"])
+        self.assertEqual(self.api("/api/profile", {**profile, "mode": "proxy"})[0], 200)
+        self.assertEqual(self.api("/api/history?hours=6")[1]["samples"], [])
+        self.assertEqual(self.api("/api/state")[1]["configBackups"], [])
 
     def test_change_conflict_restore_and_snapshots(self):
         self.execute("/api/read")
@@ -663,6 +712,47 @@ class WorkflowTests(unittest.TestCase):
             self.api("/api/jobs/" + job["id"])[1]["results"][0]["state"], "verified"
         )
         self.assertEqual(self.app.sim.writes, 1)
+
+    def test_history_tracks_selected_chart_values_and_keeps_complete_snapshots(self):
+        flow = "meter.flow-limit"
+        flow_target = "heating.flow.target"
+        slope = "rk1.curve.slope"
+        pump = "heating.up1"
+        alarm = "system.alarm"
+        mode = "rk1.operating-mode"
+        metadata = "identity.model"
+        selection = [flow, flow_target, slope, pump, alarm, mode, metadata]
+        self.execute("/api/read")
+        target = self.profile_target()
+        self.assertEqual(self.api("/api/device-values", {
+            "points": selection, "expectedProfile": target,
+        })[0], 200)
+
+        # Older samples have no entries for newly selected points.
+        old = self.api("/api/history?hours=6")[1]["samples"][-1]
+        self.assertNotIn(flow, old["values"])
+        self.assertEqual(self.execute("/api/read")["status"], "done")
+        state = self.api("/api/state")[1]
+        units = {point["id"]: point["chartUnit"] for point in state["devicePoints"]}
+        self.assertEqual(units, {
+            flow: "m³/h", flow_target: "°C", slope: "", pump: "switch",
+            alarm: None, mode: None, metadata: None,
+        })
+        recent = self.api("/api/history?hours=6")[1]["samples"][-1]["values"]
+        for key in (flow, flow_target, slope, pump):
+            self.assertEqual(recent[key], state["values"][key]["v"])
+        self.assertNotIn(mode, recent)
+        self.assertNotIn(metadata, recent)
+        saved = self.api("/api/snapshots", {"name": "Latest complete read"})[1]
+        snapshot = self.api("/api/snapshots/" + saved["id"])[1]
+        self.assertEqual(set(snapshot["values"]), set(self.app.points))
+
+        self.api("/api/device-values", {"points": [pump], "expectedProfile": target})
+        recent = self.api("/api/history?hours=6")[1]["samples"][-1]["values"]
+        self.assertNotIn(flow, recent)
+        self.api("/api/device-values", {"points": selection, "expectedProfile": target})
+        recent = self.api("/api/history?hours=6")[1]["samples"][-1]["values"]
+        self.assertEqual(recent[flow], state["values"][flow]["v"])
 
     def test_chart_filters_legacy_and_new_temperature_spikes(self):
         active = "heating.flow.target"

@@ -178,11 +178,13 @@ class ConfigurationTests(unittest.TestCase):
             "DATA_RESET_CONFIRMATION",
         )
         self.assertTrue(self.api("/api/history?hours=24")["samples"])
+        style = self.curve_style("sensor.vf1", {"pattern": "dotted"})
 
         marker = self.api("/api/data/reset", {"scope": "history", "confirmed": True})
         state = self.api("/api/state")
         self.assertEqual(state["dataReset"], marker)
         self.assertEqual(state["values"], {})
+        self.assertEqual(state["seriesStyles"]["sensor.vf1"], style)
         self.assertTrue(self.file()["values"])
         self.assertTrue(self.api("/api/native-config")["files"])
         self.assertEqual(self.api("/api/snapshots/" + snapshot)["name"], "Before reset")
@@ -195,6 +197,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(state["profile"], DEFAULT)
         self.assertEqual(state["configBackups"], [])
         self.assertEqual(state["snapshots"], [])
+        self.assertNotEqual(state["seriesStyles"]["sensor.vf1"], style)
         self.assertEqual(self.api("/api/native-config")["files"], [])
         self.app.close()
         self.server.application = self.app = Service(self.tmp.name)
@@ -202,8 +205,77 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(self.api("/api/state")["dataReset"], marker)
         self.assertEqual(self.api("/api/history?hours=24")["samples"], [])
 
+    def curve_style(self, point, style):
+        return self.api("/api/curve-style", {
+            "point": point, "style": style, "expectedProfile": self.profile,
+        })["style"]
+
+    def test_dashboard_backup_restores_selection_and_styles_without_device_writes(self):
+        flow = "sensor.vf1"
+        pump = "heating.up1"
+        selected = [pump, "system.alarm", flow]
+        self.api("/api/device-values", {"points": selected, "expectedProfile": self.profile})
+        self.curve_style(flow, {"color": "#A055B5"})
+        style = self.curve_style(flow, {"pattern": "dash-dot"})
+        self.assertEqual(style, {"color": "#a055b5", "pattern": "dash-dot"})
+        backup = self.job("/api/config/backup", {"expectedProfile": self.profile})
+        doc = self.file(backup["id"])
+        self.assertEqual(doc["dashboard"]["devicePoints"], selected)
+        styles = doc["dashboard"]["seriesStyles"]
+        self.assertEqual(styles, {flow: style, pump: {"color": "#217365", "pattern": "solid"}})
+
+        self.api("/api/device-values", {"points": [], "expectedProfile": self.profile})
+        other = self.curve_style(flow, {"color": "#102030", "pattern": "dashed"})
+        self.set_raw("communication.station", 246)
+        key, preview = self.preview(file=doc)
+        self.assertEqual(preview["changes"], [])
+        self.assertTrue(preview["blocked"])
+        self.assertEqual(preview["dashboard"], {"readings": 3, "styles": 2, "changed": True})
+        self.assertTrue(preview["canRestore"])
+
+        job = self.job("/api/config/restore", self.restore(key))
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["dashboardRestored"])
+        self.assertEqual(self.app.sim.writes, 0)
+        self.assertEqual(self.raw("communication.station"), 246)
+        self.assertEqual(self.file(job["beforeBackupId"])["dashboard"], {
+            "devicePoints": [], "seriesStyles": {flow: other},
+        })
+
+        self.app.close()
+        self.server.application = self.app = Service(self.tmp.name)
+        state = self.api("/api/state")
+        self.assertEqual([point["id"] for point in state["devicePoints"]], selected)
+        self.assertEqual(state["seriesStyles"], styles)
+
+    def test_dashboard_is_integrity_checked_and_changes_after_preview_are_preserved(self):
+        flow = "sensor.vf1"
+        doc = self.file()
+        original = doc["dashboard"]["seriesStyles"][flow]
+        doc["dashboard"]["seriesStyles"][flow] = {"color": "#514271", "pattern": "invalid"}
+        payload = {"file": doc, "expectedProfile": self.profile}
+        self.assertEqual(self.api("/api/config/preview", payload, 400)["error"], "CONFIG_FILE_INTEGRITY")
+        doc["sha256"] = digest({key: value for key, value in doc.items() if key != "sha256"})
+        self.assertEqual(self.api("/api/config/preview", payload, 400)["error"], "CONFIG_DASHBOARD_INVALID")
+
+        doc["dashboard"]["seriesStyles"][flow] = original
+        doc["sha256"] = digest({key: value for key, value in doc.items() if key != "sha256"})
+        self.set_raw("rk1.room.day", 210)
+        self.curve_style(flow, {"pattern": "dashed"})
+        key, preview = self.preview(file=doc)
+        self.assertTrue(preview["dashboard"]["changed"])
+        self.assertTrue(preview["changes"])
+        latest = self.curve_style(flow, {"color": "#112233"})
+        job = self.job("/api/config/restore", self.restore(key))
+        self.assertEqual(job["error"], "CONFIG_DASHBOARD_CHANGED")
+        self.assertEqual(self.app.sim.writes, 0)
+        state = self.api("/api/state")
+        self.assertEqual(state["seriesStyles"][flow], latest)
+        self.assertTrue(state["connected"])
+
     def test_roundtrip_scalars_and_day_with_lost_confirmation(self):
         doc = self.file()
+        changed_style = self.curve_style("sensor.vf1", {"pattern": "dotted"})
         self.assertEqual(len(doc["values"]), 501)
         self.assertEqual(doc["missing"], {})
         pc = "rk1.room.day"
@@ -234,7 +306,10 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(self.app.sim.writes, 2)
         self.assertEqual(self.raw(pc), doc["values"][pc])
         self.assertEqual(self.raw(hour), doc["values"][hour])
-        self.assertEqual(self.file(job["beforeBackupId"])["values"][pc], 210)
+        rollback = self.file(job["beforeBackupId"])
+        self.assertEqual(rollback["values"][pc], 210)
+        self.assertEqual(rollback["dashboard"]["seriesStyles"]["sensor.vf1"], changed_style)
+        self.assertEqual(self.api("/api/state")["seriesStyles"], doc["dashboard"]["seriesStyles"])
 
     def test_conflict_after_preview_and_checksum_mismatch(self):
         doc = self.file()
@@ -254,6 +329,8 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_older_catalogue_file_and_blocked_changes(self):
         doc = self.file()
+        del doc["dashboard"]
+        style = self.curve_style("sensor.vf1", {"color": "#8048a0"})
         p = "rk1.room.day"
         ro = "communication.station"
         doc["fields"] = {key: doc["fields"][key] for key in (p, ro)}
@@ -274,6 +351,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(self.raw(ro), 247)
         self.assertEqual(self.raw(p), 195)
+        self.assertEqual(self.api("/api/state")["seriesStyles"]["sensor.vf1"], style)
 
     def test_partial_read_and_schedule_validation(self):
         self.set_raw("week.hk1.mon.0", 0x0055)  # Four separate quarter-hour periods.

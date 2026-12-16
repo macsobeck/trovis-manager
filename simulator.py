@@ -157,10 +157,12 @@ class Simulator:
         self._peers = set()
         self._server = self._thread = None
 
+    request_handler = _Handler
+
     def start(self):
         if self._server is None:
             self._closed.clear()
-            self._server = _Server(("127.0.0.1", 0), _Handler)
+            self._server = _Server(("127.0.0.1", 0), self.request_handler)
             self._server.sim = self
             self.port = self._server.server_address[1]
             self._thread = threading.Thread(

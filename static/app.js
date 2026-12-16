@@ -12,10 +12,30 @@ const dictionaries = {
   profileLine: ['FW 3.11 / Anlage 2.1', 'FW 3.11 / System 2.1'],
   systemLabel: ['Anlage', 'System'],
   controllerProfile: ['Reglerprofil', 'Controller profile'],
-  readAll: ['Vollständig auslesen', 'Read all parameters'],
+  readAll: ['Auslesen starten', 'Start reading'],
   readParameters: ['Reglerwerte auslesen', 'Read controller parameters'],
-  temperatures: ['Temperaturen', 'Temperatures'],
   history: ['Temperaturverläufe', 'Temperature history'],
+  measurementHistory: ['Messwertverläufe', 'Reading history'],
+  chartLegend: ['Messreihen', 'Series'],
+  curveStyles: ['Kurvenstile', 'Curve styles'],
+  curveSeries: ['Messreihe', 'Series'],
+  curveDefault: ['Standard', 'Default'],
+  curveColor: ['Farbe', 'Color'],
+  customCurveColor: ['Eigene Farbe', 'Custom color'],
+  curvePattern: ['Linienmuster', 'Line pattern'],
+  curveSolid: ['Durchgezogen', 'Solid'],
+  curveDashed: ['Gestrichelt', 'Dashed'],
+  curveDotted: ['Gepunktet', 'Dotted'],
+  curveDashDot: ['Strich-Punkt', 'Dash-dot'],
+  curveRed: ['Rot', 'Red'],
+  curveGreen: ['Grün', 'Green'],
+  curveBlue: ['Blau', 'Blue'],
+  curveTeal: ['Petrol', 'Teal'],
+  curvePurple: ['Violett', 'Purple'],
+  curveOrange: ['Orange', 'Orange'],
+  curveGrey: ['Grau', 'Gray'],
+  INVALID_CURVE_STYLE: ['Farbe oder Linienmuster für diese Messreihe ungültig.', 'Invalid color or line pattern for this series.'],
+  unitlessChart: ['Ohne Einheit', 'Unitless'],
   controllerValues: ['Reglerwerte', 'Controller values'],
   deviceValues: ['Gerätewerte', 'Device readings'],
   readParametersFirst: ['Reglerwerte auslesen, um die aktuellen Einstellungen zu sehen.', 'Read controller parameters to see the current settings.'],
@@ -32,6 +52,7 @@ const dictionaries = {
   emptyCalendar: ['Kein Datum', 'No date'],
   calendarInactive: ['Deaktiviert', 'Disabled'],
   chooseDeviceValues: ['Gerätewerte auswählen', 'Choose device readings'],
+  chooseDeviceValuesShort: ['Auswählen', 'Choose'],
   filterDeviceValues: ['Werte filtern', 'Filter readings'],
   defaultDeviceValues: ['Standardauswahl', 'Default selection'],
   save: ['Speichern', 'Save'],
@@ -79,6 +100,7 @@ const dictionaries = {
   stationVerifying: ['Neue Adresse wird geprüft …', 'Checking the new address …'],
   stationIntro: ['Stelle die neue Adresse am Regler unter PA6 → P01 ein. Falls der Proxy eine feste Regleradresse verwendet, passe sie dort ebenfalls an.', 'Set the new address on the controller under PA6 → P01. If the proxy uses a fixed controller address, update it there too.'],
   stationDemo: ['Der Simulator übernimmt die neue Adresse beim Prüfen.', 'The simulator changes its address during verification.'],
+  stationDirect: ['Stelle die neue Adresse am Regler unter PA6 → P01 ein und überprüfe sie hier.', 'Set the new address on the controller under PA6 → P01, then verify it here.'],
   confirmStation: ['Adresse prüfen und übernehmen', 'Verify and apply address'],
   stationApplied: ['Stationsadresse im Verbindungsprofil übernommen.', 'Station address applied to the connection profile.'],
   'station-prepare': ['Stationsadresse erfassen', 'Read station address'],
@@ -125,13 +147,14 @@ const dictionaries = {
   profile: ['Verbindungsprofil', 'Connection profile'],
   internalSimulator: ['interner {model} Simulator', 'Internal {model} simulator'],
   demo: ['Simulator', 'Simulator'],
+  rtuDirect: ['Modbus RTU over TCP · Direkt', 'Modbus RTU over TCP · Direct'],
   host: ['Proxy-Host', 'Proxy host'],
+  adapterHost: ['Adapter-Host', 'Adapter host'],
   port: ['TCP-Port', 'TCP port'],
   unitId: ['Geräteadresse', 'Unit ID'],
   timeout: ['Zeitlimit (s)', 'Timeout (s)'],
   pollSeconds: ['Abfrageintervall (s, 0 = aus)', 'Polling interval (s, 0 = off)'],
   saveProfile: ['Profil übernehmen', 'Apply profile'],
-  monitoring: ['Überwachung', 'Monitoring'],
   jobs: ['Geräteaufträge', 'Device jobs'],
   clearJobs: ['Liste leeren', 'Clear list'],
   clearJobsTitle: ['Geräteaufträge leeren?', 'Clear device job list?'],
@@ -144,6 +167,7 @@ const dictionaries = {
   connected: ['Verbindung bestätigt', 'Connection verified'],
   offline: ['Verbindung unterbrochen', 'Connection unavailable'],
   lastRead: ['Letzter Erfolg', 'Last successful read'],
+  parameterLastRead: ['Zuletzt ausgelesen', 'Last read'],
   stale: ['Veraltet', 'Stale'],
   notRead: ['Noch nicht gelesen', 'Not read yet'],
   read: ['Gelesen', 'Read'],
@@ -167,12 +191,11 @@ const dictionaries = {
   reconnects: ['Neuaufbauten', 'Reconnects'],
   timeouts: ['Zeitüberschreitungen', 'Timeouts'],
   duration: ['Dauer', 'Duration'],
-  noHistory: ['Noch keine Temperaturmessungen in diesem Zeitraum.',
-    'No temperature samples in this period yet.'
-  ],
+  noHistory: ['Noch keine Messwerte in diesem Zeitraum.', 'No readings in this period yet.'],
+  noChartPoints: ['Wähle Gerätewerte mit Messverlauf aus.', 'Choose device readings with a history.'],
   loadHistory: ['Verlauf wird geladen …', 'Loading history …'],
   range: ['Zeitraum', 'Time window'],
-  noSeries: ['Mindestens eine Messreihe auswählen.', 'Select a temperature series.'],
+  noSeries: ['Mindestens eine Messreihe auswählen.', 'Select a series.'],
   service: ['Lokaler Dienst nicht erreichbar', 'Local service unavailable'],
   requestError: ['Anfrage fehlgeschlagen', 'Request failed'],
   submitted: ['Auftrag angelegt', 'Job submitted'],
@@ -188,6 +211,7 @@ const dictionaries = {
   noWritable: ['Keine passenden Parameter im Profil.', 'No matching parameters in this profile.'],
   on: ['Ein', 'On'],
   off: ['Aus', 'Off'],
+  noAlarm: ['Keine', 'None'],
   newValue: ['Neuer Wert', 'New value'],
   changedProfile: ['Verbindungsprofil geändert. Bitte Werte erneut prüfen.',
     'Connection profile changed. Please review values again.'
@@ -209,6 +233,11 @@ Object.assign(dictionaries, {
   configCheck: ['Mit Regler vergleichen', 'Compare with controller'],
   configComparison: ['Vorschau der Wiederherstellung', 'Restore preview'],
   configApply: ['Änderungen wiederherstellen', 'Apply configuration changes'],
+  configDashboardScope: ['Sichert auch Geräteauswahl, Kurvenfarben und Linienmuster.', 'Also backs up selected readings, curve colors and line patterns.'],
+  configDashboard: ['Übersicht', 'Overview'],
+  configDashboardChanged: ['Wird wiederhergestellt', 'Will be restored'],
+  configApplyDashboard: ['Übersicht wiederherstellen', 'Restore overview'],
+  configConfirmDashboard: ['Geräteauswahl, Farben und Linienmuster für diese Verbindung wiederherstellen?', 'Restore the selected readings, colors and line patterns for this connection?'],
   configSkip: ['Ausgelassene und gesperrte Einträge akzeptieren. Nur die aufgeführten anwendbaren Änderungen schreiben.',
     'Accept the omitted and blocked entries and write only the listed eligible changes.'],
   configDownload: ['JSON herunterladen', 'Download JSON'],
@@ -223,7 +252,7 @@ Object.assign(dictionaries, {
   configFileSource: ['Dateiquelle', 'Backup source'], configDestination: ['Ziel', 'Target'],
   configFileName: ['Dateiname', 'File name'],
   configFirmware: ['Firmwareversion', 'Firmware version'],
-  configEndpoint: ['Proxy-Verbindung', 'Proxy connection'],
+  configEndpoint: ['Verbindungsadresse', 'Endpoint'],
   configCoverageLabel: ['Abdeckung', 'Coverage'],
   configRestoreStatus: ['Wiederherstellung', 'Restore'],
   configFileValue: ['Wert in Datei', 'File value'], configDeviceValue: ['Wert am Regler', 'Controller value'],
@@ -248,6 +277,8 @@ Object.assign(dictionaries, {
   CONFIG_CATALOG_MISMATCH: ['Die Sicherung verwendet einen abweichenden Feldkatalog.', 'The backup uses a different field catalog.'],
   CONFIG_FILE_INCOMPLETE: ['Die Sicherungsdatei enthält keine konsistente Liste ihrer Felder.', 'The backup file has an inconsistent list of fields.'],
   CONFIG_FILE_VALUE: ['Die Datei enthält einen ungültigen Feldwert.', 'The file contains an invalid field value.'],
+  CONFIG_DASHBOARD_INVALID: ['Die Sicherung enthält ungültige Übersichtseinstellungen.', 'The backup contains invalid overview settings.'],
+  CONFIG_DASHBOARD_CHANGED: ['Die Übersichtseinstellungen haben sich geändert. Die Datei erneut vergleichen.', 'Overview settings changed. Compare the file again.'],
   CONFIG_PREVIEW_EXPIRED: ['Die Vorschau ist abgelaufen. Die Datei erneut vergleichen.', 'This preview expired. Compare the file again.'],
   CONFIG_PREVIEW_STALE: ['Der Reglerstand hat sich geändert. Die Datei erneut vergleichen.', 'The controller values changed. Compare the file again.'],
   CONFIG_RESTORE_BLOCKED: ['Die Auswahl enthält gesperrte Einträge.', 'The selection contains blocked entries.'],
@@ -273,7 +304,7 @@ Object.assign(dictionaries, {
   stillRunning: ['Der Dienst läuft weiter. Du kannst diesen Tab schließen.', 'The service is still running. You can close this tab.'],
   reopen: ['Oberfläche wieder öffnen', 'Reopen interface'],
   stopped: ['Dienst beendet. Zum Öffnen die Anwendung erneut starten.', 'Service stopped. Launch the application to open it again.'],
-  localData: ['Lokale Daten', 'Local data'],
+  localData: ['Lokale Daten (Messverlauf und/oder Konfiguration)', 'Local data (measurement history and/or configuration)'],
   resetData: ['Daten zurücksetzen', 'Reset data'],
   resetIntro: ['Die ausgewählten lokalen Daten werden dauerhaft gelöscht.', 'The selected local data will be permanently deleted.'],
   resetHistory: ['Nur Messverlauf', 'Measurement history only'],
@@ -319,15 +350,32 @@ Object.assign(dictionaries, {
   ],
   SERVICE_RESTARTED: ['Der lokale Dienst wurde neu gestartet.', 'The local service restarted.']
 });
-const seriesStyle = {
-  'sensor.vf1': {color: '#be332a', dash: []},
-  'heating.flow.target': {color: '#217345', dash: [8, 4]},
-  'sensor.ruef1': {color: '#00008b', dash: [2, 4]},
-  'sensor.af1': {color: '#007eb5', dash: [9, 3, 2, 3]},
-  'sensor.rf1': {color: '#9050a2', dash: [11, 5]},
-  'sensor.sf1': {color: '#c25d08', dash: [5, 3]},
-  'hotwater.target': {color: '#77543b', dash: [5, 3, 1, 3]}
+const curvePatterns = {
+  solid: {label: 'curveSolid', dash: []},
+  dashed: {label: 'curveDashed', dash: [8, 4]},
+  dotted: {label: 'curveDotted', dash: [2, 4]},
+  'dash-dot': {label: 'curveDashDot', dash: [8, 3, 2, 3]}
 };
+const curveColors = [
+  ['#be332a', 'curveRed'], ['#217345', 'curveGreen'], ['#2144a6', 'curveBlue'],
+  ['#007e9f', 'curveTeal'], ['#9146a0', 'curvePurple'], ['#c25d08', 'curveOrange'],
+  ['#506058', 'curveGrey']
+];
+const shortSeriesNames = {
+  'heating.flow.target': ['Vorlauf Soll HK1', 'Flow target HC1'],
+  'sensor.af1': ['Außen AF1', 'Outdoor AF1'],
+  'sensor.rf1': ['Raum RF1', 'Room RF1'],
+  'sensor.sf1': ['Speicher SF1', 'Cylinder SF1'],
+  'hotwater.target': ['Trinkwasser Soll', 'Hot water target'],
+  'rk1.room.day': ['Raum Soll Tag', 'Day target'],
+  'rk1.room.night': ['Raum Soll Nacht', 'Night target'],
+  'heating.up1': ['Pumpe UP1', 'Pump UP1'],
+  'hotwater.slp': ['Pumpe SLP', 'Pump SLP'],
+  'hotwater.zp': ['Pumpe ZP', 'Pump ZP']
+};
+function styleForSeries(id) {
+  return state.seriesStyles?.[id] || {color: '#506058', pattern: 'solid'};
+}
 let language = (() => {
   try {
     return localStorage.getItem('trovis-language') === 'en' ? 'en' : 'de';
@@ -374,7 +422,9 @@ let drafts = new Map(),
   readBusy = false,
   parameterReadBusy = false;
 const parameterGroupOpen = new Map();
-const disabledSeries = new Set(['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']);
+const defaultChartSeries = new Set(['sensor.vf1', 'heating.flow.target', 'sensor.ruef1']);
+const chartVisibility = new Map();
+const seriesEnabled = id => chartVisibility.get(id) ?? defaultChartSeries.has(id);
 const el = (tag, cls, value) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -437,10 +487,14 @@ function display(p, v, unit = true) {
   return fmt(Number(v)) + (unit && p?.unit ? ' ' + p.unit : '');
 }
 
+function readingIsStale(row) {
+  return Boolean(row?.ts) &&
+    (!state.connected || Date.now() / 1000 - row.ts > Math.max(120, 3 * (state.pollSeconds || 0)));
+}
+
 function ageTag(row) {
   if (!row?.ts) return t('notRead');
-  const stale = !state.connected || Date.now() / 1000 - row.ts > Math.max(120, 3 * (state.pollSeconds || 0));
-  return (stale ? t('stale') + ' · ' : '') + dateTime(row.ts);
+  return (readingIsStale(row) ? t('stale') + ' · ' : '') + dateTime(row.ts);
 }
 async function api(path, body) {
   const options = {
@@ -481,7 +535,7 @@ function route() {
   if (interfaceClosed) return;
   const previous = page;
   const requested = location.hash.slice(1);
-  page = ['overview', 'parameters', 'records', 'connection', 'maintenance', 'monitoring'].includes(requested)
+  page = ['overview', 'parameters', 'records', 'connection', 'maintenance'].includes(requested)
     ? requested : 'overview';
   all('.page').forEach(section => {
     section.hidden = section.id !== page;
@@ -509,8 +563,17 @@ function translate() {
     item.textContent = t(item.dataset.t);
   });
   updateSimulatorLabel();
+  toggleConnectionFields();
   byId('windows').setAttribute('aria-label', t('range'));
+  byId('legend').setAttribute('aria-label', t('chartLegend'));
   byId('chart').setAttribute('aria-label', t('history'));
+  byId('customCurveColor').setAttribute('aria-label', t('customCurveColor'));
+  byId('customCurveColor').title = t('customCurveColor');
+  byId('resetCurveStyle').title = t('curveDefault') + ' · ' + t('curveStyles');
+  for (const button of all('.device-picker')) {
+    button.setAttribute('aria-label', t('chooseDeviceValues'));
+    button.title = t('chooseDeviceValues');
+  }
   sendToWindow('language');
   paramKey = '';
   snapKey = '';
@@ -533,6 +596,7 @@ function presentState(s) {
   const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit, s.profile?.controller]);
   const reset = state && state.dataReset?.id !== s.dataReset?.id ? s.dataReset : null;
   const changedConnection = profileKey !== next;
+  const stylesChanged = JSON.stringify(state?.seriesStyles) !== JSON.stringify(s.seriesStyles);
   if (!changedConnection && !reset && !s.parameterPoints && state?.parameterPoints) {
     s.parameterPoints = state.parameterPoints;
     s.parameterValues = state.parameterValues;
@@ -553,8 +617,7 @@ function presentState(s) {
     lastHistory = 0;
     paramKey = '';
     snapKey = '';
-    disabledSeries.clear();
-    for (const id of ['sensor.rf1', 'sensor.af1', 'sensor.sf1', 'hotwater.target']) disabledSeries.add(id);
+    chartVisibility.clear();
     if (reset) {
       if (reset.scope === 'all') {
         profileDirty = false;
@@ -571,7 +634,7 @@ function presentState(s) {
     window.dispatchEvent(new Event('trovis-profile-changed'));
   }
   renderState();
-  if (changedConnection || reset) drawChart();
+  if (changedConnection || reset || stylesChanged) drawChart();
 }
 async function refresh() {
   if (refreshing || interfaceClosed) return;
@@ -602,7 +665,7 @@ function renderState() {
   const {model, firmware, system} = state.controller;
   byId('brandModel').textContent = model;
   document.title = `TROVIS MANAGER · ${model}`;
-  for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} / ${t('systemLabel')} ${system}`;
+  for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} · ${t('systemLabel')} ${system}`;
   byId('resetData').disabled = false;
   renderStatus();
   renderDeviceValues();
@@ -621,11 +684,16 @@ function renderState() {
   if (page === 'overview' && Date.now() - lastHistory > 15000) loadHistory();
 }
 
+function modeName(mode) {
+  return {demo: t('demo'), proxy: 'Modbus TCP - Proxy', rtu_over_tcp: 'Modbus RTU over TCP',
+    native: 'TROVIS-VIEW'}[mode] || mode;
+}
+
 function renderStatus() {
-  byId('historySource').textContent = t(state.mode === 'demo' ? 'simulatedHistory' : 'temperatures');
+  byId('historySource').textContent = state.mode === 'demo' ? t('simulatedHistory') : '';
   const badge = byId('modeBadge');
-  badge.textContent = state.mode === 'demo' ? t('demo') : 'Modbus TCP';
-  badge.classList.toggle('proxy', state.mode === 'proxy');
+  badge.textContent = modeName(state.mode);
+  badge.classList.toggle('proxy', state.mode !== 'demo');
   const failed = !state.connected && (Boolean(state.lastSuccess) || state.jobs.some(j => ['partial', 'error']
     .includes(j.status)));
   const dot = byId('connectionDot');
@@ -633,47 +701,82 @@ function renderStatus() {
   byId('connectionStatus').textContent = t(state.connected ? 'connected' : failed ? 'offline' : 'waiting');
   byId('lastRead').textContent = t('lastRead') + ' · ' + dateTime(state.lastSuccess);
 }
-const heatPoint = p => /°c|celsius/i.test(p.unit || '');
-const measureOrder = ['sensor.vf1', 'heating.flow.target', 'sensor.ruef1', 'sensor.af1', 'sensor.rf1',
-  'sensor.sf1', 'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'system.alarm'
-];
+const measureOrder = new Map([
+  'sensor.vf1', 'heating.flow.target', 'sensor.ruef1', 'sensor.af1', 'sensor.rf1', 'sensor.sf1',
+  'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'system.alarm', 'rk1.room.day', 'rk1.room.night'
+].map((id, rank) => [id, rank]));
 
-function telemetry() {
-  return measureOrder.map(point).filter(Boolean);
+function orderedDevicePoints() {
+  return (state.devicePoints || []).slice().sort((a, b) =>
+    (measureOrder.get(a.id) ?? measureOrder.size) - (measureOrder.get(b.id) ?? measureOrder.size));
 }
 
-function series() {
-  return telemetry().filter(heatPoint);
+const registerNotation = {
+  holding: ['HR', 40001],
+  input: ['IR', 30001],
+  coil: ['CL', 1],
+  discrete: ['DI', 10001]
+};
+
+function readingRegister(point) {
+  const notation = registerNotation[point.kind];
+  const address = notation && Number.isInteger(point.address) ? notation[0] + (notation[1] + point.address) : '';
+  return point.format === 'operating-mode' ? address : point.reference || address;
 }
 
 let deviceRenderKey = '';
 
 function renderDeviceValues() {
-  const order = new Map(measureOrder.map((id, rank) => [id, rank]));
-  const points = (state.devicePoints || []).slice().sort((a, b) =>
-    (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+  const points = orderedDevicePoints();
   const signature = JSON.stringify([language, profileKey, points.map(p => p.id)]);
   if (signature !== deviceRenderKey) {
     const cards = points.map((p, index) => {
-      const card = el('article', index < 4 ? 'metric mainmetric' : 'metric secondary');
+      const card = el('article', index < 4 ? 'metric mainmetric' : 'metric reading');
       card.dataset.id = p.id;
-      card.style.setProperty('--tone', seriesStyle[p.id]?.color || '#647971');
-      card.append(el('h3', '', label(p)), el('div', 'number'), el('div', 'sub'));
-      if (p.write || p.action) card.append(deviceEditButton(p));
+
+      const name = el('h3', '', label(p).replace(/ · (Ausgang|output)$/, ''));
+      name.title = label(p);
+      const heading = el('div', 'reading-name');
+      heading.append(name);
+      const reference = readingRegister(p);
+      if (reference) {
+        const register = el('small', 'reading-register', reference);
+        register.title = p.reference || reference;
+        heading.append(register);
+      }
+      const reading = el('div', 'reading-value');
+      if (p.write || p.action) reading.append(deviceEditButton(p, true));
+      reading.append(el('div', 'number'));
+      card.append(heading, reading, el('div', 'sub'));
       return card;
     });
     byId('metrics').replaceChildren(...(cards.length ? cards.slice(0, 4) :
       [el('p', 'muted', t('noDeviceSelection'))]));
     byId('readings').replaceChildren(...cards.slice(4));
     deviceRenderKey = signature;
+    lastHistory = 0;
+    historyEpoch++;
+    drawChart();
   }
   for (const card of all('#metrics .metric, #readings .metric')) {
     const p = devicePoint(card.dataset.id), reading = state.values[p.id];
+    card.style.setProperty('--tone', p.chartUnit == null ? '#647971' : styleForSeries(p.id).color);
     const value = card.querySelector('.number');
-    value.textContent = display(p, reading?.v, false);
+    const flag = reading?.v != null && boolPoint(p);
+    const alarm = flag && p.id === 'system.alarm';
+    value.textContent = alarm && !reading.v ? t('noAlarm') : display(p, reading?.v, false);
     value.classList.toggle('notAvailable', reading?.v === null);
+    value.classList.toggle('reading-flag', flag);
+    value.classList.toggle('flag-good', flag && (alarm ? !reading.v : Boolean(reading.v)));
+    value.classList.toggle('flag-bad', alarm && Boolean(reading.v));
     if (p.unit && reading?.v != null) value.append(' ', el('small', '', p.unit));
-    card.querySelector('.sub').textContent = ageTag(reading);
+    const age = ageTag(reading);
+    value.title = age;
+    const sub = card.querySelector('.sub');
+    const stale = readingIsStale(reading);
+    sub.textContent = age;
+    sub.hidden = Boolean(reading?.ts) && !stale;
+    sub.classList.toggle('stale', stale);
     setEditorState(card.querySelector('button'), p, reading);
   }
   updateCount();
@@ -692,14 +795,16 @@ function syncProfileForm() {
   updateSimulatorLabel();
   for (const k of ['host', 'port', 'unit', 'timeout']) byId(k).value = state.profile[k] ?? '';
   byId('pollSeconds').value = state.pollSeconds;
-  toggleProxyFields();
+  toggleConnectionFields();
 }
 
-function toggleProxyFields() {
-  const proxy = byId('mode').value === 'proxy';
+function toggleConnectionFields() {
+  const mode = byId('mode').value;
+  const external = mode !== 'demo';
+  byId('connectionHostLabel').textContent = t(mode === 'rtu_over_tcp' ? 'adapterHost' : 'host');
   for (const k of ['host', 'port', 'unit', 'timeout']) {
-    byId(k).disabled = !proxy;
-    byId(k).required = proxy;
+    byId(k).disabled = !external;
+    byId(k).required = external;
   }
 }
 async function submitProfile(e) {
@@ -741,140 +846,315 @@ async function loadHistory() {
   drawChart();
 }
 
-function drawChart() {
-  if (!state || page !== 'overview' || interfaceClosed) return;
-  all('[data-hours]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === hours)));
-  const lines = series();
-  const nodes = lines.map(p => {
-    const b = el('button');
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(!disabledSeries.has(p.id)));
-    const s = el('span', 'swatch');
-    const {color, dash} = seriesStyle[p.id];
-    s.style.color = color;
-    if (dash.length) {
-      s.style.backgroundColor = 'transparent';
-      let end = 0;
-      const stops = dash.map((length, i) => {
-        const start = end;
-        end += length;
-        return `${i % 2 ? 'transparent' : color} ${start}px ${end}px`;
-      });
-      s.style.backgroundImage = `repeating-linear-gradient(90deg, ${stops.join(', ')})`;
-    }
-    b.append(s, document.createTextNode(label(p)));
-    b.onclick = () => {
-      if (disabledSeries.has(p.id)) disabledSeries.delete(p.id);
-      else disabledSeries.add(p.id);
-      drawChart();
-    };
-    return b;
+function paintCurveSwatch(swatch, color, pattern) {
+  swatch.style.color = color;
+  const dash = curvePatterns[pattern].dash;
+  swatch.style.backgroundColor = dash.length ? 'transparent' : color;
+  let end = 0;
+  const stops = dash.map((length, index) => {
+    const start = end;
+    end += length;
+    return (index % 2 ? 'transparent' : color) + ' ' + start + 'px ' + end + 'px';
   });
-  byId('legend').replaceChildren(...nodes);
-  const quality = byId('historyQuality');
-  quality.hidden = historyExcluded === 0;
-  const [minimum, maximum] = state.temperatureRange;
-  const limits = `${fmt(minimum)} ${language === 'de' ? 'bis' : 'to'} ${fmt(maximum)} °C`;
-  quality.textContent = language === 'de' ?
-    `${fmt(historyExcluded)} Temperaturwerte außerhalb von ${limits} ausgeblendet.` :
-    `Excluded ${fmt(historyExcluded)} temperature readings outside ${limits}.`;
-  const c = byId('chart'),
-    rect = c.getBoundingClientRect();
-  if (!rect.width) return;
-  const w = Math.round(rect.width),
-    h = Math.round(rect.height),
-    dpr = window.devicePixelRatio || 1;
-  c.width = w * dpr;
-  c.height = h * dpr;
-  const ctx = c.getContext('2d');
-  ctx.scale(dpr, dpr);
-  const now = Date.now() / 1000,
-    start = now - hours * 3600,
-    rows = samples.filter(r => r.ts >= start && r.ts <= now + 1);
-  const visible = lines.filter(p => !disabledSeries.has(p.id));
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const p of visible)
-    for (const r of rows) {
-      const v = r.values[p.id];
-      if (Number.isFinite(v)) {
-        lo = Math.min(lo, v);
-        hi = Math.max(hi, v);
+  swatch.style.backgroundImage = stops.length ? 'repeating-linear-gradient(90deg, ' + stops.join(', ') + ')' : 'none';
+}
+
+let curvePickerKey = '';
+let curveSave = Promise.resolve();
+
+function saveCurveStyle(style) {
+  const profile = profileKey;
+  const point = byId('curveSeries').value;
+  const expectedProfile = configTarget();
+  curveSave = curveSave.then(async () => {
+    if (profile !== profileKey) return;
+    try {
+      const result = await api('/api/curve-style', {point, style, expectedProfile});
+      if (profile !== profileKey) return;
+      // Ignore a state refresh that began before the updated style was saved.
+      stateEpoch++;
+      state.seriesStyles = {...state.seriesStyles, [point]: result.style};
+      renderDeviceValues();
+      drawChart();
+    } catch (error) {
+      if (profile === profileKey) {
+        drawChart();
+        notice(error.message, true);
       }
     }
-  const msg = byId('plotMessage');
-  msg.textContent = historyError || (!visible.length && lines.length ? t('noSeries') : !Number.isFinite(lo) ? t(
-    'noHistory') : '');
-  if (msg.textContent) return;
-  lo = Math.floor((lo - 1) / 5) * 5;
-  hi = Math.ceil((hi + 1) / 5) * 5;
-  ctx.font = '12px system-ui';
-  const axisValues = Array.from({length: 5}, (_, i) => lo + (hi - lo) * i / 4);
-  const left = Math.ceil(Math.max(...axisValues.map(value => ctx.measureText(fmt(value) + '°').width))) + 12,
-    right = w - 12,
-    top = 12,
-    bottom = h - 28;
-  const x = ts => left + (ts - start) / (now - start) * (right - left),
-    y = v => bottom - (v - lo) / (hi - lo) * (bottom - top);
-  ctx.lineWidth = 1;
+  });
+}
+
+const curveToggle = byId('curveStyleToggle');
+const curveEditor = byId('curveEditor');
+const curvePicker = byId('curveSeries');
+const customCurveColor = byId('customCurveColor');
+const colorButtons = curveColors.map(([color, name]) => {
+  const button = el('button', 'curve-color-option');
+  button.type = 'button';
+  button.dataset.color = color;
+  button.style.setProperty('--curve-color', color);
+  button.onclick = () => saveCurveStyle({color});
+  customCurveColor.before(button);
+  return {button, color, name};
+});
+const patternButtons = Object.entries(curvePatterns).map(([pattern, {label: name}]) => {
+  const button = el('button', 'curve-pattern-option');
+  const swatch = el('span', 'swatch');
+  swatch.setAttribute('aria-hidden', 'true');
+  const caption = el('span');
+  button.type = 'button';
+  button.dataset.pattern = pattern;
+  button.append(swatch, caption);
+  button.onclick = () => saveCurveStyle({pattern});
+  byId('curvePatterns').append(button);
+  return {button, swatch, caption, pattern, name};
+});
+curveToggle.onclick = () => {
+  curveEditor.hidden = !curveEditor.hidden;
+  curveToggle.setAttribute('aria-expanded', String(!curveEditor.hidden));
+  drawChart();
+};
+curvePicker.onchange = drawChart;
+customCurveColor.onchange = () => saveCurveStyle({color: customCurveColor.value});
+byId('resetCurveStyle').onclick = () => saveCurveStyle(null);
+
+function renderCurveEditor(lines) {
+  curveToggle.disabled = !lines.length;
+  if (!lines.length) {
+    curveEditor.hidden = true;
+    curveToggle.setAttribute('aria-expanded', 'false');
+  }
+  if (curveEditor.hidden) return;
+  const signature = JSON.stringify([language, profileKey, lines.map(point => point.id)]);
+  if (curvePickerKey !== signature) {
+    const previous = curvePicker.value;
+    curvePicker.replaceChildren(...lines.map(point => new Option(label(point), point.id)));
+    if (lines.some(point => point.id === previous)) curvePicker.value = previous;
+    curvePickerKey = signature;
+  }
+  const {color, pattern} = styleForSeries(curvePicker.value);
+  customCurveColor.value = color;
+  for (const {button, color: preset, name} of colorButtons) {
+    button.setAttribute('aria-pressed', String(preset === color));
+    button.setAttribute('aria-label', t(name));
+    button.title = t(name);
+  }
+  for (const option of patternButtons) {
+    option.button.setAttribute('aria-pressed', String(option.pattern === pattern));
+    option.caption.textContent = t(option.name);
+    paintCurveSwatch(option.swatch, color, option.pattern);
+  }
+}
+
+let legendKey = '';
+
+function renderLegend(lines) {
+  const legend = byId('legend');
+  const signature = JSON.stringify([language, profileKey, lines.map(point => point.id)]);
+  if (signature !== legendKey) {
+    legend.replaceChildren(...lines.map(point => {
+      const button = el('button');
+      button.type = 'button';
+      button.dataset.series = point.id;
+      button.title = label(point);
+      button.setAttribute('aria-label', label(point));
+
+      const swatch = el('span', 'swatch');
+      swatch.setAttribute('aria-hidden', 'true');
+      const short = shortSeriesNames[point.id]?.[language === 'en' ? 1 : 0];
+      button.append(swatch, el('span', 'series-label', short || label(point)));
+      button.onclick = () => {
+        chartVisibility.set(point.id, !seriesEnabled(point.id));
+        drawChart();
+      };
+      return button;
+    }));
+    legendKey = signature;
+  }
+  for (const button of legend.children) {
+    const id = button.dataset.series;
+    const {color, pattern} = styleForSeries(id);
+    button.setAttribute('aria-pressed', String(seriesEnabled(id)));
+    paintCurveSwatch(button.firstElementChild, color, pattern);
+  }
+  legend.hidden = !lines.length;
+}
+
+function chartGroups(enabled, rows) {
+  const groups = new Map();
+  for (const point of enabled) {
+    let low = Infinity;
+    let high = -Infinity;
+    for (const row of rows) {
+      const value = row.values[point.id];
+      if (!Number.isFinite(value)) continue;
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+    if (!Number.isFinite(low)) continue;
+
+    const unit = point.chartUnit;
+    const key = unit === 'switch' ? point.id : unit;
+    const group = groups.get(key) || {unit, points: [], low, high};
+    group.points.push(point);
+    group.low = Math.min(group.low, low);
+    group.high = Math.max(group.high, high);
+    groups.set(key, group);
+  }
+  const rank = unit => unit === '°C' ? 0 : unit === 'switch' ? 2 : 1;
+  return [...groups.values()].sort((a, b) => rank(a.unit) - rank(b.unit));
+}
+
+function plotAxis(group) {
+  if (group.unit === 'switch') {
+    return {min: -.12, max: 1.12, ticks: [0, 1], text: value => t(value ? 'on' : 'off')};
+  }
+  const approxStep = Math.max((group.high - group.low) / 4, group.unit === '°C' ? 1 : .01);
+  const magnitude = 10 ** Math.floor(Math.log10(approxStep));
+  const step = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= approxStep) * magnitude;
+  const min = Math.floor((group.low - step * .24) / step) * step;
+  const max = Math.ceil((group.high + step * .24) / step) * step;
+  const ticks = Array.from({length: Math.round((max - min) / step) + 1}, (_, index) => min + index * step);
+  const text = value => group.unit === '°C' ? fmt(value) + '°' : [fmt(value), group.unit].filter(Boolean).join(' ');
+  return {min, max, ticks, text};
+}
+
+function drawPlot(canvas, group, {rows, start, now, maxGap}) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const width = Math.round(rect.width), height = Math.round(rect.height);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  if (!group) return;
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.font = '11px system-ui';
   ctx.textBaseline = 'middle';
-  for (const val of axisValues) {
-    const pos = y(val);
-    ctx.strokeStyle = '#d9dfd6';
-    ctx.fillStyle = '#596860';
-    ctx.textAlign = 'right';
-    ctx.fillText(fmt(val) + '°', left - 7, pos);
+  ctx.fillStyle = '#53645b';
+  const axis = plotAxis(group);
+  const left = Math.ceil(Math.max(...axis.ticks.map(value => ctx.measureText(axis.text(value)).width))) + 11;
+  const right = width - 12, top = 11, bottom = height - 23;
+  const x = time => left + (time - start) / (now - start) * (right - left);
+  const y = value => bottom - (value - axis.min) / (axis.max - axis.min) * (bottom - top);
+  ctx.textAlign = 'right';
+  ctx.strokeStyle = '#dce1d9';
+  for (const value of axis.ticks) {
+    const row = Math.round(y(value)) + .5;
+    ctx.fillText(axis.text(value), left - 7, row);
     ctx.beginPath();
-    ctx.moveTo(left, pos);
-    ctx.lineTo(right, pos);
+    ctx.moveTo(left, row);
+    ctx.lineTo(right, row);
     ctx.stroke();
   }
-  const ticks = w < 450 ? 3 : 5;
-  for (let i = 0; i < ticks; i++) {
-    const ts = start + (now - start) * i / (ticks - 1);
-    ctx.textAlign = i === ticks - 1 ? 'right' : i === 0 ? 'left' : 'center';
-    const date = new Date(ts * 1000);
-    const axis = hours > 24 ? date.toLocaleDateString(language, {
+
+  const ticks = width < 450 ? 3 : 5;
+  for (let index = 0; index < ticks; index++) {
+    const time = start + (now - start) * index / (ticks - 1);
+    ctx.textAlign = index === 0 ? 'left' : index === ticks - 1 ? 'right' : 'center';
+    const date = hours > 24 ? new Date(time * 1000).toLocaleDateString(language, {
       day: '2-digit',
       month: '2-digit'
-    }) + ' ' + shortTime(ts) : shortTime(ts);
-    ctx.fillText(axis, x(ts), bottom + 16);
+    }) + ' ' : '';
+    ctx.fillText(date + shortTime(time), x(time), bottom + 12);
   }
-  const sampleCadence = Math.max(historyInterval, state.pollSeconds || 0, state.mode === 'demo' ? 60 : 0);
-  const maxGap = Math.max(sampleCadence * 2.5, 20);
-  visible.forEach(p => {
-    const {color, dash} = seriesStyle[p.id];
+
+  for (const point of group.points) {
+    const {color, pattern} = styleForSeries(point.id);
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.setLineDash(dash);
-    ctx.lineWidth = 2;
+    ctx.lineCap = pattern === 'dotted' ? 'round' : 'butt';
+    ctx.setLineDash(curvePatterns[pattern].dash);
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    const isolated = [];
+    const markers = [];
     let previous = null;
-    for (const r of rows) {
-      const v = r.values[p.id];
-      if (!Number.isFinite(v)) {
+    let latest = null;
+    for (const row of rows) {
+      const value = row.values[point.id];
+      if (!Number.isFinite(value)) {
         previous = null;
         continue;
       }
-      if (previous === null || r.ts - previous > maxGap) {
-        ctx.moveTo(x(r.ts), y(v));
-        isolated.push(r);
-      } else ctx.lineTo(x(r.ts), y(v));
-      previous = r.ts;
+      const pointX = x(row.ts), pointY = y(value);
+      if (!previous || row.ts - previous.time > maxGap) {
+        ctx.moveTo(pointX, pointY);
+        markers.push([pointX, pointY]);
+      } else {
+        if (group.unit === 'switch') ctx.lineTo(pointX, y(previous.value));
+        ctx.lineTo(pointX, pointY);
+        if (rows.length <= 250) markers.push([pointX, pointY]);
+      }
+      previous = {time: row.ts, value};
+      latest = [pointX, pointY];
     }
     ctx.stroke();
-    {
-      for (const r of rows.length <= 250 ? rows : isolated) {
-        const v = r.values[p.id];
-        if (Number.isFinite(v)) {
-          ctx.beginPath();
-          ctx.arc(x(r.ts), y(v), 2.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+    if (latest) markers.push(latest);
+    for (const [pointX, pointY] of markers) {
+      ctx.beginPath();
+      ctx.arc(pointX, pointY, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
+  }
+}
+
+function plotLabel(group) {
+  if (group.unit === 'switch') return label(group.points[0]);
+  return group.unit || t('unitlessChart');
+}
+
+function drawChart() {
+  if (!state || page !== 'overview' || interfaceClosed) return;
+  for (const button of all('[data-hours]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.hours) === hours));
+  }
+  const lines = orderedDevicePoints().filter(point => point.chartUnit != null);
+  renderCurveEditor(lines);
+  renderLegend(lines);
+  const enabled = lines.filter(point => seriesEnabled(point.id));
+  const title = enabled.some(point => point.chartUnit !== '°C') ? t('measurementHistory') : t('history');
+  byId('chartTitle').textContent = title;
+
+  const quality = byId('historyQuality');
+  quality.hidden = historyExcluded === 0;
+  if (historyExcluded) {
+    const [minimum, maximum] = state.temperatureRange;
+    const range = fmt(minimum) + (language === 'de' ? ' bis ' : ' to ') + fmt(maximum) + ' °C';
+    quality.textContent = language === 'de'
+      ? fmt(historyExcluded) + ' Temperaturwerte außerhalb von ' + range + ' ausgeblendet.'
+      : 'Excluded ' + fmt(historyExcluded) + ' temperature readings outside ' + range + '.';
+  }
+
+  const now = Date.now() / 1000;
+  const start = now - hours * 3600;
+  const rows = samples.filter(row => row.ts >= start && row.ts <= now + 1);
+  const cadence = Math.max(historyInterval, state.pollSeconds || 0, state.mode === 'demo' ? 60 : 0);
+  const plotWindow = {rows, start, now, maxGap: Math.max(cadence * 2.5, 20)};
+  const [main, ...extra] = historyError ? [] : chartGroups(enabled, rows);
+  const msg = byId('plotMessage');
+  msg.textContent = historyError || (!lines.length ? t('noChartPoints') :
+    !enabled.length ? t('noSeries') : !main ? t('noHistory') : '');
+
+  const canvas = byId('chart');
+  canvas.dataset.unit = main?.unit ?? '';
+  canvas.setAttribute('aria-label', main ? title + ' · ' + plotLabel(main) : title);
+  canvas.parentElement.classList.toggle('compact-plot', main?.unit === 'switch');
+  drawPlot(canvas, main, plotWindow);
+
+  const additional = extra.map(group => {
+    const section = el('section', 'additional-plot');
+    const subtitle = el('h3', '', plotLabel(group));
+    const graph = el('canvas');
+    graph.dataset.unit = group.unit;
+    graph.setAttribute('role', 'img');
+    graph.setAttribute('aria-label', subtitle.textContent);
+    section.append(subtitle, graph);
+    return {section, graph, group};
   });
-  ctx.setLineDash([]);
+  byId('additionalPlots').replaceChildren(...additional.map(plot => plot.section));
+  for (const {graph, group} of additional) drawPlot(graph, group, plotWindow);
 }
 
 const parameterGroupNames = {
@@ -936,8 +1216,8 @@ function clockTime(minutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-function deviceEditButton(p) {
-  const button = el('button', 'device-edit', t('editSchedule'));
+function deviceEditButton(p, compact = false) {
+  const button = compact ? el('button', 'device-edit icon-edit', '✎') : el('button', 'device-edit', t('editSchedule'));
   button.type = 'button';
   button.setAttribute('aria-label', label(p) + ' · ' + t('editSchedule'));
   button.onclick = () => p.action === 'station' ? openStationEditor() : openDeviceEditor(p);
@@ -1011,9 +1291,13 @@ function parameterRow(p, editable) {
   if (complexPoint(p)) row.classList.add('schedule-row');
   row.dataset.id = p.id;
   const name = el('div', 'paramname', label(p));
-  const reference = p.reference || (p.address == null ? '' :
-    (p.kind === 'holding' ? 'HR' : 'Coil') + ' · PDU ' + p.address);
-  if (reference) name.append(el('small', 'meta', reference));
+  const reference = p.reference || readingRegister(p);
+  const meta = el('div', 'meta parameter-meta');
+  if (reference) meta.append(el('span', 'parameter-register', reference));
+  const time = el('time', 'parameter-read-time');
+  time.hidden = true;
+  meta.append(time);
+  name.append(meta);
   if (p.writeRestriction === 'connection' && !p.action) name.append(el('small', 'meta', t('linkRestriction')));
   if (p.format === 'operating-mode') name.append(el('small', 'meta', t('controlModeInfo')));
   row.append(name, el('div', 'paramvalue'));
@@ -1024,7 +1308,8 @@ function parameterRow(p, editable) {
 function setEditorState(editor, p, current) {
   if (!editor) return;
   editor.disabled = sending || (!p.action && !calendarPoint(p) && current?.v == null);
-  editor.title = editor.disabled && !sending ? t('readValueFirst') : '';
+  if (editor.disabled && !sending) editor.title = t('readValueFirst');
+  else editor.title = editor.classList.contains('icon-edit') ? t('editSchedule') : '';
 }
 
 function showParameterValue(row, p, current) {
@@ -1039,6 +1324,21 @@ function showParameterValue(row, p, current) {
     value.textContent = entries.join('  /  ') || t('calendarNoEntries');
   } else value.textContent = display(p, current?.v);
   value.title = ageTag(current);
+  const time = row.querySelector('.parameter-read-time');
+  time.hidden = current?.v == null || !Number.isFinite(current.ts);
+  if (!time.hidden) {
+    const readAt = new Date(current.ts * 1000);
+    const iso = readAt.toISOString();
+    if (time.dateTime !== iso) {
+      time.dateTime = iso;
+      time.textContent = dateTime(current.ts);
+      time.title = t('parameterLastRead') + ' · ' + readAt.toLocaleString(language === 'de' ? 'de-DE' : 'en-GB');
+    }
+  } else if (time.hasAttribute('datetime')) {
+    time.removeAttribute('datetime');
+    time.textContent = '';
+    time.title = '';
+  }
   setEditorState(row.querySelector('input, select, button'), p, current);
 }
 
@@ -1131,7 +1431,10 @@ function updateCount() {
   const count = drafts.size;
   byId('changeCount').textContent = count + ' ' + t('changes');
   byId('review').disabled = !count || sending;
-  all('.device-review').forEach(button => { button.disabled = !count || sending; });
+  all('.device-review').forEach(button => {
+    button.hidden = !count;
+    button.disabled = !count || sending;
+  });
 }
 
 function cancelReview() {
@@ -1472,7 +1775,8 @@ function configTarget() {
 }
 function targetName() {
   const {model, firmware} = state.controller;
-  const destination = state.mode === 'demo' ? t('demo') : `${state.profile.host}:${state.profile.port} · ${t('unitId')} ${state.profile.unit}`;
+  const {host, port, unit} = state.profile;
+  const destination = state.mode === 'demo' ? t('demo') : `${modeName(state.mode)} · ${host}:${port} · ${t('unitId')} ${unit}`;
   return `${model} FW ${firmware} · ${destination}`;
 }
 function rememberConfigJob() {
@@ -1515,6 +1819,7 @@ function updateConfigFiles() {
       }
       Object.assign(op, {status: current.status, done: current.done, total: current.total, error: current.error || '',
         phase:current.phase,captureDone:current.captureDone,captureTotal:current.captureTotal});
+      if (current.status === 'done' && current.dashboardRestored) await refresh();
     } catch (error) {
       if (configJob !== op) return;
       op.error = error.message;
@@ -1561,18 +1866,32 @@ function renderConfigFacts(id, entries) {
   byId(id).replaceChildren(...rows);
 }
 
+function configDashboardSummary(dashboard) {
+  return [
+    fmt(dashboard.readings) + ' ' + t('deviceValues'),
+    fmt(dashboard.styles) + ' ' + t('curveStyles'),
+    t(dashboard.changed ? 'configDashboardChanged' : 'configUnchanged')
+  ].join(' · ');
+}
+
 function renderConfig() {
   if (!state) return;
   const op = configJob, pending = Boolean(configPending());
   const scope = state.configCoverage;
-  byId('configScope').textContent = [scope?.[language], scope?.count === undefined ? '' : (t('configProfileFields') + ' · ' + fmt(scope.count)), t('configDestination') + ' · ' + targetName()].filter(Boolean).join('  /  ');
+  byId('configScope').textContent = [
+    scope?.[language],
+    scope?.count === undefined ? '' : t('configProfileFields') + ' · ' + fmt(scope.count),
+    t('configDestination') + ' · ' + targetName(),
+    t('configDashboardScope')
+  ].filter(Boolean).join('  /  ');
   byId('backupConfig').disabled = pending;
   byId('configFile').disabled = pending;
   byId('previewConfig').disabled = pending || !byId('configFile').files.length;
-  const capture = pending && op?.phase && op.phase!=='configWriting';
+  const capture = pending && op?.phase && op.phase !== 'configWriting';
+  const showProgress = Number.isInteger(op?.total) && (op.total > 0 || op.type !== 'config-restore');
   const status = !op ? '' : [t(op.type), op.file, op.status === 'submitting' ? t('configWait') : t(op.status),
     pending && op.phase && t(op.phase),
-    capture ? op.captureDone + ' / ' + op.captureTotal : Number.isInteger(op.total) ? op.done + ' / ' + op.total : '',
+    capture ? op.captureDone + ' / ' + op.captureTotal : showProgress ? op.done + ' / ' + op.total : '',
     op.error && deviceError(op.error)].filter(Boolean).join(' · ');
   for (const [id, backup] of [['backupStatus', true], ['configStatus', false]]) {
     const box = byId(id), line = (op?.type === 'config-backup') === backup ? status : '';
@@ -1584,7 +1903,7 @@ function renderConfig() {
     configCatalogKey = catalog;
     const rows = files.map(item => {
       const row = el('div', 'backup-row'), meta = el('div','backup-meta');
-      meta.append(el('strong','',dateTime(item.ts)), el('span','pill',item.mode === 'demo' ? t('demo') : 'Modbus TCP'));
+      meta.append(el('strong','',dateTime(item.ts)), el('span','pill',modeName(item.mode)));
       if (!item.complete) meta.append(el('strong','config-omitted',t('configFilePartial')));
       meta.append(el('span','muted',t('configStored') + ' ' + fmt(item.count) + ' · ' + t('configMissing') + ' ' + fmt(item.missingCount)));
       const download = el('a','',t('configDownload'));
@@ -1603,12 +1922,12 @@ function renderConfig() {
   const key = JSON.stringify([language, op.id]);
   if (configViewKey !== key) {
     configViewKey = key;
-    const source = {demo:t('demo'), proxy:'Modbus TCP', native:'TROVIS-VIEW'}[preview.sourceMode] || preview.sourceMode;
+    const source = modeName(preview.sourceMode);
     const {model, firmware, system} = state.controller;
     const {host, port, unit} = state.profile;
     const target = state.mode === 'demo'
       ? [['mode', t('demo')]]
-      : [['configEndpoint', host + ':' + port], ['unitId', fmt(unit)]];
+      : [['connection', modeName(state.mode)], ['configEndpoint', host + ':' + port], ['unitId', fmt(unit)]];
     renderConfigFacts('configSource', [
       ['configFileName', op.file],
       ['configFileSource', source],
@@ -1627,6 +1946,7 @@ function renderConfig() {
       ['configBlocked', fmt(blocked.length)],
       ['configNativeOmitted', preview.nativeOmitted > 0 ? fmt(preview.nativeOmitted) : ''],
       ['configCoverageLabel', coverage],
+      ['configDashboard', preview.dashboard ? configDashboardSummary(preview.dashboard) : ''],
       ['configRestoreStatus', preview.canRestore === false && (changes.length || blocked.length) ? t('configNoApply') : '']
     ]);
     const content = [];
@@ -1640,8 +1960,12 @@ function renderConfig() {
   }
   const omissions = blocked.length > 0 || preview.nativeOmitted > 0;
   const partialChoice = omissions && changes.length > 0 && preview.canRestore !== false;
+  const overviewOnly = !changes.length && preview.dashboard?.changed;
   byId('skipBlockedLabel').hidden = !partialChoice;
-  byId('applyConfig').disabled = pending || !changes.length || preview.canRestore === false || (omissions && !byId('skipBlocked').checked);
+  const apply = byId('applyConfig');
+  apply.textContent = t(overviewOnly ? 'configApplyDashboard' : 'configApply');
+  apply.disabled = pending || (!changes.length && !overviewOnly) || preview.canRestore === false ||
+    (partialChoice && !byId('skipBlocked').checked);
 }
 function missingDetails(item) {
   const details = el('details','missing-details'), info = el('div','muted');
@@ -1683,8 +2007,13 @@ function configTable(items, blocked) {
   }
   wrapper.append(table);return wrapper;
 }
-byId('backupConfig').onclick = () => {
-  if (state && !configPending()) submitConfig('config-backup','/api/config/backup', {});
+byId('backupConfig').onclick = async () => {
+  if (!state || configPending()) return;
+  const profile = profileKey;
+  await curveSave;
+  if (profile === profileKey && !configPending()) {
+    submitConfig('config-backup', '/api/config/backup', {expectedProfile: configTarget()});
+  }
 };
 byId('configFile').onchange = () => {
   configJob = null;rememberConfigJob();byId('skipBlocked').checked = false;
@@ -1716,11 +2045,15 @@ byId('skipBlocked').onchange = renderConfig;
 byId('applyConfig').onclick = async () => {
   const op=configJob;
   if (!op?.preview || byId('applyConfig').disabled) return;
-  const skipBlocked=(op.preview.blocked.length>0 || op.preview.nativeOmitted>0) && byId('skipBlocked').checked;
-  const operations=op.preview.changes.filter(item=>!item.writeGroup).length+(op.preview.schedules?.length || 0);
-  let fields=t('configChanges')+' '+operations+' · '+t('configBlocked')+' '+op.preview.blocked.length;
-  if (op.preview.nativeOmitted>0) fields+=' · '+t('configNativeOmitted')+' '+fmt(op.preview.nativeOmitted);
-  if (!window.confirm([t('configConfirm'),targetName(),fields].join('\n'))) return;
+  const {blocked, changes, dashboard, nativeOmitted, schedules} = op.preview;
+  const skipBlocked = changes.length > 0 && (blocked.length > 0 || nativeOmitted > 0) && byId('skipBlocked').checked;
+  const operations = changes.filter(item => !item.writeGroup).length + (schedules?.length || 0);
+  let fields = t('configChanges') + ' ' + operations + ' · ' + t('configBlocked') + ' ' + blocked.length;
+  if (nativeOmitted > 0) fields += ' · ' + t('configNativeOmitted') + ' ' + fmt(nativeOmitted);
+  const message = [t(changes.length ? 'configConfirm' : 'configConfirmDashboard'), targetName()];
+  if (changes.length) message.push(fields);
+  if (dashboard?.changed) message.push(configDashboardSummary(dashboard));
+  if (!window.confirm(message.join('\n'))) return;
   if (!op.requestId) {
     op.requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     rememberConfigJob();
@@ -1766,7 +2099,7 @@ for (const id of ['setA', 'setB']) byId(id).onchange = () => {
 };
 byId('mode').onchange = () => {
   profileDirty = true;
-  toggleProxyFields();
+  toggleConnectionFields();
 };
 byId('controller').onchange = () => {
   profileDirty = true;
@@ -1789,7 +2122,7 @@ let picker;
 function renderDevicePicker() {
   const filter = byId('deviceFilter').value.trim().toLocaleLowerCase(language);
   const items = picker.options.filter(p =>
-    [label(p), p.reference, p.id].join(' ').toLocaleLowerCase(language).includes(filter));
+    [label(p), readingRegister(p), p.reference, p.id].join(' ').toLocaleLowerCase(language).includes(filter));
   byId('devicePickerCount').textContent = picker.selected.size + ' ' + t('selectedReadings');
   byId('deviceOptions').replaceChildren(...(items.length ? items.map(p => {
     const row = el('label', 'device-option');
@@ -1798,7 +2131,8 @@ function renderDevicePicker() {
     box.value = p.id;
     box.checked = picker.selected.has(p.id);
     row.append(box, el('span', '', label(p)));
-    if (p.reference) row.append(el('small', '', p.reference));
+    const reference = readingRegister(p);
+    if (reference) row.append(el('small', '', reference));
     return row;
   }) : [el('p', 'muted', t('noData'))]));
 }
@@ -1850,9 +2184,9 @@ byId('devicePickerForm').onsubmit = async event => {
   dialogError('devicePickerError');
   try {
     await api('/api/device-values', {points: [...picker.selected], expectedProfile: picker.expected});
-    devicePickerDialog.close();
     await refresh();
     await readAll();
+    devicePickerDialog.close();
   } catch (error) {
     dialogError('devicePickerError', error.message);
   } finally {
@@ -2221,7 +2555,8 @@ async function openStationEditor() {
   input.value = state.stationAddress ?? state.profile.unit;
   input.disabled = true;
   byId('confirmStation').disabled = true;
-  byId('stationIntro').textContent = t(state.mode === 'demo' ? 'stationDemo' : 'stationIntro');
+  const intro = {demo: 'stationDemo', proxy: 'stationIntro', rtu_over_tcp: 'stationDirect'};
+  byId('stationIntro').textContent = t(intro[state.mode]);
   byId('stationTarget').textContent = t('stationPreparing');
   dialogError('stationError');
   stationDialog.showModal();

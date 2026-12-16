@@ -21,6 +21,7 @@ APP_FILES = (
 def build():
     files = {name: SOURCE / name for name in APP_FILES}
     files["Start.sh"] = HERE / "Start.sh"
+    files["desktop.py"] = HERE / "desktop.py"
     result = BytesIO()
     with GzipFile(filename="", fileobj=result, mode="wb", mtime=0) as compressed:
         with tar_open(fileobj=compressed, mode="w") as archive:

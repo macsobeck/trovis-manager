@@ -5,11 +5,13 @@ import http.client
 import json
 import time
 
+from modbus import RTU_OVER_TCP
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default=8791, type=int)
-    parser.add_argument("--expect-mode", choices=["demo", "proxy"], required=True)
+    parser.add_argument("--expect-mode", choices=["demo", "proxy", RTU_OVER_TCP], required=True)
     parser.add_argument("--runs", type=int, default=2)
     args = parser.parse_args()
     if not 2 <= args.runs <= 1000:

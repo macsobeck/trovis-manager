@@ -1,7 +1,12 @@
+import socketserver
+import time
 import unittest
 
-from modbus import ModbusClient, ModbusConnectionError, ModbusException, ModbusTimeout
-from simulator import Simulator
+from modbus import (
+    ModbusClient, ModbusConnectionError, ModbusException, ModbusTimeout,
+    RtuOverTcpClient, crc16,
+)
+from simulator import Simulator, _read_exact
 
 
 def fixture_point(kind, address, raw, writable):
@@ -19,19 +24,87 @@ def fixture_point(kind, address, raw, writable):
     }
 
 
+class RtuPeer(socketserver.BaseRequestHandler):
+    def handle(self):
+        device = self.server.sim
+        with device._lock:
+            device.connections += 1
+            device._peers.add(self.request)
+        try:
+            while header := _read_exact(self.request, 6):
+                unit, function = header[:2]
+                if function == 16:
+                    count = _read_exact(self.request, 1)
+                    if count is None:
+                        return
+                    data = _read_exact(self.request, count[0])
+                    if data is None:
+                        return
+                    header.extend(count + data)
+                checksum = _read_exact(self.request, 2)
+                if checksum is None or crc16(header) != int.from_bytes(checksum, "little"):
+                    return
+
+                with device._lock:
+                    device.requests += 1
+                    fault = device._take_fault(function)
+                    if fault == "disconnect":
+                        return
+                    if unit != device.unit or time.monotonic() < device._boot_until:
+                        response = bytes((function | 0x80, 11))
+                    else:
+                        response = device._respond(header[1:])
+                if fault == "lost_write_ack":
+                    return
+                if fault == "late" and device._closed.wait(device.delay):
+                    return
+                if fault == "wrong_transaction":
+                    unit ^= 1
+                packet = bytes((unit,)) + response
+                checksum = crc16(packet) ^ (1 if fault == "bad_crc" else 0)
+                packet += checksum.to_bytes(2, "little")
+                if fault == "fragment":
+                    for part in (packet[:1], packet[1:3], packet[3:-1], packet[-1:]):
+                        self.request.sendall(part)
+                        time.sleep(0.005)
+                else:
+                    self.request.sendall(packet * (2 if fault == "extra_frame" else 1))
+        except OSError:
+            return
+        finally:
+            with device._lock:
+                device._peers.discard(self.request)
+
+
+class RtuSimulator(Simulator):
+    request_handler = RtuPeer
+
+    def fault_next(self, name):
+        if name in ("bad_crc", "extra_frame"):
+            with self._lock:
+                self._faults.append(name)
+        else:
+            super().fault_next(name)
+
+
 class WireTests(unittest.TestCase):
+    simulator_type = Simulator
+    client_type = ModbusClient
+
     def setUp(self):
         profile = {
             "identity": {"model": {"address": 0, "raw": 5573}},
             "points": [
                 fixture_point("holding", 10, 123, True),
                 fixture_point("holding", 11, 65436, False),
+                fixture_point("holding", 12, 0, True),
+                fixture_point("holding", 13, 0, True),
             ]
             + [fixture_point("coil", n, n % 2, True) for n in range(10)],
         }
-        self.sim = Simulator(profile, delay=1).start()
+        self.sim = self.simulator_type(profile, delay=1).start()
         self.addCleanup(self.sim.close)
-        self.client = ModbusClient("127.0.0.1", self.sim.port, 1, 0.35)
+        self.client = self.client_type("127.0.0.1", self.sim.port, 1, 0.35)
         self.addCleanup(self.client.close)
 
     def test_100_complete_wire_reads(self):
@@ -98,6 +171,30 @@ class WireTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.client.write("coil", 8, 2)
         self.assertEqual(self.client.connects, 0)
+
+
+class RtuWireTests(WireTests):
+    simulator_type = RtuSimulator
+    client_type = RtuOverTcpClient
+
+    def test_known_crc_and_group_write(self):
+        self.assertEqual(crc16(bytes.fromhex("01030000000a")), 0xCDC5)
+        self.client.write_words(12, [12, 34])
+        self.assertEqual(self.client.read("holding", 12, 2), [12, 34])
+        self.assertEqual(self.sim.writes, 1)
+
+    def test_invalid_crc_drops_connection(self):
+        self.sim.fault_next("bad_crc")
+        with self.assertRaisesRegex(ModbusConnectionError, "CRC"):
+            self.client.read("holding", 10, 1)
+        self.assertEqual(self.client.read("holding", 11, 1), [65436])
+        self.assertEqual(self.client.connects, 2)
+
+    def test_unsolicited_duplicate_is_discarded_before_next_read(self):
+        self.sim.fault_next("extra_frame")
+        self.assertEqual(self.client.read("holding", 10, 1), [123])
+        self.assertEqual(self.client.read("holding", 11, 1), [65436])
+        self.assertEqual(self.client.connects, 2)
 
 
 if __name__ == "__main__":

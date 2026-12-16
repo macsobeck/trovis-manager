@@ -15,7 +15,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "0.9.6"
+RELEASE = "1.0.1"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -124,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, reset)
             if path.path == "/api/device-values":
                 return self.reply(200, app.set_device_selection(payload))
+            if path.path == "/api/curve-style":
+                return self.reply(200, app.set_curve_style(payload))
             actions = {
                 "/api/calendars/read": "calendar-read",
                 "/api/station/prepare": "station-prepare",

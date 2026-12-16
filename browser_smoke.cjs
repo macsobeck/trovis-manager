@@ -1,7 +1,7 @@
 // Optional browser acceptance test. Starts an isolated local simulator.
 const { chromium, firefox, webkit } = require("playwright-core");
 const { spawn } = require("node:child_process");
-const { mkdtemp, rm } = require("node:fs/promises");
+const { mkdtemp, readFile, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { once } = require("node:events");
@@ -72,7 +72,35 @@ async function main() {
     assert.equal((await state()).mode, "demo");
     assert.equal(await page.title(), "TROVIS MANAGER · 5573-1");
     assert.equal(await page.locator("[data-nav=records]").textContent(), "Configuration");
-    assert.equal(await page.locator("[data-nav=monitoring]").textContent(), "Monitoring");
+    assert.equal(await page.locator("[data-nav=monitoring]").count(), 0);
+    assert.equal(await page.locator("#overview .reading-register").count(), 13);
+    assert.equal(await page.locator('#metrics [data-id="sensor.vf1"] .reading-register').textContent(), "HR40013");
+    assert.equal(await page.locator('#readings [data-id="system.alarm"] .reading-register').textContent(), "CL1");
+    const flow = "sensor.vf1";
+    const savedStyle = {color: "#7d36b1", pattern: "dash-dot"};
+    const styleToggle = page.locator("#curveStyleToggle");
+    await styleToggle.click();
+    assert.equal(await page.locator("#curveSeries").inputValue(), flow);
+    const colorInput = page.locator("#customCurveColor");
+    const flowSwatch = page.locator('#legend [data-series="sensor.vf1"] .swatch');
+    const chart = page.locator("#chart");
+    const canvasState = () => chart.evaluate(canvas => canvas.toDataURL());
+    const defaultChart = await canvasState();
+    await page.getByRole("button", {name: "Purple", exact: true}).click();
+    await page.waitForFunction(() => document.getElementById("customCurveColor").value === "#9146a0");
+    assert.notEqual(await canvasState(), defaultChart);
+    await colorInput.fill(savedStyle.color);
+    await page.locator('#curvePatterns [data-pattern="dash-dot"]').click();
+    await wait(async () => {
+      const current = (await state()).seriesStyles[flow];
+      return current.color === savedStyle.color && current.pattern === savedStyle.pattern;
+    }, "saved chart color and pattern");
+    await page.waitForFunction(() => document.querySelector('#curvePatterns [data-pattern="dash-dot"]').getAttribute("aria-pressed") === "true");
+    assert.match(await flowSwatch.evaluate(swatch => swatch.style.backgroundImage), /repeating-linear-gradient/);
+    await page.setViewportSize({width: 390, height: 900});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await colorInput.isVisible());
+    await page.setViewportSize({width: 1280, height: 900});
     await page.locator("[data-nav=maintenance]").click();
     assert.equal(await page.locator("#maintenance h1").textContent(), "Maintenance");
     assert.equal(await page.locator("#measurementComparisons h2").textContent(), "Measurement comparisons");
@@ -97,10 +125,24 @@ async function main() {
     const backup = await downloadReady;
     const backupPath = join(directory, "baseline.trovis-config.json");
     await backup.saveAs(backupPath);
+    const saved = JSON.parse(await readFile(backupPath, "utf8"));
+    assert.deepEqual(saved.dashboard.seriesStyles[flow], savedStyle);
+    assert.ok(saved.dashboard.devicePoints.includes("system.alarm"));
     await page.locator("[data-nav=parameters]").click();
+    const checkedPoints = ["co1.f01", "rk1.controller.ty", "week.hk1.mon"];
+    const parameterTime = id => page.locator(`#params .paramrow[data-id="${id}"] .parameter-read-time`);
+    await parameterTime(checkedPoints[0]).waitFor({state: "attached"});
+    assert.equal(await parameterTime(checkedPoints[0]).getAttribute("datetime"), null);
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
     assert.equal(parameters.done, 387);
     const extras = await get("/api/state?parameters=1");
+    for (const id of checkedPoints) {
+      const expected = new Date(extras.parameterValues[id].ts * 1000).toISOString();
+      await wait(async () => await parameterTime(id).getAttribute("datetime") === expected, "timestamp for " + id);
+      assert.match(await parameterTime(id).evaluate(node => node.previousElementSibling.textContent), /^(CL|HR)\d+/);
+      assert.equal(await parameterTime(id).evaluate(node => node.hidden), false);
+    }
+    assert.ok(extras.parameterValues["co1.f01"].ts < extras.parameterValues["rk1.controller.ty"].ts);
     assert.equal(extras.parameterPoints.filter(p => p.write).length, 205);
     assert.deepEqual(await page.locator('#params > details').evaluateAll(rows => rows.map(row => row.dataset.group)),
       ['configuration','parameters','programs','sensors','identification','roomDisplay','logging']);
@@ -122,7 +164,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 0.9.6 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.1 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -194,6 +236,16 @@ async function main() {
     assert.notEqual(baseline.id, compared.id);
     assert.equal(await page.locator("#compareResults").textContent(), "");
     assert.ok(await page.locator("#runSnapshotCompare").isDisabled());
+    await page.locator("[data-nav=overview]").click();
+    await styleToggle.click();
+    assert.equal(await colorInput.inputValue(), savedStyle.color);
+    await page.locator("#resetCurveStyle").click();
+    await page.waitForFunction(() => document.getElementById("customCurveColor").value === "#be332a");
+    await page.locator("#otherValues .device-picker").click();
+    await page.locator('#deviceOptions input[value="system.alarm"]').uncheck();
+    await page.locator("#saveDeviceSelection").click();
+    await page.locator("#devicePickerDialog").waitFor({state: "hidden"});
+    assert.ok(!(await state()).devicePoints.some(point => point.id === "system.alarm"));
     await page.locator("[data-nav=records]").click();
     await page.locator("#configFile").setInputFiles(backupPath);
     await page.locator("#previewConfig").click();
@@ -203,10 +255,11 @@ async function main() {
       rows.map(row => ({label: row.querySelector("dt").textContent,
         value: row.querySelector("dd").textContent, y: row.getBoundingClientRect().top})));
     for (const name of ["File name", "Backup source", "Target", "Firmware version",
-      "Eligible changes", "Unchanged", "Blocked"]) {
+      "Eligible changes", "Unchanged", "Blocked", "Overview"]) {
       assert.ok(facts.find(fact => fact.label === name)?.value, name);
     }
     assert.equal(new Set(facts.map(fact => fact.y)).size, facts.length);
+    assert.match(facts.find(fact => fact.label === "Overview").value, /Will be restored/);
     if (await page.locator("#skipBlocked").isVisible()) {
       assert.equal(await page.locator("#applyConfig").isDisabled(), true);
       await page.locator("#skipBlocked").check();
@@ -216,15 +269,25 @@ async function main() {
     await page.locator("#applyConfig").click();
     assert.equal((await state()).jobs.filter(j => j.type === "config-restore").length, 0);
     page.once("dialog", dialog => dialog.accept());
-    await finished(await submit("#applyConfig", "/api/config/restore"));
+    const restored = await finished(await submit("#applyConfig", "/api/config/restore"));
+    assert.equal(restored.dashboardRestored, true);
+    assert.deepEqual((await state()).seriesStyles[flow], savedStyle);
+    assert.ok((await state()).devicePoints.some(point => point.id === "system.alarm"));
     await page.locator("[data-nav=overview]").click();
     await read();
     assert.equal((await state()).values["rk1.room.day"].v, before);
     assert.equal((await get("/api/state?parameters=1")).parameterValues[runtime].v, oldRuntime);
     await page.locator("[data-hours='48']").click();
     const swatches = await page.locator("#legend .swatch").evaluateAll(items => items.map(item => getComputedStyle(item).color));
-    assert.equal(swatches.length, 7);
+    assert.equal(swatches.length, 12);
     assert.equal(new Set(swatches).size, swatches.length);
+    assert.equal(await page.locator('#legend [data-series="system.alarm"]').count(), 0);
+    const pumpSeries = page.locator('#legend [data-series="heating.up1"]');
+    assert.equal(await pumpSeries.getAttribute("aria-pressed"), "false");
+    await pumpSeries.click();
+    await page.locator('#additionalPlots canvas[data-unit="switch"]').waitFor({state: "visible"});
+    await pumpSeries.click();
+    assert.equal(await page.locator('#additionalPlots canvas[data-unit="switch"]').count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#language").selectOption("de");
@@ -236,15 +299,16 @@ async function main() {
     }
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator("[data-nav=connection]").click();
+    await page.locator("#jobsPanel").waitFor({state: "hidden"});
     await page.locator("#pollSeconds").fill("0");
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
     await wait(async () => (await state()).pollSeconds === 0, "manual polling mode");
     await page.locator("[data-nav=overview]").click();
     for (let i = 0; i < 12; i++) await read();
-    assert.equal(await page.locator("#jobsPanel").isVisible(), false);
-    await page.locator("[data-nav=monitoring]").click();
-    assert.equal(await page.locator("#monitoring h1").textContent(), "Überwachung");
-    const jobsSummary = page.locator("#jobsPanel > summary");
+    const jobsSummary = page.locator("#overview #jobsPanel > summary");
+    await jobsSummary.waitFor({state: "visible"});
+    await page.locator("#jobs").waitFor({state: "hidden"});
+    await jobsSummary.press("Enter");
     await page.locator("#jobs").waitFor({state: "visible"});
     await jobsSummary.click();
     await page.locator("#jobs").waitFor({state: "hidden"});
@@ -253,6 +317,7 @@ async function main() {
     await page.locator("#jobs").waitFor({state: "visible"});
     await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 10);
     await page.locator("#jobs > details summary").first().click();
+    await page.locator("#jobs > details[open] .jobdetails").first().waitFor({state: "visible"});
     assert.ok(await page.locator("#jobs").evaluate(node => node.scrollHeight > node.clientHeight));
     await page.locator("#clearJobs").click();
     await page.locator("#cancelClearJobs").click();
@@ -281,9 +346,19 @@ async function main() {
     await page.locator("#resetDialog").waitFor({state:"hidden"});
     assert.equal((await state()).dataReset.scope, "all");
     assert.equal((await state()).configBackups.length, 0);
+    await page.waitForFunction(() => document.querySelector("#savedSnapshots").hidden);
 
     await page.locator("[data-nav=connection]").click();
     assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
+    const connectionMode = page.locator("#mode");
+    assert.equal(await connectionMode.locator('[value="rtu_over_tcp"]').textContent(), "Modbus RTU over TCP · Direkt");
+    await connectionMode.selectOption("rtu_over_tcp");
+    assert.equal(await page.locator("#connectionHostLabel").textContent(), "Adapter-Host");
+    for (const id of ["host", "port", "unit", "timeout"]) {
+      assert.equal(await page.locator("#" + id).isEnabled(), true);
+    }
+    await connectionMode.selectOption("demo");
+    assert.equal(await page.locator("#host").isDisabled(), true);
     const simulatorOption = page.locator("#simulatorMode");
     assert.equal(await simulatorOption.textContent(), "interner 5573-1 Simulator");
     await page.locator("#controller").selectOption("5573-214");
@@ -302,11 +377,26 @@ async function main() {
     await page.locator("#otherValues .device-picker").click();
     await page.locator("#deviceFilter").fill("Betriebsmodus");
     await page.locator('#deviceOptions input[value="rk1.operating-mode"]').check();
+    await page.locator("#deviceFilter").fill("HR40140");
+    await page.locator('#deviceOptions input[value="meter.flow-limit"]').check();
+    await page.locator("#deviceFilter").fill("AF1");
+    await page.locator('#deviceOptions input[value="sensor.af1"]').uncheck();
     await page.locator("#saveDeviceSelection").click();
     await page.locator("#devicePickerDialog").waitFor({state:"hidden"});
+    await wait(async () => (await get("/api/history?hours=6")).samples.some(
+      sample => Number.isFinite(sample.values["meter.flow-limit"])), "history after changing device selection");
     await page.reload();
     await page.waitForFunction(() => document.getElementById("controller").value === "5573-214");
     assert.equal(await simulatorOption.textContent(), "interner 5573 Simulator");
+    const flowSeries = page.locator('#legend [data-series="meter.flow-limit"]');
+    await flowSeries.waitFor({state: "visible"});
+    assert.equal(await page.locator('#legend [data-series="sensor.af1"], #legend [data-series="rk1.operating-mode"]').count(), 0);
+    assert.equal(await page.locator('#readings [data-id="meter.flow-limit"] .reading-register').textContent(), "HR40140");
+    assert.equal(await flowSeries.getAttribute("aria-pressed"), "false");
+    await flowSeries.click();
+    await page.locator('#additionalPlots canvas[data-unit="m³/h"]').waitFor({state: "visible"});
+    await flowSeries.click();
+
     const quickMode = page.locator('#readings [data-id="rk1.operating-mode"] button');
     await quickMode.click();
     assert.deepEqual(await page.locator("#deviceEditField select option").evaluateAll(options =>

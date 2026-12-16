@@ -1,5 +1,13 @@
 # Testprotokoll
 
+## Release v1.0.1 · 16. Dezember 2026
+
+- Alle 58 Python-Tests bestanden. Sie decken den direkten RTU-over-TCP-Transport, die Wiederverbindung nach Fehlern, das verifizierte Schreiben und die beiden Proxy-Transporte ab.
+- Der vollständige Chrome-Browsertest prüfte die Versionsanzeige, die Zeitstempel an den Registern, die Auswahl des Direktmodus und die Sicherung und Wiederherstellung der Übersichtseinstellungen.
+- Das Linux-Paket startete unter ARM64 und x86-64. App-Icon, natives Fenster und das Beenden des Dienstes bei einem laufenden Geräteauftrag wurden unter Debian ARM64 geprüft.
+- Das signierte macOS-Paket startete auf Apple Silicon und unter x86-64 via Rosetta. Auf beiden Architekturen wurden Auslesen, Schreiben mit Rücklesen, Konfigurationssicherung und Beenden am Simulator geprüft.
+- Das Windows-x64-Archiv wurde auf Integrität und Übereinstimmung mit den Quelldateien geprüft. Ein Lauf unter Windows steht aus.
+
 ## Release v0.9.6 · 15. Dezember 2026
 
 - Alle 43 Python-Tests bestanden. Die Proxy-Integration prüfte Modbus TCP und RTU over TCP mit lokalen Simulatoren.

@@ -8,36 +8,92 @@
   <script defer src="/static/app.js"></script>
 </head>
 <body>
-  <div id="siteHeader" class="site-header">
-  <header class="mast"><div class="frame bar">
-    <a class="brand" href="#overview">
-      <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>TROVIS MANAGER <strong id="brandModel">5573-1</strong></span>
-    </a>
-    <div class="bar-right"><span id="modeBadge" class="pill">…</span><label class="sr" for="language" data-t="language"></label><select id="language"><option value="de">Deutsch</option><option value="en">English</option></select></div>
-  </div></header>
-  <div class="navwrap"><nav class="frame" aria-label="Navigation">
-    <a href="#overview" data-nav="overview" data-t="overview"></a><a href="#parameters" data-nav="parameters" data-t="parameters"></a><a href="#records" data-nav="records" data-t="records"></a><a href="#connection" data-nav="connection" data-t="connection"></a><a href="#maintenance" data-nav="maintenance" data-t="maintenance"></a><a href="#monitoring" data-nav="monitoring" data-t="monitoring"></a>
-  </nav></div>
-  </div>
+  <header id="siteHeader" class="site-header">
+    <div class="frame bar">
+      <a class="brand" href="#overview">
+        <svg viewBox="0 0 42 42" width="30" height="30" aria-hidden="true"><rect width="42" height="42" rx="8" fill="#203d35"/><path d="M7 27h7L20 12l4 19 5-13 3 6h4" fill="none" stroke="#ebedb5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>TROVIS MANAGER</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="#overview" data-nav="overview" data-t="overview"></a>
+        <a href="#parameters" data-nav="parameters" data-t="parameters"></a>
+        <a href="#records" data-nav="records" data-t="records"></a>
+        <a href="#connection" data-nav="connection" data-t="connection"></a>
+        <a href="#maintenance" data-nav="maintenance" data-t="maintenance"></a>
+      </nav>
+      <div class="bar-right">
+        <span id="modeBadge" class="pill">…</span>
+        <label class="sr" for="language" data-t="language"></label>
+        <select id="language"><option value="de">Deutsch</option><option value="en">English</option></select>
+      </div>
+    </div>
+  </header>
   <main class="frame">
     <div id="serviceError" class="notice error" role="alert" hidden></div>
     <div id="message" class="notice" role="status" hidden></div>
     <section id="overview" class="page" hidden>
-      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="overviewTitle"></h1></div><button type="button" class="primary read" data-t="readAll"></button></div>
-      <div class="freshline"><span id="connectionDot" class="dot"></span><strong id="connectionStatus">…</strong><span class="divider">/</span><span id="lastRead">—</span></div>
-      <div class="metrics" id="metrics"></div>
-      <article class="panel trend"><div class="panelhead"><div><div class="kicker" id="historySource" data-t="temperatures"></div><h2 data-t="history"></h2></div><div id="windows" class="segment" role="group"><button data-hours="6">6 h</button><button data-hours="24">24 h</button><button data-hours="48">48 h</button></div></div>
-        <div class="plot"><canvas id="chart" role="img"></canvas><div id="plotMessage" class="plotmessage"></div></div>
-        <div id="legend" class="legend"></div>
-        <p id="historyQuality" class="history-quality" hidden></p>
-      </article>
-      <details id="otherValues" class="panel disclosure" open><summary><h2 data-t="deviceValues"></h2></summary>
-        <div class="parameter-tools">
-          <button type="button" class="device-picker" data-t="chooseDeviceValues" disabled></button>
-          <button type="button" class="device-review" data-t="review" disabled></button>
+      <div class="heading overview-heading">
+        <div>
+          <h1 data-t="overviewTitle"></h1>
+          <p class="overview-profile"><span id="brandModel">5573-1</span> · <span data-t="profileLine"></span></p>
         </div>
-        <div id="readings" class="readinglist"></div>
+        <div class="overview-actions">
+          <div class="freshline">
+            <span id="connectionDot" class="dot" aria-hidden="true"></span>
+            <strong id="connectionStatus">…</strong><span class="divider" aria-hidden="true">·</span><span id="lastRead">—</span>
+          </div>
+          <button type="button" class="primary read" data-t="readAll"></button>
+        </div>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div class="overview-grid">
+        <article class="panel trend">
+          <div class="panelhead">
+            <h2 id="chartTitle" data-t="history"></h2>
+            <div class="plot-controls">
+              <div id="windows" class="segment" role="group"><button type="button" data-hours="6">6 h</button><button type="button" data-hours="24">24 h</button><button type="button" data-hours="48">48 h</button></div>
+              <button id="curveStyleToggle" type="button" aria-expanded="false" aria-controls="curveEditor" disabled><span data-t="curveStyles"></span></button>
+            </div>
+          </div>
+          <section id="curveEditor" class="curve-editor" aria-labelledby="curveStyleToggle" hidden>
+            <div class="curve-series-field">
+              <div class="curve-series-heading">
+                <label for="curveSeries" data-t="curveSeries"></label>
+                <button id="resetCurveStyle" type="button" data-t="curveDefault"></button>
+              </div>
+              <select id="curveSeries"></select>
+            </div>
+            <fieldset>
+              <legend data-t="curveColor"></legend>
+              <div id="curveColors" class="curve-options">
+                <input id="customCurveColor" type="color">
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend data-t="curvePattern"></legend>
+              <div id="curvePatterns" class="curve-options"></div>
+            </fieldset>
+          </section>
+          <p id="historySource" class="sr"></p>
+          <div class="plot">
+            <canvas id="chart" role="img" aria-describedby="historySource"></canvas>
+            <div id="plotMessage" class="plotmessage"></div>
+          </div>
+          <div id="additionalPlots"></div>
+          <div id="legend" class="legend" role="group"></div>
+          <p id="historyQuality" class="history-quality" hidden></p>
+        </article>
+        <details id="otherValues" class="panel disclosure" open>
+          <summary><h2 data-t="deviceValues"></h2></summary>
+          <button type="button" class="device-picker" data-t="chooseDeviceValuesShort" disabled></button>
+          <button type="button" class="device-review" data-t="review" disabled hidden></button>
+          <div id="readings" class="readinglist"></div>
+        </details>
+      </div>
+      <details id="jobsPanel" class="panel disclosure">
+        <summary><h2 id="jobsTitle" data-t="jobs"></h2></summary>
+        <div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div>
+        <div class="panelactions"><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div>
       </details>
     </section>
     <section id="parameters" class="page" hidden>
@@ -85,8 +141,9 @@
         <label><span data-t="connection"></span><select id="mode">
           <option id="simulatorMode" value="demo"></option>
           <option value="proxy">Modbus TCP - Proxy</option>
+          <option value="rtu_over_tcp" data-t="rtuDirect">Modbus RTU over TCP</option>
         </select></label>
-        <label><span data-t="host"></span><input id="host" autocomplete="off"></label>
+        <label><span id="connectionHostLabel" data-t="host"></span><input id="host" autocomplete="off"></label>
         <label><span data-t="port"></span><input id="port" type="number" min="1" max="65535" step="1"></label>
         <label><span data-t="unitId"></span><input id="unit" type="number" min="1" max="247" step="1"></label>
         <label><span data-t="timeout"></span><input id="timeout" type="number" min="0.1" step="any"></label>
@@ -141,17 +198,9 @@
         <button type="button" id="quit" data-t="quit"></button>
       </div></article>
     </section>
-    <section id="monitoring" class="page" hidden>
-      <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="monitoring"></h1></div></div>
-      <details id="jobsPanel" class="panel disclosure" open>
-        <summary><h2 id="jobsTitle" data-t="jobs"></h2></summary>
-        <div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div>
-        <div class="panelactions"><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div>
-      </details>
-    </section>
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 0.9.6 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 1.0.1 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>

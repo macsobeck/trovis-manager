@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timezone
 
 from controllers import matches_identity, operating_modes
-from modbus import ModbusException, ModbusError
+from modbus import RTU_OVER_TCP, ModbusException, ModbusError
 from registers import batches, decode, encode
 from schedule_rules import (
     CALENDARS,
@@ -157,6 +157,7 @@ class ConfigurationStore:
                     en=day.get("enDay", day["enGroup"]),
                     group=day["group"],
                     kind=day["group"] if key in CALENDARS else "schedule",
+                    reference=f"HR{day['address'] + 1}–HR{group[-1]['address'] + 1}",
                     unit="",
                     write=True,
                 )
@@ -261,7 +262,7 @@ class ConfigurationStore:
 
     def _read_fields(self, job, points):
         # Exclude live telemetry. The device sees only documented addresses.
-        values, missing = {}, {}
+        values, missing, read_at = {}, {}, {}
         began = utc()
 
         def read_block(block):
@@ -276,8 +277,10 @@ class ConfigurationStore:
                 for field in block:
                     missing[field["id"]] = str(exc)
             else:
+                stamp = time.time()
                 for field, raw in zip(block, words):
                     values[field["id"]] = raw
+                    read_at[field["id"]] = stamp
             with self.app.lock:
                 job["captureDone"] = len(values) + len(missing)
                 if job["type"] != "config-restore":
@@ -285,19 +288,19 @@ class ConfigurationStore:
 
         for block in batches(points):
             read_block(block)
-        return values, missing, began
+        return values, missing, began, read_at
 
     def read_parameters(self, job, *, calendar=None):
         entries = [self.parameters[r["id"]] for r in job["results"]]
-        values, missing, _ = self._read_fields(job, entries)
-        stamp = time.time()
+        values, missing, _, read_at = self._read_fields(job, entries)
+        failed_at = time.time()
         with self.app.lock, self.app.db:
             for result in job["results"]:
                 key = result["id"]
                 value = (
                     decode(self.parameters[key], values[key]) if key in values else None
                 )
-                self.app._record(key, value, stamp)
+                self.app._record(key, value, read_at.get(key, failed_at))
                 if key in missing:
                     result.update(state="failed", error=missing[key])
                 else:
@@ -307,7 +310,7 @@ class ConfigurationStore:
                 job["calendar"] = dict(words=words, comments=self.calendar_comments(calendar, words))
         return "done" if not missing else "partial" if values else "error"
 
-    def _document(self, identity, values, missing, began):
+    def _document(self, identity, values, missing, began, dashboard):
         body = dict(
             format=FORMAT,
             version=1,
@@ -322,6 +325,7 @@ class ConfigurationStore:
             missing=missing,
             fields=self.fields,
             missingFields={pid: point_info(self.points[pid]) for pid in missing},
+            dashboard=dashboard,
         )
         return dict(body, sha256=digest(body))
 
@@ -354,8 +358,8 @@ class ConfigurationStore:
             self.app.document, identity
         ):
             raise ValueError("CONFIG_FILE_PROFILE")
-        if doc.get("sourceMode") not in ("demo", "proxy") or (
-            self.app.cfg["mode"] == "proxy" and doc["sourceMode"] == "demo"
+        if doc.get("sourceMode") not in ("demo", "proxy", RTU_OVER_TCP) or (
+            self.app.cfg["mode"] != "demo" and doc["sourceMode"] == "demo"
         ):
             raise ValueError("CONFIG_FILE_SOURCE")
         checksum = doc.get("sha256")
@@ -393,11 +397,12 @@ class ConfigurationStore:
             limit = 1 if self.points[key]["kind"] == "coil" else 65535
             if type(value) is not int or not 0 <= value <= limit:
                 raise ValueError("CONFIG_FILE_VALUE")
-        return raw
+        dashboard = self.app.validate_dashboard(doc["dashboard"]) if "dashboard" in doc else None
+        return raw, dashboard
 
-    def backup(self, job, identity):
-        values, missing, began = self._read_fields(job, self.points.values())
-        self._store_file(job["id"], self._document(identity, values, missing, began))
+    def backup(self, job, identity, dashboard):
+        values, missing, began, _ = self._read_fields(job, self.points.values())
+        self._store_file(job["id"], self._document(identity, values, missing, began, dashboard))
         with self.app.lock:
             job.update(
                 backupAvailable=True, available=len(values), missingCount=len(missing)
@@ -406,14 +411,14 @@ class ConfigurationStore:
 
     def preview(self, job, payload):
         native = payload.get("native")
+        dashboard = payload.get("dashboard")
         if native is None:
-            doc = payload["file"]
-            target = self.validate(doc)
-            source = doc["sourceMode"]
+            target = payload["values"]
+            source = payload["sourceMode"]
         else:
             target = native["values"]
             source = "native"
-        current, missing, _ = self._read_fields(job, self.points.values())
+        current, missing, _, _ = self._read_fields(job, self.points.values())
         invalid_groups = set()
         for key, group in self.groups.items():
             ids = [p["id"] for p in group]
@@ -484,12 +489,23 @@ class ConfigurationStore:
             canRestore=bool(differences),
         )
         with self.app.lock:
+            display_baseline = self.app.dashboard() if dashboard is not None else None
+            dashboard_changed = dashboard != display_baseline
+            if dashboard is not None:
+                result["dashboard"] = dict(
+                    readings=len(dashboard["devicePoints"]),
+                    styles=len(dashboard["seriesStyles"]),
+                    changed=dashboard_changed,
+                )
+                result["canRestore"] = result["canRestore"] or dashboard_changed
             self.previews[job["id"]] = dict(
                 site=self.app.site(),
                 created=time.monotonic(),
                 result=result,
                 baseline=current,
                 target=target,
+                dashboard=dashboard if dashboard_changed else None,
+                displayBaseline=display_baseline,
                 claimed=None,
             )
             self.prune()
@@ -547,20 +563,27 @@ class ConfigurationStore:
         return entry
 
     def restore(self, job, plan, identity):
+        changes_to_apply = plan["result"]["changes"]
         self._phase(job, "configVerifyBaseline")
-        current, missing, began = self._read_fields(job, self.points.values())
-        if current != plan["baseline"]:
+        current, missing, began, _ = self._read_fields(job, self.points.values())
+        if changes_to_apply and current != plan["baseline"]:
             raise ValueError("CONFIG_PREVIEW_STALE")
         rollback = uuid.uuid4().hex
-        self._store_file(rollback, self._document(identity, current, missing, began))
         with self.app.lock:
+            dashboard = self.app.dashboard()
+            if plan["dashboard"] is not None and dashboard != plan["displayBaseline"]:
+                job["error"] = "CONFIG_DASHBOARD_CHANGED"
+                return "error"
+            self._store_file(rollback, self._document(identity, current, missing, began, dashboard))
             job["beforeBackupId"] = rollback
             self.app._save_write(job)
             self.app.db.commit()
+        if not changes_to_apply:
+            return self._finish_restore(job, plan)
         self._phase(job, "configWriting")
         by_id = {r["id"]: r for r in job["results"]}
         pending = {}
-        for change in plan["result"]["changes"]:
+        for change in changes_to_apply:
             group = self.points[change["id"]].get("writeGroup")
             pending.setdefault(group or change["id"], []).append(change)
         for key, changes in pending.items():
@@ -580,7 +603,7 @@ class ConfigurationStore:
                 return "partial"
         # A change in one function block can affect another already checked setting.
         self._phase(job, "configVerifyAfter")
-        final, _, _ = self._read_fields(job, self.points.values())
+        final, _, _, _ = self._read_fields(job, self.points.values())
         excluded = {b["id"] for b in plan["result"]["blocked"]}
         for key in CALENDARS.keys() & pending.keys():
             ids = [point["id"] for point in self.groups[key]]
@@ -606,6 +629,17 @@ class ConfigurationStore:
                         )
                     )
             return "partial"
+        return self._finish_restore(job, plan)
+
+    def _finish_restore(self, job, plan):
+        if plan["dashboard"] is not None:
+            with self.app.lock, self.app.db:
+                if self.app.dashboard() != plan["displayBaseline"]:
+                    job["error"] = "CONFIG_DASHBOARD_CHANGED"
+                    return "partial" if job["done"] else "error"
+                self.app.store_dashboard(plan["dashboard"])
+                job["dashboardRestored"] = True
+                self.app._save_write(job)
         return "done"
 
     def _phase(self, job, phase):
