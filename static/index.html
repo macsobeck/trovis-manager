@@ -90,11 +90,13 @@
           <div id="readings" class="readinglist"></div>
         </details>
       </div>
-      <details id="jobsPanel" class="panel disclosure">
-        <summary><h2 id="jobsTitle" data-t="jobs"></h2></summary>
-        <div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div>
-        <div class="panelactions"><button id="clearJobs" type="button" data-t="clearJobs" disabled></button></div>
-      </details>
+      <div class="panel jobs-panel">
+        <details id="jobsPanel" class="disclosure">
+          <summary><h2 id="jobsTitle" data-t="jobs"></h2></summary>
+          <div id="jobs" role="region" aria-labelledby="jobsTitle" tabindex="0"></div>
+        </details>
+        <button id="clearJobs" type="button" data-t="clearJobs" disabled></button>
+      </div>
     </section>
     <section id="parameters" class="page" hidden>
       <div class="heading"><div><div class="kicker" data-t="profileLine"></div><h1 data-t="parameters"></h1></div><button id="readParameters" type="button" class="primary" data-t="readParameters" disabled></button></div>
@@ -200,7 +202,7 @@
     </section>
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 1.0.4 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 1.0.5 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
@@ -229,6 +231,10 @@
   <dialog id="devicePickerDialog" aria-labelledby="devicePickerTitle">
     <h2 id="devicePickerTitle" data-t="chooseDeviceValues"></h2>
     <form id="devicePickerForm">
+      <fieldset class="top-device-picker">
+        <legend data-t="topDeviceValues"></legend>
+        <div id="topDeviceOptions"></div>
+      </fieldset>
       <label class="stacked-field"><span data-t="filterDeviceValues"></span><input id="deviceFilter" type="search" autocomplete="off"></label>
       <p id="devicePickerCount" class="muted" role="status"></p>
       <div id="deviceOptions" class="device-options"></div>

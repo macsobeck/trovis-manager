@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Release v1.0.5 · 17. Dezember 2026
+
+- Alle 58 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden. Die Integrationen prüften wiederholtes Auslesen, Schreiben und Rücklesen im Simulator ohne Zeitüberschreitungen, Wiederholungen oder Neuaufbauten.
+- Der vollständige Chrome-Browsertest prüfte die vier Linienmuster bei dicht liegenden Messwerten, die freie Anordnung der Kopfzeilenwerte, das Sichern und Wiederherstellen der Übersicht, das Leeren der eingeklappten Auftragsliste und die Versionsanzeige. Die Übersicht und der Auswahldialog wurden auch visuell geprüft.
+- Die drei installierbaren Archive wurden mit den Quelldateien abgeglichen. Der signierte macOS-Dienst meldete 1.0.5 sowohl unter ARM64 als auch unter x86-64, las im Simulator jeweils 13 Werte und ließ sich beenden. Native Starts der aktuellen Windows- und Linux-Pakete stehen aus.
+
 ## Release v1.0.4 · 17. Dezember 2026
 
 - Der Linux-Desktopstarter wurde unter Debian ARM64 über die grafische Dateiverwaltung geprüft. Icon-Registrierung, Start nach dem Verschieben des entpackten Ordners, Start.sh und das Beenden des lokalen Dienstes funktionierten.

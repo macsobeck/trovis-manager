@@ -53,6 +53,9 @@ const dictionaries = {
   calendarInactive: ['Deaktiviert', 'Disabled'],
   chooseDeviceValues: ['Gerätewerte auswählen', 'Choose device readings'],
   chooseDeviceValuesShort: ['Auswählen', 'Choose'],
+  topDeviceValues: ['Werte oberhalb des Diagramms', 'Readings above the chart'],
+  topDevicePosition: ['Position', 'Position'],
+  topReadings: ['Kopfzeilenwerte', 'headline readings'],
   filterDeviceValues: ['Werte filtern', 'Filter readings'],
   defaultDeviceValues: ['Standardauswahl', 'Default selection'],
   save: ['Speichern', 'Save'],
@@ -706,9 +709,11 @@ const measureOrder = new Map([
   'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'system.alarm', 'rk1.room.day', 'rk1.room.night'
 ].map((id, rank) => [id, rank]));
 
+const compareDeviceOrder = (a, b) =>
+  (measureOrder.get(a.id) ?? measureOrder.size) - (measureOrder.get(b.id) ?? measureOrder.size);
+
 function orderedDevicePoints() {
-  return (state.devicePoints || []).slice().sort((a, b) =>
-    (measureOrder.get(a.id) ?? measureOrder.size) - (measureOrder.get(b.id) ?? measureOrder.size));
+  return (state.devicePoints || []).slice().sort(compareDeviceOrder);
 }
 
 const registerNotation = {
@@ -727,7 +732,8 @@ function readingRegister(point) {
 let deviceRenderKey = '';
 
 function renderDeviceValues() {
-  const points = orderedDevicePoints();
+  const top = state.topDevicePoints;
+  const points = [...top.map(devicePoint), ...orderedDevicePoints().filter(p => !top.includes(p.id))];
   const signature = JSON.stringify([language, profileKey, points.map(p => p.id)]);
   if (signature !== deviceRenderKey) {
     const cards = points.map((p, index) => {
@@ -1066,35 +1072,45 @@ function drawPlot(canvas, group, {rows, start, now, maxGap}) {
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineCap = pattern === 'dotted' ? 'round' : 'butt';
     ctx.setLineDash(curvePatterns[pattern].dash);
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    const markers = [];
+    const isolated = [];
     let previous = null;
+    let single = null;
     let latest = null;
     for (const row of rows) {
       const value = row.values[point.id];
       if (!Number.isFinite(value)) {
-        previous = null;
+        if (single) isolated.push(single);
+        single = previous = null;
         continue;
       }
       const pointX = x(row.ts), pointY = y(value);
+      latest = [pointX, pointY];
       if (!previous || row.ts - previous.time > maxGap) {
+        if (single) isolated.push(single);
         ctx.moveTo(pointX, pointY);
-        markers.push([pointX, pointY]);
+        single = latest;
       } else {
         if (group.unit === 'switch') ctx.lineTo(pointX, y(previous.value));
         ctx.lineTo(pointX, pointY);
-        if (rows.length <= 250) markers.push([pointX, pointY]);
+        single = null;
       }
       previous = {time: row.ts, value};
-      latest = [pointX, pointY];
     }
     ctx.stroke();
-    if (latest) markers.push(latest);
-    for (const [pointX, pointY] of markers) {
+    // Mark stand-alone readings and the latest value without obscuring line patterns.
+    if (single) isolated.push(single);
+    for (const marker of isolated) {
+      if (marker === latest) continue;
       ctx.beginPath();
-      ctx.arc(pointX, pointY, 2.2, 0, Math.PI * 2);
+      ctx.arc(...marker, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (latest) {
+      ctx.beginPath();
+      ctx.arc(...latest, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1869,6 +1885,7 @@ function renderConfigFacts(id, entries) {
 function configDashboardSummary(dashboard) {
   return [
     fmt(dashboard.readings) + ' ' + t('deviceValues'),
+    fmt(dashboard.topReadings) + ' ' + t('topReadings'),
     fmt(dashboard.styles) + ' ' + t('curveStyles'),
     t(dashboard.changed ? 'configDashboardChanged' : 'configUnchanged')
   ].join(' · ');
@@ -2118,12 +2135,43 @@ function dialogError(id, message = '') {
 
 const devicePickerDialog = byId('devicePickerDialog');
 let picker;
+const topDeviceSelects = Array.from({length: 4}, (_, position) => {
+  const field = el('label');
+  const select = el('select');
+  select.dataset.position = position;
+  field.append(el('span', '', position + 1), select);
+  byId('topDeviceOptions').append(field);
+  select.onchange = () => {
+    const other = picker.top.indexOf(select.value);
+    if (other !== -1) picker.top[other] = picker.top[position];
+    picker.top[position] = select.value;
+    renderTopDeviceSelection();
+  };
+  return select;
+});
+
+function renderTopDeviceSelection() {
+  const choices = picker.options.filter(p => picker.selected.has(p.id)).sort(compareDeviceOrder);
+  picker.top = picker.top.filter(id => picker.selected.has(id));
+  for (const p of choices) {
+    if (picker.top.length === 4) break;
+    if (!picker.top.includes(p.id)) picker.top.push(p.id);
+  }
+  for (const [position, select] of topDeviceSelects.entries()) {
+    select.setAttribute('aria-label', t('topDevicePosition') + ' ' + (position + 1));
+    select.replaceChildren(new Option('—', ''), ...choices.map(p => new Option(label(p), p.id)));
+    select.options[0].disabled = true;
+    select.value = picker.top[position] || '';
+    select.disabled = position >= choices.length;
+  }
+}
 
 function renderDevicePicker() {
   const filter = byId('deviceFilter').value.trim().toLocaleLowerCase(language);
   const items = picker.options.filter(p =>
     [label(p), readingRegister(p), p.reference, p.id].join(' ').toLocaleLowerCase(language).includes(filter));
   byId('devicePickerCount').textContent = picker.selected.size + ' ' + t('selectedReadings');
+  renderTopDeviceSelection();
   byId('deviceOptions').replaceChildren(...(items.length ? items.map(p => {
     const row = el('label', 'device-option');
     const box = el('input');
@@ -2150,6 +2198,7 @@ for (const button of all('.device-picker')) {
       picker = {
         expected,
         selected: new Set(current.devicePoints.map(p => p.id)),
+        top: current.topDevicePoints.slice(),
         defaults: current.defaultDevicePoints,
         options: current.deviceOptions
       };
@@ -2171,9 +2220,11 @@ byId('deviceOptions').onchange = event => {
   if (option.checked) picker.selected.add(option.value);
   else picker.selected.delete(option.value);
   byId('devicePickerCount').textContent = picker.selected.size + ' ' + t('selectedReadings');
+  renderTopDeviceSelection();
 };
 byId('defaultDeviceSelection').onclick = () => {
   picker.selected = new Set(picker.defaults);
+  picker.top = [];
   renderDevicePicker();
 };
 byId('cancelDevicePicker').onclick = () => devicePickerDialog.close();
@@ -2183,9 +2234,12 @@ byId('devicePickerForm').onsubmit = async event => {
   button.disabled = true;
   dialogError('devicePickerError');
   try {
-    await api('/api/device-values', {points: [...picker.selected], expectedProfile: picker.expected});
+    const points = [...picker.selected];
+    const selectionChanged = points.length !== state.devicePoints.length ||
+      state.devicePoints.some(p => !picker.selected.has(p.id));
+    await api('/api/device-values', {points, topDevicePoints: picker.top, expectedProfile: picker.expected});
     await refresh();
-    await readAll();
+    if (selectionChanged) await readAll();
     devicePickerDialog.close();
   } catch (error) {
     dialogError('devicePickerError', error.message);

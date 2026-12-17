@@ -494,6 +494,7 @@ class ConfigurationStore:
             if dashboard is not None:
                 result["dashboard"] = dict(
                     readings=len(dashboard["devicePoints"]),
+                    topReadings=len(dashboard["topDevicePoints"]),
                     styles=len(dashboard["seriesStyles"]),
                     changed=dashboard_changed,
                 )

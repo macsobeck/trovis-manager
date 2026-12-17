@@ -826,8 +826,24 @@ h3 {
   padding: 8px 0
 }
 
-#jobsPanel {
-  padding: 10px 12px
+.jobs-panel {
+  position: relative;
+  padding: 7px 12px
+}
+
+#jobsPanel > summary {
+  min-height: 28px;
+  padding-block: 4px;
+  padding-inline-end: 105px
+}
+
+#clearJobs {
+  position: absolute;
+  top: 7px;
+  right: 12px;
+  min-height: 26px;
+  padding: 3px 7px;
+  font-size: 11.5px
 }
 
 #jobsPanel[open] > summary {
@@ -1282,6 +1298,44 @@ dialog::backdrop {
 }
 .native-row summary {
   cursor: pointer;
+}
+
+.top-device-picker {
+  margin: 8px 0;
+  padding: 7px 9px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px
+}
+
+.top-device-picker legend {
+  color: var(--muted);
+  font-weight: 650;
+  padding-inline: 4px
+}
+
+#topDeviceOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px
+}
+
+#topDeviceOptions label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted)
+}
+
+#topDeviceOptions select {
+  flex: 1;
+  min-width: 0;
+  width: 100%
+}
+
+@media (max-width: 460px) {
+  #topDeviceOptions { grid-template-columns: minmax(0, 1fr) }
 }
 
 .device-options {

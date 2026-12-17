@@ -48,6 +48,11 @@ DEFAULT = dict(
 # A deliberately broad plausibility range for temperature telemetry, in °C.
 TEMPERATURE_RANGE = (-60, 160)
 RECENT_JOBS = 10
+DEVICE_DISPLAY_ORDER = (
+    "sensor.vf1", "heating.flow.target", "sensor.ruef1", "sensor.af1",
+    "sensor.rf1", "sensor.sf1", "hotwater.target", "heating.up1", "hotwater.slp",
+    "hotwater.zp", "system.alarm", "rk1.room.day", "rk1.room.night",
+)
 ACTIVE_JOB_STATES = ("queued", "running")
 PERSISTENT_OPERATIONS = ("write", "config-restore", "controller-restart")
 STATION_POINT = "communication.station"
@@ -323,12 +328,30 @@ class Service:
         ):
             raise ValueError("INVALID_DEVICE_VALUES")
 
+    @staticmethod
+    def _top_device_selection(selected, preferred=()):
+        ordered = [key for key in DEVICE_DISPLAY_ORDER if key in selected]
+        ordered.extend(key for key in selected if key not in DEVICE_DISPLAY_ORDER)
+        top = [key for key in preferred if key in selected]
+        return (top + [key for key in ordered if key not in top])[:4]
+
+    def _validate_top_device_selection(self, top, selected):
+        self._validate_device_selection(top, selected)
+        if len(top) != min(4, len(selected)):
+            raise ValueError("INVALID_DEVICE_VALUES")
+
     def set_device_selection(self, payload):
         with self.lock, self.db:
             self._check_expected_profile(payload, required=True)
             selected = payload.get("points")
             self._validate_device_selection(selected, self._selectable_values())
+            if "topDevicePoints" in payload:
+                top = payload["topDevicePoints"]
+                self._validate_top_device_selection(top, selected)
+            else:
+                top = self._top_device_selection(selected, self._display_setting("top_device_values", []))
             self._save_display_setting("device_values", selected)
+            self._save_display_setting("top_device_values", top)
             return {"points": selected}
 
     def _curve_overrides(self, options):
@@ -366,7 +389,9 @@ class Service:
             options = self._selectable_values()
         selected = self._device_selection(options)
         styles = self._curve_overrides(options)
-        return dict(devicePoints=selected, seriesStyles=self._with_default_styles(selected, styles, options))
+        top = self._top_device_selection(selected, self._display_setting("top_device_values", []))
+        return dict(devicePoints=selected, topDevicePoints=top,
+                    seriesStyles=self._with_default_styles(selected, styles, options))
 
     @staticmethod
     def _with_default_styles(selected, styles, options):
@@ -380,7 +405,9 @@ class Service:
         }
 
     def validate_dashboard(self, data):
-        if not isinstance(data, dict) or set(data) != {"devicePoints", "seriesStyles"}:
+        if not isinstance(data, dict) or set(data) not in (
+            {"devicePoints", "seriesStyles"}, {"devicePoints", "seriesStyles", "topDevicePoints"}
+        ):
             raise ValueError("CONFIG_DASHBOARD_INVALID")
         options = self._selectable_values()
         selected, styles = data["devicePoints"], data["seriesStyles"]
@@ -390,10 +417,13 @@ class Service:
             raise ValueError("CONFIG_DASHBOARD_INVALID")
         try:
             self._validate_device_selection(selected, options)
+            top = data.get("topDevicePoints", self._top_device_selection(selected))
+            self._validate_top_device_selection(top, selected)
             styles = {key: validate_curve_style(style) for key, style in styles.items()}
         except ValueError as exc:
             raise ValueError("CONFIG_DASHBOARD_INVALID") from exc
-        return dict(devicePoints=selected, seriesStyles=self._with_default_styles(selected, styles, options))
+        return dict(devicePoints=selected, topDevicePoints=top,
+                    seriesStyles=self._with_default_styles(selected, styles, options))
 
     def store_dashboard(self, data):
         styles = {
@@ -401,6 +431,7 @@ class Service:
             if style != default_curve_style(key)
         }
         self._save_display_setting("device_values", data["devicePoints"])
+        self._save_display_setting("top_device_values", data["topDevicePoints"])
         self._save_display_setting("curve_styles", styles)
 
     def _device_read_points(self):
@@ -525,7 +556,8 @@ class Service:
                     self.db.execute(
                         "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%' "
                         "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%' "
-                        "OR key LIKE 'calendar_comments/%' OR key LIKE 'curve_styles/%'"
+                        "OR key LIKE 'calendar_comments/%' OR key LIKE 'curve_styles/%' "
+                        "OR key LIKE 'top_device_values/%'"
                     )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
@@ -599,6 +631,7 @@ class Service:
                     dict(self.configuration.parameter_info(options[key]), chartUnit=chart_unit(options[key]))
                     for key in selected
                 ],
+                topDevicePoints=dashboard["topDevicePoints"],
                 seriesStyles=dashboard["seriesStyles"],
                 parameterChoices=self.configuration.catalog.get("choices", {}),
                 stationAddress=values.get(STATION_POINT, {}).get("v"),

@@ -214,13 +214,21 @@ class ConfigurationTests(unittest.TestCase):
         flow = "sensor.vf1"
         pump = "heating.up1"
         selected = [pump, "system.alarm", flow]
-        self.api("/api/device-values", {"points": selected, "expectedProfile": self.profile})
+        top = ["system.alarm", flow, pump]
+        payload = {"points": selected, "topDevicePoints": top, "expectedProfile": self.profile}
+        self.api("/api/device-values", payload)
+        for invalid in ([flow, flow, pump], [flow, pump], [flow, pump, "sensor.af1"]):
+            self.api("/api/device-values", {**payload, "topDevicePoints": invalid}, 400)
+        self.assertEqual(self.api("/api/state")["topDevicePoints"], top)
         self.curve_style(flow, {"color": "#A055B5"})
         style = self.curve_style(flow, {"pattern": "dash-dot"})
         self.assertEqual(style, {"color": "#a055b5", "pattern": "dash-dot"})
         backup = self.job("/api/config/backup", {"expectedProfile": self.profile})
         doc = self.file(backup["id"])
         self.assertEqual(doc["dashboard"]["devicePoints"], selected)
+        self.assertEqual(doc["dashboard"]["topDevicePoints"], top)
+        legacy = {key: value for key, value in doc["dashboard"].items() if key != "topDevicePoints"}
+        self.assertEqual(self.app.validate_dashboard(legacy)["topDevicePoints"], [flow, pump, "system.alarm"])
         styles = doc["dashboard"]["seriesStyles"]
         self.assertEqual(styles, {flow: style, pump: {"color": "#217365", "pattern": "solid"}})
 
@@ -230,7 +238,7 @@ class ConfigurationTests(unittest.TestCase):
         key, preview = self.preview(file=doc)
         self.assertEqual(preview["changes"], [])
         self.assertTrue(preview["blocked"])
-        self.assertEqual(preview["dashboard"], {"readings": 3, "styles": 2, "changed": True})
+        self.assertEqual(preview["dashboard"], {"readings": 3, "topReadings": 3, "styles": 2, "changed": True})
         self.assertTrue(preview["canRestore"])
 
         job = self.job("/api/config/restore", self.restore(key))
@@ -239,7 +247,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(self.app.sim.writes, 0)
         self.assertEqual(self.raw("communication.station"), 246)
         self.assertEqual(self.file(job["beforeBackupId"])["dashboard"], {
-            "devicePoints": [], "seriesStyles": {flow: other},
+            "devicePoints": [], "topDevicePoints": [], "seriesStyles": {flow: other},
         })
 
         self.app.close()
@@ -247,6 +255,7 @@ class ConfigurationTests(unittest.TestCase):
         state = self.api("/api/state")
         self.assertEqual([point["id"] for point in state["devicePoints"]], selected)
         self.assertEqual(state["seriesStyles"], styles)
+        self.assertEqual(state["topDevicePoints"], top)
 
     def test_dashboard_is_integrity_checked_and_changes_after_preview_are_preserved(self):
         flow = "sensor.vf1"

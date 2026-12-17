@@ -1,4 +1,4 @@
-# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.4
+# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.5
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
@@ -12,7 +12,7 @@ Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seine
 | Feiertage, Ferien und zugehörige Kreiszuordnung | 50 | 20 Feiertage und zehn Ferienzeiträume |
 | **Summe** | **501** | **356 direkt beschreibbare Registerwerte**, vorbehaltlich Schreibfreigabe des Reglers und gültiger Abhängigkeiten |
 
-Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeitstempel, Modellkennung, Anlagenkennziffer und Firmware. Der Abschnitt `dashboard` enthält die ausgewählten Gerätewerte, Kurvenfarben und Linienmuster für die Verbindung. Diese Einstellungen sind Teil der Prüfsumme und werden in der Vorschau berücksichtigt. Bei fehlenden Werten protokolliert die App jedes nicht gelesene Feld. Ältere JSON-Sicherungen mit kompatiblen Felddefinitionen können auch nach einer Katalogerweiterung als Vorschau geöffnet werden.
+Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeitstempel, Modellkennung, Anlagenkennziffer und Firmware. Der Abschnitt `dashboard` enthält die ausgewählten Gerätewerte, die Anordnung der Kopfzeilenwerte, Kurvenfarben und Linienmuster für die Verbindung. Diese Einstellungen sind Teil der Prüfsumme und werden in der Vorschau berücksichtigt. Bei fehlenden Werten protokolliert die App jedes nicht gelesene Feld. Ältere JSON-Sicherungen mit kompatiblen Felddefinitionen können auch nach einer Katalogerweiterung als Vorschau geöffnet werden.
 
 Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vorschau geändert worden, muss der Vergleich wiederholt werden. Die App speichert eine Sicherung des aktuellen Stands, verifiziert die geschriebenen Werte und prüft das Ergebnis abschließend über den Konfigurationskatalog. Tagesprogramme werden in einem einzigen FC16-Auftrag gesetzt. Die lokale Auftragsliste zeigt die Sicherung vor der Wiederherstellung sowie bestätigte, fehlgeschlagene und übersprungene Einträge.
 

@@ -104,9 +104,62 @@ async function main() {
     }, "saved chart color and pattern");
     await page.waitForFunction(() => document.querySelector('#curvePatterns [data-pattern="dash-dot"]').getAttribute("aria-pressed") === "true");
     assert.match(await flowSwatch.evaluate(swatch => swatch.style.backgroundImage), /repeating-linear-gradient/);
+    // Dense readings in a short section of a six-hour chart must leave the dash gaps visible.
+    const runsByPattern = {};
+    for (const pattern of ["solid", "dashed", "dotted", "dash-dot"]) {
+      const button = page.locator(`#curvePatterns [data-pattern="${pattern}"]`);
+      await button.click();
+      await page.waitForFunction(pattern => document.querySelector(`#curvePatterns [data-pattern="${pattern}"]`)
+        .getAttribute("aria-pressed") === "true", pattern);
+      runsByPattern[pattern] = await page.evaluate(id => {
+        const canvas = document.createElement("canvas");
+        canvas.style.cssText = "position:fixed;left:-1000px;width:840px;height:200px";
+        document.body.append(canvas);
+        const rows = Array.from({length: 41}, (_, index) => ({ts: 15000 + index * 60, values: {[id]: 40}}));
+        drawPlot(canvas, {unit: "°C", points: [{id}], low: 40, high: 40},
+          {rows, start: 0, now: 21600, maxGap: 150});
+        const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        const runs = [];
+        let length = 0;
+        for (let x = 0; x < canvas.width; x++) {
+          let colored = false;
+          for (let y = 0; y < canvas.height; y++) {
+            const offset = (y * canvas.width + x) * 4;
+            if (pixels[offset + 3] && pixels[offset + 2] > pixels[offset] + 12 &&
+                pixels[offset + 2] > pixels[offset + 1] + 28) {
+              colored = true;
+              break;
+            }
+          }
+          if (colored) length++;
+          else if (length) { runs.push(length); length = 0; }
+        }
+        if (length) runs.push(length);
+        canvas.remove();
+        return runs;
+      }, flow);
+    }
+    assert.equal(runsByPattern.solid.length, 1, JSON.stringify(runsByPattern));
+    for (const pattern of ["dashed", "dotted", "dash-dot"]) {
+      assert.ok(runsByPattern[pattern].length > 3, JSON.stringify(runsByPattern));
+    }
+    assert.equal(new Set(Object.values(runsByPattern).map(runs => JSON.stringify(runs))).size, 4);
     await page.setViewportSize({width: 390, height: 900});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await colorInput.isVisible());
+    await page.locator("#otherValues .device-picker").click();
+    await page.locator("#topDeviceOptions").waitFor({state: "visible"});
+    assert.ok(await page.evaluate(() => document.getElementById("devicePickerDialog").scrollWidth <=
+      document.getElementById("devicePickerDialog").clientWidth));
+    await page.locator('#topDeviceOptions select[data-position="0"]').selectOption("sensor.rf1");
+    await page.locator('#topDeviceOptions select[data-position="1"]').selectOption("sensor.ruef1");
+    const customTop = ["sensor.rf1", "sensor.ruef1", "heating.flow.target", "sensor.af1"];
+    await page.locator("#saveDeviceSelection").click();
+    await page.locator("#devicePickerDialog").waitFor({state: "hidden"});
+    await page.waitForFunction(top => JSON.stringify([...document.querySelectorAll("#metrics .metric")]
+      .map(node => node.dataset.id)) === JSON.stringify(top), customTop);
+    assert.deepEqual((await state()).topDevicePoints, customTop);
+    assert.ok(await page.locator('#readings [data-id="sensor.vf1"]').isVisible());
     await page.setViewportSize({width: 1280, height: 900});
     await page.locator("[data-nav=maintenance]").click();
     await page.locator("#maintenance").waitFor();
@@ -136,6 +189,7 @@ async function main() {
     const saved = JSON.parse(await readFile(backupPath, "utf8"));
     assert.deepEqual(saved.dashboard.seriesStyles[flow], savedStyle);
     assert.ok(saved.dashboard.devicePoints.includes("system.alarm"));
+    assert.deepEqual(saved.dashboard.topDevicePoints, customTop);
     await page.locator("[data-nav=parameters]").click();
     const checkedPoints = ["co1.f01", "rk1.controller.ty", "week.hk1.mon"];
     const parameterTime = id => page.locator(`#params .paramrow[data-id="${id}"] .parameter-read-time`);
@@ -173,7 +227,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.4 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.5 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -252,6 +306,7 @@ async function main() {
     await page.waitForFunction(() => document.getElementById("customCurveColor").value === "#be332a");
     await page.locator("#otherValues .device-picker").click();
     await page.locator('#deviceOptions input[value="system.alarm"]').uncheck();
+    await page.locator('#topDeviceOptions select[data-position="0"]').selectOption("sensor.vf1");
     await page.locator("#saveDeviceSelection").click();
     await page.locator("#devicePickerDialog").waitFor({state: "hidden"});
     assert.ok(!(await state()).devicePoints.some(point => point.id === "system.alarm"));
@@ -282,6 +337,7 @@ async function main() {
     assert.equal(restored.dashboardRestored, true);
     assert.deepEqual((await state()).seriesStyles[flow], savedStyle);
     assert.ok((await state()).devicePoints.some(point => point.id === "system.alarm"));
+    assert.deepEqual((await state()).topDevicePoints, customTop);
     await page.locator("[data-nav=overview]").click();
     await read();
     assert.equal((await state()).values["rk1.room.day"].v, before);
@@ -321,16 +377,20 @@ async function main() {
     await page.locator("#jobs").waitFor({state: "visible"});
     await jobsSummary.click();
     await page.locator("#jobs").waitFor({state: "hidden"});
-    assert.equal(await page.locator("#clearJobs").isVisible(), false);
+    assert.ok(await page.locator("#clearJobs").isVisible());
+    assert.ok(await page.locator("#clearJobs").isEnabled());
+    await page.locator("#clearJobs").click();
+    await page.locator("#cancelClearJobs").click();
+    await page.locator("#jobs").waitFor({state: "hidden"});
+    assert.equal((await state()).jobs.length, 10);
     await jobsSummary.press("Enter");
     await page.locator("#jobs").waitFor({state: "visible"});
     await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 10);
     await page.locator("#jobs > details summary").first().click();
     await page.locator("#jobs > details[open] .jobdetails").first().waitFor({state: "visible"});
     assert.ok(await page.locator("#jobs").evaluate(node => node.scrollHeight > node.clientHeight));
-    await page.locator("#clearJobs").click();
-    await page.locator("#cancelClearJobs").click();
-    assert.equal((await state()).jobs.length, 10);
+    await jobsSummary.click();
+    await page.locator("#jobs").waitFor({state: "hidden"});
     await page.locator("#clearJobs").click();
     await page.locator("#confirmClearJobs").click();
     await page.waitForFunction(() => !document.querySelector("#jobs > details"));
