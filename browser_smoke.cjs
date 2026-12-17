@@ -227,7 +227,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.5 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.6 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -419,6 +419,8 @@ async function main() {
 
     await page.locator("[data-nav=connection]").click();
     assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
+    assert.equal(await page.locator('#controller option[value="5573-1-311"]').textContent(), "5573-1 · FW 3.1x");
+    assert.equal(await page.locator('#controller option[value="5573-214"]').textContent(), "5573 · FW 2.1x");
     const connectionMode = page.locator("#mode");
     assert.equal(await connectionMode.locator('[value="rtu_over_tcp"]').textContent(), "Modbus RTU over TCP · Direkt");
     await connectionMode.selectOption("rtu_over_tcp");
@@ -443,6 +445,7 @@ async function main() {
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
     await page.locator("[data-nav=overview]").click();
+    await page.waitForFunction(() => document.querySelector(".overview-profile [data-t=profileLine]").textContent.includes("FW 2.14"));
     await page.locator("#otherValues .device-picker").click();
     await page.locator("#deviceFilter").fill("Betriebsmodus");
     await page.locator('#deviceOptions input[value="rk1.operating-mode"]').check();

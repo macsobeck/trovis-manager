@@ -1,5 +1,12 @@
 # Testprotokoll
 
+## Release v1.0.6 · 17. Dezember 2026
+
+- Alle 60 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Im Simulator wurden sämtliche 20 Firmwarewerte der Reihen 2.1x und 3.1x akzeptiert. Die jeweils angrenzenden Versionen wurden abgewiesen. Sicherung und Wiederherstellung mit einer weiteren Firmwareversion wurden geprüft, einschließlich des Versionsabgleichs bei der Wiederherstellung.
+- Der vollständige Chrome-Browsertest prüfte die Anzeige von Version 1.0.6, die beiden Firmware-Reihen in der Profilauswahl sowie die Anzeige der tatsächlich gelesenen Firmware.
+- Die Registerkompatibilität der weiteren Firmwareversionen wurde noch nicht am realen Regler geprüft.
+
 ## Release v1.0.5 · 17. Dezember 2026
 
 - Alle 58 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden. Die Integrationen prüften wiederholtes Auslesen, Schreiben und Rücklesen im Simulator ohne Zeitüberschreitungen, Wiederholungen oder Neuaufbauten.

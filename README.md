@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.5
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.6
 
 English | [Deutsch](README.de.md)
 
@@ -6,13 +6,13 @@ TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is
 
 [Download TROVIS MANAGER for macOS, Windows or Linux](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **What’s new in 1.0.5**
+> **What’s new in 1.0.6**
 >
-> - Four freely selectable and reorderable readings above the chart, included in configuration backups.
-> - Finer chart lines with visible solid, dashed, dotted and dash-dot patterns, even with closely spaced readings.
-> - The **Clear list** button remains accessible when the device jobs panel is collapsed.
+> - The connection profiles accept firmware 3.10–3.19 for the TROVIS 5573-1 and 2.10–2.19 for the TROVIS 5573, with system code 2.1.
+> - The connection dialog shows the accepted firmware series. After connecting, the interface displays the detected firmware.
+> - Configuration restores require the firmware recorded in the backup to match the connected controller.
 >
-> See the [release test results](TESTS.md#release-v105--17-dezember-2026) for details.
+> See the [release test results](TESTS.md#release-v106--17-dezember-2026) for details.
 
 ## Key features
 
