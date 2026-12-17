@@ -20,6 +20,7 @@ CONTROLLERS = {
     DEFAULT_CONTROLLER: {
         "model": "5573-1",
         "firmware": "3.11",
+        "firmwareSeries": "3.1x",
         "firmwareRaw": 311,
         "system": "2.1",
         "systemRaw": 21,
@@ -30,6 +31,7 @@ CONTROLLERS = {
     "5573-214": {
         "model": "5573",
         "firmware": "2.14",
+        "firmwareSeries": "2.1x",
         "firmwareRaw": 214,
         "system": "2.1",
         "systemRaw": 21,
@@ -66,9 +68,16 @@ def matches_identity(document, identity):
     if not isinstance(identity, dict):
         return False
     for key, definition in document["identity"].items():
-        expected = definition["raw"]
-        allowed = expected if isinstance(expected, list) else [expected]
         value = identity.get(key)
-        if type(value) is not int or value not in allowed:
+        if type(value) is not int:
             return False
+        if "rawRange" in definition:
+            minimum, maximum = definition["rawRange"]
+            if not minimum <= value <= maximum:
+                return False
+        else:
+            expected = definition["raw"]
+            allowed = expected if isinstance(expected, list) else [expected]
+            if value not in allowed:
+                return False
     return True

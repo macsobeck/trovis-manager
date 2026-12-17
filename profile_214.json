@@ -6,7 +6,8 @@
     },
     "firmware": {
       "address": 2,
-      "raw": 214
+      "raw": 214,
+      "rawRange": [210, 219]
     },
     "system": {
       "address": 1,

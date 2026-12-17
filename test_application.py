@@ -816,6 +816,32 @@ class WorkflowTests(unittest.TestCase):
                 job = self.execute("/api/read")
                 self.assertEqual((job["status"], job["done"]), ("done", 13))
 
+    def test_firmware_series_acceptance(self):
+        for controller, first, last, series in (
+            ("5573-214", 210, 219, "2.1x"),
+            ("5573-1-311", 310, 319, "3.1x"),
+        ):
+            self.api("/api/profile", dict(DEFAULT, controller=controller, pollSeconds=0))
+            self.assertEqual(self.execute("/api/read")["status"], "done")
+            for firmware in range(first, last + 1):
+                with self.subTest(controller=controller, firmware=firmware):
+                    self.app.sim._data["holding"][2] = firmware
+                    job = self.execute("/api/read")
+                    self.assertEqual((job["status"], job["done"]), ("done", 13))
+                    state = self.api("/api/state")[1]
+                    self.assertTrue(state["connected"])
+                    self.assertEqual(state["controller"]["firmware"], f"{firmware // 100}.{firmware % 100:02d}")
+                    self.assertEqual(state["controller"]["firmwareSeries"], series)
+            job = self.execute("/api/write", dict(requestId=controller, changes=[self.change()]))
+            self.assertEqual(job["status"], "done")
+            for firmware in (first - 1, last + 1):
+                with self.subTest(controller=controller, rejected=firmware):
+                    self.app.sim._data["holding"][2] = firmware
+                    job = self.execute("/api/read")
+                    self.assertEqual(job["status"], "error")
+                    self.assertEqual(job["error"], f"PROFILE_MISMATCH model=5573 system=21 firmware={firmware}")
+                    self.assertFalse(self.api("/api/state")[1]["connected"])
+
     def test_profile_mismatch_blocks_writes(self):
         self.execute("/api/read")
         for model, system, firmware in (

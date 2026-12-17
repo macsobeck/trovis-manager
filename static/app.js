@@ -9,7 +9,7 @@ const dictionaries = {
   records: ['Konfiguration', 'Configuration'],
   maintenance: ['Wartung', 'Maintenance'],
   connection: ['Verbindung', 'Connection'],
-  profileLine: ['FW 3.11 / Anlage 2.1', 'FW 3.11 / System 2.1'],
+  profileLine: ['FW 3.1x / Anlage 2.1', 'FW 3.1x / System 2.1'],
   systemLabel: ['Anlage', 'System'],
   controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Auslesen starten', 'Start reading'],
@@ -395,7 +395,7 @@ function deviceError(message) {
   const system = (Number(systemWord) / 10).toFixed(1);
   const firmware = (Number(firmwareWord) / 100).toFixed(2);
   const expected = state?.controller;
-  const target = expected ? `${expected.model}, FW ${expected.firmware}, ${t('systemLabel')} ${expected.system}` : '—';
+  const target = expected ? `${expected.model}, FW ${expected.firmwareSeries}, ${t('systemLabel')} ${expected.system}` : '—';
   if (language === 'en') {
     return `Reported model code ${model}, firmware ${firmware}, system ${system}. Active profile ${target}.`;
   }
@@ -665,10 +665,11 @@ async function refresh() {
 }
 
 function renderState() {
-  const {model, firmware, system} = state.controller;
+  const {model, firmware, firmwareSeries, system} = state.controller;
+  const firmwareLabel = state.connected ? firmware : firmwareSeries;
   byId('brandModel').textContent = model;
   document.title = `TROVIS MANAGER · ${model}`;
-  for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmware} · ${t('systemLabel')} ${system}`;
+  for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmwareLabel} · ${t('systemLabel')} ${system}`;
   byId('resetData').disabled = false;
   renderStatus();
   renderDeviceValues();

@@ -167,6 +167,28 @@ class ConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
 
+    def test_backup_uses_detected_firmware(self):
+        self.app.sim._data["holding"][2] = 312
+        job = self.job("/api/config/backup", {})
+        self.assertEqual(job["status"], "done")
+        backup = self.file(job["id"])
+        self.assertEqual(backup["identity"]["firmware"], 312)
+        self.set_raw("rk1.room.day", 215)
+        key, preview = self.preview(file=backup)
+        self.assertTrue(preview["canRestore"])
+
+        self.app.sim._data["holding"][2] = 313
+        job = self.job("/api/config/restore", self.restore(key))
+        self.assertEqual(job["error"], "CONFIG_PREVIEW_STALE")
+        self.assertEqual(self.raw("rk1.room.day"), 215)
+        job = self.job("/api/config/preview", dict(expectedProfile=self.profile, file=backup))
+        self.assertEqual(job["error"], "CONFIG_FILE_PROFILE")
+
+        self.app.sim._data["holding"][2] = 312
+        key, _ = self.preview(file=backup)
+        self.assertEqual(self.job("/api/config/restore", self.restore(key))["status"], "done")
+        self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
+
     def test_reset_confirmation_scopes_and_restart(self):
         self.app.initialize_demo_history()
         self.job("/api/read", {})

@@ -409,8 +409,10 @@ class ConfigurationStore:
             )
         return "partial" if missing else "done"
 
-    def preview(self, job, payload):
+    def preview(self, job, payload, identity):
         native = payload.get("native")
+        if payload["firmware"] != identity["firmware"]:
+            raise ValueError("NATIVE_PROFILE_MISMATCH" if native is not None else "CONFIG_FILE_PROFILE")
         dashboard = payload.get("dashboard")
         if native is None:
             target = payload["values"]
@@ -504,6 +506,7 @@ class ConfigurationStore:
                 created=time.monotonic(),
                 result=result,
                 baseline=current,
+                firmware=identity["firmware"],
                 target=target,
                 dashboard=dashboard if dashboard_changed else None,
                 displayBaseline=display_baseline,
@@ -564,6 +567,8 @@ class ConfigurationStore:
         return entry
 
     def restore(self, job, plan, identity):
+        if plan["firmware"] != identity["firmware"]:
+            raise ValueError("CONFIG_PREVIEW_STALE")
         changes_to_apply = plan["result"]["changes"]
         self._phase(job, "configVerifyBaseline")
         current, missing, began, _ = self._read_fields(job, self.points.values())

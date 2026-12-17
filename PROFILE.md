@@ -1,8 +1,10 @@
 # Geräteprofile für TROVIS 5573-1 und 5573
 
-Das Profil für den **5573-1 mit Firmware 3.11.xx** gilt für Anlagenkennziffer **2.1**. Am 13. Dezember 2026 lieferte der installierte Regler über Modbus FC03 in HR40001–HR40003 die drei Rohwerte **5573, 21, 311**. Der lokale Anlagenexport bestätigt die Variante `5573_1`. Zusätzlich akzeptiert die App das bisher unterstützte Modellwort 55731 aus dem Referenzkatalog. Beide Varianten erfordern das Anlagenwort 21 und das Firmwarewort 311. Die Stationsadresse im Anlagenexport ist 247. Die Proxy-Konfiguration kann eine eigene Unit-ID vorgeben.
+Das Profil für den **5573-1 mit Firmware 3.11.xx** gilt für Anlagenkennziffer **2.1**. Am 13. Dezember 2026 lieferte der installierte Regler über Modbus FC03 in HR40001–HR40003 die drei Rohwerte **5573, 21, 311**. Der lokale Anlagenexport bestätigt die Variante `5573_1`. Zusätzlich akzeptiert die App das bisher unterstützte Modellwort 55731 aus dem Referenzkatalog. Beide Modellkennungen erfordern das Anlagenwort 21. Beim Verbindungsaufbau akzeptiert das Profil die Firmwarewörter 310–319 (FW 3.1x). Die Stationsadresse im Anlagenexport ist 247. Die Proxy-Konfiguration kann eine eigene Unit-ID vorgeben.
 
-Das Profil für den **5573 mit Firmware 2.14** gilt für Anlagenkennziffer **2.1** und erwartet die Modbus-Kennwörter **5573, 21, 214**. Die Adressen stammen aus `5573_FW2.14/STR_HoldingReg.txt` und `STR_Coils.txt`. Der Originalexport verwendet die TROVIS-VIEW-Datenbank `5573` und Modulversion `210`. Er nennt die Firmware `214` im Eintrag 2 und die Anlagenkennziffer `21` im Eintrag 6. Die App verwendet einen eigenen Konfigurationskatalog und hat das Profil mit einem Simulator und dem Originalexport geprüft.
+Das Profil für den **5573 mit Firmware 2.14** gilt für Anlagenkennziffer **2.1** und erwartet die Modbus-Kennwörter **5573, 21** sowie ein Firmwarewort von 210–219 (FW 2.1x). Die Adressen stammen aus `5573_FW2.14/STR_HoldingReg.txt` und `STR_Coils.txt`. Der Originalexport verwendet die TROVIS-VIEW-Datenbank `5573` und Modulversion `210`. Er nennt die Firmware `214` im Eintrag 2 und die Anlagenkennziffer `21` im Eintrag 6. Die App verwendet einen eigenen Konfigurationskatalog und hat das Profil mit einem Simulator und dem Originalexport geprüft.
+
+Die Registerkataloge und der Simulator basieren auf FW 3.11 und 2.14. Die anderen freigegebenen Firmwareversionen sind am realen Regler noch nicht auf Registerkompatibilität geprüft. Bei der Wiederherstellung muss die Firmware der Sicherung mit der am Regler gelesenen Firmware übereinstimmen.
 
 ## Umfang
 

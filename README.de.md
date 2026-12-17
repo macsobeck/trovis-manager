@@ -2,7 +2,7 @@
 
 [English](README.md) | Deutsch
 
-TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
+TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.1x** und **TROVIS 5573 mit Firmware 2.1x**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
 
 [TROVIS MANAGER für macOS, Windows oder Linux herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
@@ -87,7 +87,7 @@ Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFIL
 
 ### Welche Heizungsregler werden unterstützt?
 
-TROVIS 5573-1 mit Firmware 3.11 und TROVIS 5573 mit Firmware 2.14, jeweils mit Anlagenkennziffer 2.1. Der interne Simulator unterstützt beide Profile.
+TROVIS 5573-1 mit Firmware 3.10–3.19 und TROVIS 5573 mit Firmware 2.10–2.19, jeweils mit Anlagenkennziffer 2.1. Die Registerkataloge basieren auf den Firmwareversionen 3.11 und 2.14. Weitere Versionen dieser Reihen werden beim Verbindungsaufbau zugelassen, ihre Registerkompatibilität muss noch am realen Regler geprüft werden. Der interne Simulator unterstützt beide Profile.
 
 ### Wie passe ich die Übersicht und die Diagramme an?
 

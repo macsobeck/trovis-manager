@@ -23,6 +23,7 @@ from controllers import (
     SPECIAL_FUNCTIONS,
     STATION_ADDRESS,
     load_controller,
+    matches_identity,
 )
 from modbus import (
     RTU_OVER_TCP, ModbusClient, ModbusError, ModbusException, ModbusTimeout,
@@ -150,6 +151,7 @@ class Service:
         self.sim = None
         self.client = None
         self.connected = False
+        self.observed_firmware = None
         self.last_success = None
         self.next_poll = time.monotonic() + 1
         self.worker = threading.Thread(
@@ -618,9 +620,12 @@ class Service:
             data = dict(
                 mode=self.cfg["mode"],
                 profile=self.cfg.copy(),
-                controller={
-                    k: self.controller[k] for k in ("model", "firmware", "system")
-                },
+                controller=dict(
+                    model=self.controller["model"],
+                    firmware=self.observed_firmware if self.connected else self.controller["firmware"],
+                    firmwareSeries=self.controller["firmwareSeries"],
+                    system=self.controller["system"],
+                ),
                 pollSeconds=self.cfg["pollSeconds"],
                 connected=self.connected,
                 lastSuccess=self.last_success,
@@ -868,11 +873,17 @@ class Service:
                 if "nativeId" in payload:
                     from native_config import mapped_native
 
-                    changes = {"native": mapped_native(self, payload["nativeId"])}
+                    changes = {
+                        "native": mapped_native(self, payload["nativeId"]),
+                        "firmware": self.controller["firmwareRaw"],
+                    }
                 else:
                     doc = payload.get("file")
                     values, dashboard = self.configuration.validate(doc)
-                    changes = {"values": values, "sourceMode": doc["sourceMode"], "dashboard": dashboard}
+                    changes = {
+                        "values": values, "sourceMode": doc["sourceMode"],
+                        "dashboard": dashboard, "firmware": doc["identity"]["firmware"],
+                    }
             elif op == "config-backup":
                 changes = self.dashboard()
             elif op == "calendar-read":
@@ -1003,14 +1014,12 @@ class Service:
                 job["metrics"]["retries"] += 1
             return self._identity(job, False, client=client)
         observed = {key: words[field["address"] - lo] for key, field in ident.items()}
-        for key, field in ident.items():
-            allowed = field["raw"] if isinstance(field["raw"], list) else [field["raw"]]
-            if observed[key] not in allowed:
-                details = " ".join(
-                    f"{name}={observed[name]}"
-                    for name in ("model", "system", "firmware")
-                )
-                raise ValueError(f"PROFILE_MISMATCH {details}")
+        if not matches_identity(self.document, observed):
+            details = " ".join(
+                f"{name}={observed[name]}"
+                for name in ("model", "system", "firmware")
+            )
+            raise ValueError(f"PROFILE_MISMATCH {details}")
         return observed
 
     def _read(self, job, phase, kind, addr, count):
@@ -1358,6 +1367,7 @@ class Service:
                 status = self._prepare_station(job, identity)
             elif operation == "station-adopt":
                 status = self._adopt_station(job, changes)
+                identity = changes["identity"]
             elif operation == "controller-restart":
                 status = self._restart_controller(job, identity)
             elif operation == "read":
@@ -1371,10 +1381,12 @@ class Service:
             elif operation == "config-backup":
                 status = self.configuration.backup(job, identity, changes)
             elif operation == "config-preview":
-                status = self.configuration.preview(job, changes)
+                status = self.configuration.preview(job, changes, identity)
             else:
                 status = self.configuration.restore(job, changes, identity)
             with self.lock:
+                firmware = identity["firmware"]
+                self.observed_firmware = f"{firmware // 100}.{firmware % 100:02d}"
                 self.connected = True
         except Exception as exc:
             with self.lock:
