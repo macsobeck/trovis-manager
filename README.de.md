@@ -1,8 +1,10 @@
-# TROVIS MANAGER für SAMSON-Heizungsregler · v1.0.5
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.0.5
 
 [English](README.md) | Deutsch
 
-TROVIS MANAGER ist eine lokale, plattformübergreifende Anwendung zur Überwachung und Konfiguration von **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
+TROVIS MANAGER ist eine lokale Open-Source-Software (GPLv3) zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
+
+[TROVIS MANAGER für macOS, Windows oder Linux herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
 > **Neu in 1.0.5**
 >
@@ -26,17 +28,17 @@ TROVIS MANAGER ist eine lokale, plattformübergreifende Anwendung zur Überwachu
 
 Ausgangspunkt war der Wunsch, einen SAMSON-TROVIS-Heizungsregler unter macOS zu verwalten und die Zuverlässigkeit wiederholter Modbus-Abfragen zu verbessern. Im ursprünglichen Aufbau mit TROVIS-VIEW unter Windows gelang das erste Auslesen, bei späteren Abfragen konnte es bis zum Neustart der Anwendung zu Fehlern kommen.
 
-TROVIS MANAGER bietet eine kompakte, zweisprachige Oberfläche mit eigenem lokalem Modbus-Dienst. Die Verbindung kann über den [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) oder direkt über einen transparenten RTU-over-TCP-Adapter erfolgen. Konfiguration, Überwachung und Wartung sind über dieselbe Oberfläche zugänglich.
+Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformübergreifende Alternative zu TROVIS-VIEW zum Auslesen von Live-Messwerten, zur Parametrierung und zur Konfigurationssicherung. Die kompakte, zweisprachige Oberfläche verfügt über einen lokalen Modbus-Dienst. Die Verbindung kann über den [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) oder direkt über einen transparenten RTU-over-TCP-Adapter erfolgen. Konfiguration, Überwachung und Wartung sind über dieselbe Oberfläche zugänglich.
 
 ### Anlagenübersicht
 
-![TROVIS MANAGER mit auswählbaren Gerätewerten und Temperaturverläufen](docs/images/overview-de.png)
+![TROVIS MANAGER Anlagenübersicht mit auswählbaren SAMSON-TROVIS-Reglerwerten und Temperaturverläufen](docs/images/overview-de.png)
 
 *Übersicht mit Kurvenstilen, Registerreferenzen, Gerätewerten und aufklappbaren Geräteaufträgen. Der Screenshot verwendet den internen Simulator.*
 
 ### Reglerverbindung
 
-![TROVIS MANAGER Verbindungsprofil für Modbus TCP](docs/images/connection-de.png)
+![TROVIS MANAGER Modbus-TCP-Verbindungsprofil für einen SAMSON-TROVIS-Heizungsregler](docs/images/connection-de.png)
 
 *Verbindungsprofil mit einem Beispiel-Proxy-Host. Einstellbar sind Reglermodell, Verbindungsart, Port, Geräteadresse, Zeitlimit und Abfrageintervall.*
 

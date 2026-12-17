@@ -1,8 +1,10 @@
-# TROVIS MANAGER for SAMSON heating controllers · v1.0.5
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.5
 
 English | [Deutsch](README.de.md)
 
-TROVIS MANAGER is a local, cross-platform application for monitoring and configuring **SAMSON TROVIS 5573-1 with firmware 3.11** and **TROVIS 5573 with firmware 2.14**, both with system code **2.1**. The browser-based interface is available in English and German on macOS, Windows and Linux.
+TROVIS MANAGER is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.11** and **TROVIS 5573 with firmware 2.14**, both with system code **2.1**. The browser-based interface is available in English and German on macOS, Windows and Linux.
+
+[Download TROVIS MANAGER for macOS, Windows or Linux](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
 > **What’s new in 1.0.5**
 >
@@ -26,17 +28,17 @@ TROVIS MANAGER is a local, cross-platform application for monitoring and configu
 
 The project originated from the need to manage a SAMSON TROVIS heating controller on macOS and to improve the reliability of repeated Modbus reads. In the original setup, TROVIS-VIEW on Windows could complete a first read, while subsequent reads could fail until the application was restarted.
 
-TROVIS MANAGER provides a compact, bilingual interface with its own local Modbus service. It can connect through the [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) or directly through a transparent RTU-over-TCP adapter. Configuration, monitoring and maintenance are available from the same interface.
+For the supported controller profiles, TROVIS MANAGER offers a cross-platform alternative to TROVIS-VIEW for live monitoring, parameter editing and configuration backups. Its compact, bilingual interface uses a local Modbus service. It can connect through the [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) or directly through a transparent RTU-over-TCP adapter. Configuration, monitoring and maintenance are available from the same interface.
 
 ### Plant overview
 
-![TROVIS MANAGER overview with selectable readings and temperature histories](docs/images/overview-en.png)
+![TROVIS MANAGER dashboard with selectable SAMSON TROVIS controller readings and temperature history charts](docs/images/overview-en.png)
 
 *Overview with curve styles, register references, device readings and the collapsible device jobs panel. The screenshot uses the internal simulator.*
 
 ### Controller connection
 
-![TROVIS MANAGER connection profile for Modbus TCP](docs/images/connection-en.png)
+![TROVIS MANAGER Modbus TCP connection profile for a SAMSON TROVIS heating controller](docs/images/connection-en.png)
 
 *Connection profile with an example proxy host. Select the controller model, transport, port, unit ID, timeout and polling interval.*
 
