@@ -26,6 +26,19 @@ def desktop_value(value):
     return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
 
 
+def write_entry(target, entry):
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=target.parent, delete=False
+    ) as file:
+        staging = Path(file.name)
+        file.write(entry)
+    try:
+        staging.chmod(0o755)
+        staging.replace(target)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
 def install_icon():
     launcher = str(ROOT / "Start.sh")
     quoted_launcher = "".join("\\" + char if char in '\\$"' + chr(96) else char for char in launcher)
@@ -55,25 +68,41 @@ def install_icon():
     if desktop.is_absolute() and desktop != home and desktop.is_dir():
         locations.append(desktop)
 
+    targets = []
     for folder in dict.fromkeys(locations):
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / f"{APP_ID}.desktop"
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=folder, delete=False
-        ) as file:
-            staging = Path(file.name)
-            file.write(entry)
+        write_entry(target, entry)
+        targets.append(target)
+
+    # Keep the portable entry relocatable and give it the extracted logo's path.
+    portable = ROOT / f"{APP_ID}.desktop"
+    if portable.is_file():
         try:
-            staging.chmod(0o755)
-            staging.replace(target)
-        finally:
-            staging.unlink(missing_ok=True)
-        if folder == desktop and shutil.which("gio"):
-            subprocess.run(
-                ["gio", "set", str(target), "metadata::trusted", "true"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-            )
-        print(target)
+            original = portable.read_text(encoding="utf-8")
+            lines = [f"Icon={icon}" if line.startswith("Icon=") else line
+                     for line in original.splitlines()]
+            updated = "\n".join(lines) + "\n"
+            if updated != original:
+                write_entry(portable, updated)
+            targets.append(portable)
+        except OSError:
+            pass  # The application directory may be read-only.
+
+    if shutil.which("gio"):
+        for target in targets:
+            if target.parent in (desktop, ROOT):
+                subprocess.run(
+                    ["gio", "set", str(target), "metadata::trusted", "true"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                )
+        # File managers supporting per-file icons can also decorate Start.sh.
+        subprocess.run(
+            ["gio", "set", launcher, "metadata::custom-icon",
+             (ROOT / "static" / "logo.png").as_uri()],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+    return targets
 
 
 def run_desktop(args):
@@ -230,9 +259,14 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=default_directory())
     args = parser.parse_args()
     if args.install_icon:
-        install_icon()
+        for target in install_icon():
+            print(target)
         return 0
     try:
+        try:
+            install_icon()
+        except OSError as error:
+            print(f"TROVIS MANAGER: {error}", file=sys.stderr)
         return run_desktop(args)
     except (ImportError, ValueError) as error:
         print(

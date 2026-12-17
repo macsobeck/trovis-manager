@@ -1,5 +1,12 @@
 # Testprotokoll
 
+## Release v1.0.4 · 17. Dezember 2026
+
+- Der Linux-Desktopstarter wurde unter Debian ARM64 über die grafische Dateiverwaltung geprüft. Icon-Registrierung, Start nach dem Verschieben des entpackten Ordners, Start.sh und das Beenden des lokalen Dienstes funktionierten.
+- Das Windows-x64-Archiv enthält den neuen nativen Starter mit sechs eingebetteten Icon-Größen. ZIP-Integrität, Quelldateien und Ressourcen wurden abgeglichen. Der native Start unter Windows steht aus.
+- Alle 58 Python-Tests einschließlich der Proxy-Integration und der vollständige Chrome-Browsertest bestanden.
+- Die Dienste der Release-Pakete meldeten 1.0.4 auf macOS unter ARM64 und x86-64 sowie unter Linux ARM64. Lesen im Simulator und das Beenden des Dienstes wurden geprüft.
+
 ## Release v1.0.3 · 16. Dezember 2026
 
 - Der vollständige Chrome-Browsertest prüfte die Versionsanzeige und den Text der grünen Auftragsmeldung nach dem Auslesen und Schreiben in Deutsch und Englisch.

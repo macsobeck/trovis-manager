@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TROVIS MANAGER
+Comment=Monitor and configure the TROVIS heating controller
+Comment[de]=TROVIS-Heizungsregler überwachen und konfigurieren
+Exec=python3 -c "import os,sys; from pathlib import Path; from urllib.parse import urlparse,unquote; location=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.getcwd(),'local.trovis.manager.desktop'); path=Path(unquote(urlparse(location).path) if location.startswith('file:') else location).parent/'Start.sh'; os.execv(str(path),[str(path),'--desktop'])" %k
+Icon=local.trovis.manager
+Terminal=false
+Categories=Utility;
+StartupWMClass=local.trovis.manager

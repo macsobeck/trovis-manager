@@ -22,13 +22,14 @@ def build():
     files = {name: SOURCE / name for name in APP_FILES}
     files["Start.sh"] = HERE / "Start.sh"
     files["desktop.py"] = HERE / "desktop.py"
+    files["local.trovis.manager.desktop"] = HERE / "local.trovis.manager.desktop"
     result = BytesIO()
     with GzipFile(filename="", fileobj=result, mode="wb", mtime=0) as compressed:
         with tar_open(fileobj=compressed, mode="w") as archive:
             for name, path in sorted(files.items()):
                 data = path.read_bytes()
                 entry = TarInfo("TROVIS-Web/" + name)
-                entry.mode = 0o755 if name == "Start.sh" else 0o644
+                entry.mode = 0o755 if name == "Start.sh" or name.endswith(".desktop") else 0o644
                 entry.size = len(data)
                 archive.addfile(entry, BytesIO(data))
     return result.getvalue()

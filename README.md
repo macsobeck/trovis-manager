@@ -1,12 +1,12 @@
-# TROVIS MANAGER · v1.0.3
+# TROVIS MANAGER · v1.0.4
 
 Lokale, zweisprachige Bedienoberfläche für **TROVIS 5573-1 mit FW 3.11** und **TROVIS 5573 mit FW 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die Oberfläche kann zwischen Deutsch und Englisch umgeschaltet werden.
 
 ## Schnellstart
 
-1. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und `Start.cmd` doppelklicken.
+1. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und **TROVIS MANAGER.exe** mit dem App-Icon doppelklicken. Der Starter ruft `Start.cmd` auf.
 2. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
-3. **Linux** · Das Archiv entpacken. Im entpackten Ordner einmal `./Start.sh --install-icon` ausführen und danach **TROVIS MANAGER** über das App-Icon starten. Für den Start im Standardbrowser `./Start.sh` verwenden.
+3. **Linux** · Das Archiv entpacken und **TROVIS MANAGER** (`local.trovis.manager.desktop`) oder die ausführbare `Start.sh` per Doppelklick starten. Der erste Start registriert das App-Icon. Für den Start im Standardbrowser `./Start.sh --browser` verwenden.
 4. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows: `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
 
 Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fenster → Im Browser öffnen** kann das macOS-Paket auch den Standardbrowser öffnen. Jede Variante ist im lokalen Browser unter [127.0.0.1:8791](http://127.0.0.1:8791/) erreichbar. Der erste Start verwendet den Simulator mit einem gekennzeichneten synthetischen 48-Stunden-Verlauf. Beim nächsten Start lädt die Anwendung das zuletzt gespeicherte Profil.
@@ -19,7 +19,7 @@ Der Desktopstart verwendet Python 3.9 oder neuer mit SQLite, PyGObject, GTK 3 un
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
 ```
 
-`./Start.sh --install-icon` registriert den Starter im Anwendungsmenü und legt ihn auf einem vorhandenen Schreibtisch ab. Einige Dateimanager verlangen beim ersten Doppelklick **Start erlauben**. Wurde der entpackte Ordner verschoben, den Starter im neuen Ordner erneut registrieren. `./Start.sh --desktop` öffnet das App-Fenster direkt. Beim Schließen beendet das Fenster seinen lokalen Dienst nach dem laufenden Geräteauftrag. Der Start im Terminal über `./Start.sh --no-browser` stellt nur den Dienst bereit.
+Der erste grafische Start registriert den Starter mit Logo im entpackten Ordner, im Anwendungsmenü und auf einem vorhandenen Schreibtisch. Einige Dateimanager verlangen beim ersten Doppelklick **Start erlauben**. `./Start.sh --install-icon` registriert die Verknüpfungen auch separat, beispielsweise nach dem Verschieben des Ordners. `./Start.sh --desktop` öffnet das App-Fenster direkt. Beim Schließen beendet das Fenster seinen lokalen Dienst nach dem laufenden Geräteauftrag. Der Start im Terminal über `./Start.sh --no-browser` stellt nur den Dienst bereit.
 
 Das Linux-Paket lässt sich mit `python3 packaging/linux/build.py --output TROVIS-Web-Linux.tar.gz` aus dem Quellcode bauen. Der Starter verwendet einen Desktop-Eintrag nach dem Freedesktop-Standard. [Desktop Entry Specification](https://specifications.freedesktop.org/desktop-entry/latest-single/)
 
@@ -92,7 +92,7 @@ Der Webdienst lauscht ausschließlich auf IPv4-Loopback. Die macOS-Pfade der urs
 
 ## English quick start
 
-TROVIS MANAGER offers a cross-platform alternative to SAMSON TROVIS-VIEW for the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, both with system configuration **2.1**. Extract the complete Windows x64 package and run `Start.cmd`, or extract and open the macOS application. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. On Linux, extract the archive and run `./Start.sh --install-icon` once. Open **TROVIS MANAGER** from the app menu or desktop. The desktop window needs PyGObject, GTK 3 and WebKitGTK 4.1. Closing the window stops its local service after any in-flight device job. Use `./Start.sh` to open the default browser or `./Start.sh --no-browser` to start the service from a terminal. For the source distribution, use Python 3.9+ with SQLite and run `python3 -B app.py` (Windows `py -3 -B app.py`). The browser address is [127.0.0.1:8791](http://127.0.0.1:8791/). Select **English** in the top-right menu.
+TROVIS MANAGER offers a cross-platform alternative to SAMSON TROVIS-VIEW for the **5573-1 with FW 3.11** and the **5573 with FW 2.14**, both with system configuration **2.1**. Extract the complete Windows x64 package and double-click **TROVIS MANAGER.exe**, or extract and open the macOS application. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. On Linux, extract the archive and double-click **TROVIS MANAGER** (`local.trovis.manager.desktop`) or the executable `Start.sh`. The first graphical launch registers the icon in the application folder, app menu and desktop. The desktop window needs PyGObject, GTK 3 and WebKitGTK 4.1. Closing the window stops its local service after any in-flight device job. Use `./Start.sh --browser` to open the default browser or `./Start.sh --no-browser` to start the service from a terminal. For the source distribution, use Python 3.9+ with SQLite and run `python3 -B app.py` (Windows `py -3 -B app.py`). The browser address is [127.0.0.1:8791](http://127.0.0.1:8791/). Select **English** in the top-right menu.
 
 1. The first launch uses the simulator with a labeled 48-hour simulated trend. Under **Connection**, select your controller profile and **Modbus TCP - Proxy** for a proxy, or **Modbus RTU over TCP · Direct** for a transparent TCP-to-RS485 adapter. Enter the endpoint, the controller unit ID and the timeout. Set polling to zero for manual operation, or to at least 5 seconds for background reads.
 2. Select **Start reading** to identify the controller and read the 13 default points plus any additional selected device readings.

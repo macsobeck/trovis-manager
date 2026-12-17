@@ -1,10 +1,10 @@
-TROVIS MANAGER v1.0.3 · Windows 10 / 11 x64
+TROVIS MANAGER v1.0.4 · Windows 10 / 11 x64
 5573-1 · FW 3.11 und / and 5573 · FW 2.14 · Anlage / system 2.1
 
 Deutsch
 
 1. Im Explorer „Alle extrahieren“ wählen und den Ordner TROVIS-Web öffnen.
-2. Start.cmd doppelklicken. Die mitgelieferte Python-Laufzeit startet die Oberfläche im Standardbrowser. Die Adresse lautet http://127.0.0.1:8791/. Ein erneuter Start öffnet die laufende Instanz.
+2. TROVIS MANAGER.exe mit dem App-Icon doppelklicken. Der Starter ruft Start.cmd auf. Die mitgelieferte Python-Laufzeit startet die Oberfläche im Standardbrowser. Die Adresse lautet http://127.0.0.1:8791/. Ein erneuter Start öffnet die laufende Instanz.
 3. Die erste Sitzung verwendet den Simulator. Unter „Verbindung“ das Reglerprofil wählen. Für einen Proxy „Modbus TCP - Proxy“ und für einen transparenten Adapter „Modbus RTU over TCP · Direkt“ wählen. Host, Port und Geräteadresse eintragen. Unter „Parameter → Reglerwerte auslesen“ die aktuellen Einstellungen laden. Änderungen prüfen, senden und das Rückleseergebnis kontrollieren.
 4. Unter „Wartung → Lokale Daten → Oberfläche schließen“ auswählen, ob der Dienst weiterlaufen oder beendet werden soll. „Daten zurücksetzen“ löscht nach Bestätigung nur den Messverlauf oder alle lokalen Daten. Messwerte und Konfiguration liegen unter %LOCALAPPDATA%\TrovisWeb.
 
@@ -15,7 +15,7 @@ Für die eingerichtete Verbindung „demo“ durch „proxy“ oder „rtu_over_
 English
 
 1. Choose “Extract All” in File Explorer and open the TROVIS-Web folder.
-2. Double-click Start.cmd. The bundled Python runtime starts the service and opens http://127.0.0.1:8791/ in your default browser. Launching again opens the running instance.
+2. Double-click TROVIS MANAGER.exe with the application icon. It launches Start.cmd. The bundled Python runtime starts the service and opens http://127.0.0.1:8791/ in your default browser. Launching again opens the running instance.
 3. The first session uses the simulator. Under “Connection”, select the controller profile. Choose “Modbus TCP - Proxy” for a proxy or “Modbus RTU over TCP · Direct” for a transparent adapter. Enter the host, port and unit ID. Use “Parameters → Read controller parameters” to load the settings. Review and submit your changes, then check the readback result.
 4. Under “Maintenance → Local data → Close interface”, choose whether to keep the service running or stop it. “Reset data” can clear measurement history or all local data after confirmation. Settings and history are stored under %LOCALAPPDATA%\TrovisWeb.
 

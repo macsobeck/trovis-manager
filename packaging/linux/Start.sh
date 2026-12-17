@@ -4,7 +4,13 @@ set -e
 CDPATH= cd -- "$(dirname -- "$0")"
 script=app.py
 python=python3
+if [ "$#" -eq 0 ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    set -- --desktop
+fi
 case "${1:-}" in
+    --browser)
+        shift
+        ;;
     --desktop|--install-icon)
         script=desktop.py
         # The desktop's PyGObject bindings are installed for the system Python.

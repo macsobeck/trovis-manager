@@ -66,6 +66,12 @@ def windows_text(filename, encoding):
 def collect(files):
     entries = {"app/" + name: (SOURCE / name).read_bytes() for name in APP}
     entries["Start.cmd"] = windows_text("Start.cmd", "ascii")
+    launcher = (HERE / "Launcher.exe").read_bytes()
+    offset = struct.unpack_from("<I", launcher, 0x3c)[0]
+    require(launcher[:2] == b"MZ" and launcher[offset:offset+4] == b"PE\0\0" and
+            struct.unpack_from("<H", launcher, offset + 4)[0] == 0x8664 and
+            b".rsrc\0" in launcher, "Invalid icon launcher")
+    entries["TROVIS MANAGER.exe"] = launcher
     entries["README.txt"] = windows_text("README.txt", "utf-8-sig")
     for name in [SBOM, NOTICES]:
         entries["licenses/" + name] = files[name]
@@ -113,7 +119,7 @@ def build(entries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path("windows-build-cache"))
-    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.0.3-Windows-x64.zip"))
+    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.0.4-Windows-x64.zip"))
     parser.add_argument("--offline", action="store_true", help="Use verified local inputs only")
     args = parser.parse_args()
     data = build(collect(get_inputs(args.cache, args.offline)))
