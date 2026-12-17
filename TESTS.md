@@ -162,7 +162,7 @@ node browser_smoke.cjs chromium
 node browser_smoke.cjs webkit
 ```
 
-`BROWSER_EXE` kann für einen Chromium-Produkttest auf dessen Programmdatei zeigen, `PYTHON` auf das gewünschte Python. Für den rein lesenden Zweifachtest über den eigenen Proxy siehe [Startanleitung](README.md).
+`BROWSER_EXE` kann für einen Chromium-Produkttest auf dessen Programmdatei zeigen, `PYTHON` auf das gewünschte Python. Für den rein lesenden Zweifachtest über den eigenen Proxy siehe [Startanleitung](README.de.md).
 
 ## English summary
 

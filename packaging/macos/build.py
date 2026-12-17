@@ -77,9 +77,10 @@ def build(package, output, directory):
     for name in ("app.py", "service.py", "modbus.py", "simulator.py", "controllers.py",
                  "profile.json", "profile_214.json", "PROFILE.md", "registers.py", "configuration.py",
                  "config_catalog.json", "config_catalog_214.json", "schedule_rules.py", "native_config.py",
-                 "COVERAGE.md", "README.md"):
+                 "COVERAGE.md", "README.md", "README.de.md", "TESTS.md", "LICENSE"):
         shutil.copy2(ROOT / name, app / name)
     shutil.copytree(ROOT / "static", app / "static")
+    shutil.copytree(ROOT / "docs" / "images", app / "docs" / "images")
     iconset = directory / "Trovis.iconset"
     iconset.mkdir()
     for edge in (16, 32, 128, 256, 512):

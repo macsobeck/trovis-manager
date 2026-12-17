@@ -1,0 +1,199 @@
+# TROVIS MANAGER für SAMSON-Heizungsregler · v1.0.5
+
+[English](README.md) | Deutsch
+
+TROVIS MANAGER ist eine lokale, plattformübergreifende Anwendung zur Überwachung und Konfiguration von **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
+
+> **Neu in 1.0.5**
+>
+> - Vier frei wählbare Gerätewerte oberhalb des Diagramms, deren Auswahl und Reihenfolge in Konfigurationssicherungen gespeichert werden.
+> - Feinere Diagrammlinien mit sichtbaren durchgezogenen, gestrichelten, gepunkteten und Strich-Punkt-Mustern, auch bei dicht liegenden Messwerten.
+> - **Liste leeren** bleibt bei eingeklappten Geräteaufträgen zugänglich.
+>
+> Einzelheiten stehen im [Testprotokoll zum Release](TESTS.md#release-v105--17-dezember-2026).
+
+## Hauptvorteile
+
+- Lokale grafische Oberfläche und Browserzugriff auf macOS, Windows und Linux.
+- Reglerzugriff über Modbus TCP mit einem TROVIS Modbus Proxy, direktes RTU-over-TCP über einen transparenten TCP-zu-RS485-Adapter oder einen internen Simulator.
+- Konfigurierbare Übersicht mit aktuellen Messwerten, Registerreferenzen, Temperatur- und Messwertverläufen sowie individuellen Kurvenfarben und Linienmustern.
+- Auslesen und Bearbeiten unterstützter Reglerparameter, Wochenprogramme, Feiertage und Ferien, Betriebsarten und Einstellungen der thermischen Desinfektion.
+- Konfigurationssicherungen im JSON-Format, Vorschau der Wiederherstellung mit Rückleseprüfung und Archivierung von TROVIS-VIEW-Konfigurationsdateien.
+- Gespeicherte Verbindungsprofile, lokale SQLite-Messhistorie, Messstände zum Vergleich und Diagnose der Geräteaufträge.
+- Geprüftes wiederholtes Auslesen, kontrollierte Wiederverbindung nach Transportfehlern und geordnete Gerätezugriffe.
+
+## Warum TROVIS MANAGER?
+
+Ausgangspunkt war der Wunsch, einen SAMSON-TROVIS-Heizungsregler unter macOS zu verwalten und die Zuverlässigkeit wiederholter Modbus-Abfragen zu verbessern. Im ursprünglichen Aufbau mit TROVIS-VIEW unter Windows gelang das erste Auslesen, bei späteren Abfragen konnte es bis zum Neustart der Anwendung zu Fehlern kommen.
+
+TROVIS MANAGER bietet eine kompakte, zweisprachige Oberfläche mit eigenem lokalem Modbus-Dienst. Die Verbindung kann über den [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) oder direkt über einen transparenten RTU-over-TCP-Adapter erfolgen. Konfiguration, Überwachung und Wartung sind über dieselbe Oberfläche zugänglich.
+
+### Anlagenübersicht
+
+![TROVIS MANAGER mit auswählbaren Gerätewerten und Temperaturverläufen](docs/images/overview-de.png)
+
+*Übersicht mit Kurvenstilen, Registerreferenzen, Gerätewerten und aufklappbaren Geräteaufträgen. Der Screenshot verwendet den internen Simulator.*
+
+### Reglerverbindung
+
+![TROVIS MANAGER Verbindungsprofil für Modbus TCP](docs/images/connection-de.png)
+
+*Verbindungsprofil mit einem Beispiel-Proxy-Host. Einstellbar sind Reglermodell, Verbindungsart, Port, Geräteadresse, Zeitlimit und Abfrageintervall.*
+
+## Schnellstart mit macOS, Windows und Linux
+
+Die drei Anwendungspakete liegen im Verzeichnis `dist/` des Repositorys.
+
+1. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
+2. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und **TROVIS MANAGER.exe** mit dem App-Icon doppelklicken. Der Starter ruft `Start.cmd` auf.
+3. **Linux** · Das Archiv entpacken und **TROVIS MANAGER** (`local.trovis.manager.desktop`) oder die ausführbare `Start.sh` per Doppelklick starten. Der erste Start registriert das App-Icon. Für den Start im Standardbrowser `./Start.sh --browser` verwenden.
+4. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
+
+Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fenster → Im Browser öffnen** kann das macOS-Paket auch den Standardbrowser öffnen. Jede Variante ist im lokalen Browser unter [127.0.0.1:8791](http://127.0.0.1:8791/) erreichbar. Der erste Start verwendet den Simulator mit einem gekennzeichneten synthetischen 48-Stunden-Verlauf. Beim nächsten Start lädt die Anwendung das zuletzt gespeicherte Profil. Die Sprache der Oberfläche lässt sich rechts oben auswählen.
+
+## Installationsanleitungen
+
+### Linux-Desktopstart
+
+Der Desktopstart verwendet Python 3.9 oder neuer mit SQLite, PyGObject, GTK 3 und WebKitGTK 4.1. Auf Debian und Ubuntu stehen die Desktop-Abhängigkeiten als Systempakete zur Verfügung.
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+```
+
+Der erste grafische Start registriert den Starter mit Logo im entpackten Ordner, im Anwendungsmenü und auf einem vorhandenen Schreibtisch. Einige Dateimanager verlangen beim ersten Doppelklick **Start erlauben**. `./Start.sh --install-icon` registriert die Verknüpfungen auch separat, beispielsweise nach dem Verschieben des Ordners. `./Start.sh --desktop` öffnet das App-Fenster direkt. Beim Schließen beendet das Fenster seinen lokalen Dienst nach dem laufenden Geräteauftrag. Der Start im Terminal über `./Start.sh --no-browser` stellt nur den Dienst bereit.
+
+Das Linux-Paket lässt sich mit `python3 packaging/linux/build.py --output TROVIS-Web-Linux.tar.gz` aus dem Quellcode bauen. Der Starter verwendet einen Desktop-Eintrag nach dem [Freedesktop-Standard](https://specifications.freedesktop.org/desktop-entry/latest-single/).
+
+### Mit dem Regler verbinden
+
+Unter **Verbindung** das passende **Reglerprofil** wählen. **Modbus TCP - Proxy** verwendet Host und Modbus-Clientport des TROVIS-Proxys. **Modbus RTU over TCP · Direkt** verwendet Host und TCP-Port eines transparenten TCP-zu-RS485-Adapters. Adapter und Regler müssen dieselben seriellen Einstellungen verwenden. Bei beiden Modi die Geräteadresse des Reglers und das konfigurierte Zeitlimit eintragen. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Auslesen starten** werden die Identitätswörter, die 13 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
+
+Der Direktmodus überträgt RTU-Rahmen mit CRC. Nach einem Verbindungsfehler öffnet ein erneuter Leseversuch die TCP-Verbindung bei Bedarf neu. Schreibvorgänge verwenden weiterhin die Prüfung des bisherigen Werts und das Rücklesen. Messverlauf und gespeicherte Geräteauswahl sind pro Verbindung einschließlich des Transportmodus hinterlegt. Siehe die [Modbus Serial Line Specification](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13).
+
+## Sicherheitsmodell
+
+- Regleridentität und Reglerprofil werden vor Konfigurationsaufträgen geprüft. Änderungen sind nur für unterstützte Parameter mit passender Schreibfreigabe möglich.
+- Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
+- Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät.
+- Konfigurationsvorschauen werden gegen den aktuellen Reglerstand geprüft. Vor der Wiederherstellung speichert der Dienst eine Sicherung. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
+- Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage. Der Webdienst lauscht ausschließlich auf IPv4-Loopback.
+
+Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFILE.md) und im [Konfigurationsumfang](COVERAGE.md). Zwei aufeinanderfolgende vollständige Lesevorgänge am physischen Regler wurden erfolgreich geprüft. Der Hardwaretest für die Schreibfreigabe der Anlage steht aus.
+
+## Häufig gestellte Fragen
+
+### Welche Heizungsregler werden unterstützt?
+
+TROVIS 5573-1 mit Firmware 3.11 und TROVIS 5573 mit Firmware 2.14, jeweils mit Anlagenkennziffer 2.1. Der interne Simulator unterstützt beide Profile.
+
+### Wie passe ich die Übersicht und die Diagramme an?
+
+Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten.
+
+Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
+
+Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert.
+
+### Wie lese und bearbeite ich Reglerparameter?
+
+**Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. Bei jedem gelesenen Wert stehen Datum und Uhrzeit der letzten Abfrage neben der Registernummer. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+
+Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15-Minuten-Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
+
+In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Trinkwasserkreis** sind Wochentag, Start, Ende, Temperatur und Haltezeit der thermischen Desinfektion einstellbar. Der Funktionsblock **CO4 F14** schaltet die Desinfektion ein oder aus.
+
+### Wie bearbeite ich Feiertage und Ferien?
+
+Öffne **Parameter → Anlagenübergreifend → Feiertage** oder **Ferien** und wähle **Bearbeiten**. Der Dialog liest den Kalender direkt vom Regler. Bis zu 20 Feiertage und zehn Ferienzeiträume können eingetragen, geändert oder gelöscht und mit einem Kommentar wie „Weihnachten“ oder „Winterurlaub“ versehen werden. Der Regler speichert wiederkehrende Daten aus Tag und Monat.
+
+**Vorschau** zeigt die bisherigen und die geplanten Einträge mit Datum, Kommentar und den gewählten Regelkreisen. Über **Zurück** kannst du weiter bearbeiten. **Am Regler speichern** bestätigt die angezeigte Änderung. Der Dialog zeigt anschließend das Rückleseergebnis. Kommentare bleiben je Datum oder Zeitraum in der lokalen App gespeichert. Bei einer reinen Kommentaränderung heißt die Bestätigung **Kommentare speichern**.
+
+### Wie ändere ich die Stationsadresse oder starte den Regler neu?
+
+Unter **Wartung → Regler → Stationsadresse ändern** liest die App zunächst den aktuellen Regler. Die Adresse am physischen Regler wird über **PA6 → P01** eingestellt. Bei einem Proxy mit fester Regleradresse wird auch dort die neue Adresse eingetragen. **Adresse prüfen und übernehmen** kontrolliert Gerätekennung und Stationsadresse. Danach übernimmt die App die neue Adresse in das Verbindungsprofil. Der Simulator stellt die neue Adresse beim Prüfen selbst ein.
+
+**Regler neu starten** sendet nach Bestätigung einen Neustartauftrag. Der Dienst prüft anschließend, ob der identifizierte Regler wieder erreichbar ist. Eine fehlende Schreibbestätigung erscheint im Geräteauftrag.
+
+### Wie sichere ich Konfigurationen und stelle sie wieder her?
+
+1. **Konfiguration → Auslesen und Sicherung erstellen** liest den Modbus-Katalog des gewählten Profils frisch vom Regler und sichert die Geräteauswahl, die vier Kopfzeilenwerte mit ihrer Reihenfolge, Kurvenfarben und Linienmuster. Nach Abschluss **JSON herunterladen** wählen und die `.trovis-config.json` ablegen.
+2. Unter **Konfiguration wiederherstellen** die JSON-Datei auswählen und mit dem aktuellen Stand vergleichen. Die Vorschau zeigt auch, ob die Einstellungen der Übersicht aus der Datei übernommen werden. Nach Bestätigung speichert die App den aktuellen Stand, schreibt freigegebene Reglerwerte und liest sie zur Kontrolle zurück. Weicht allein die Übersicht ab, kannst du sie mit **Übersicht wiederherstellen** übernehmen. Ältere kompatible JSON-Dateien können weiterhin für die Reglerwerte verwendet werden.
+3. Unter **TROVIS-VIEW Konfigurationsdateien** kannst du `.tro_55xx` archivieren und unverändert herunterladen. Die App kann die zugeordneten Einstellungen mit dem Regler vergleichen. Das vollständige Herstellerabbild lässt sich aus der Originaldatei mit TROVIS-VIEW wiederherstellen.
+
+Der [Konfigurationsumfang](COVERAGE.md) dokumentiert, welche Daten die App liest, direkt einspielt und als Originaldatei archiviert.
+
+### Kann ich Messstände vergleichen und Geräteaufträge einsehen?
+
+Unter **Wartung → Messvergleiche** lässt sich die letzte vollständige Abfrage als Messstand speichern. Wähle **Ausgangsstand** und **Vergleichsstand**, um die Einzelwerte gegenüberzustellen. Gespeicherte Messstände kannst du einzeln löschen.
+
+Unter **Übersicht → Geräteaufträge** stehen die letzten zehn Aufträge in einer aufklappbaren Box mit scrollbarer Liste. **Liste leeren** ist auch bei eingeklappter Box sichtbar und blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar.
+
+### Wo werden meine Daten gespeichert und wie kann ich sie zurücksetzen?
+
+Messhistorie, Parametersätze, Schreibaufträge und Verbindungsprofil liegen in einer lokalen SQLite-Datei. Der Regler-Datenbestand ist vom Simulator getrennt und nach Endpunkt, Unit-ID, Transport und Reglerprofil zugeordnet. Die rollende Messhistorie umfasst drei Tage, verfügbare Diagrammfenster bis zu 48 Stunden.
+
+- macOS · `~/Library/Application Support/TrovisWeb/monitor.sqlite3`
+- Windows · `%LOCALAPPDATA%\TrovisWeb\monitor.sqlite3`
+- Linux · `$XDG_DATA_HOME/trovis-web/monitor.sqlite3`, standardmäßig `~/.local/share/trovis-web/monitor.sqlite3`
+- Abweichende Pfade und Ports · `python3 app.py --data-dir <Verzeichnis> --port 8792`
+
+Unter **Wartung → Lokale Daten (Messverlauf und/oder Konfiguration) → Daten zurücksetzen** kannst du den Messverlauf löschen oder den gesamten lokalen Datenbestand einschließlich archivierter Konfigurationen, Sicherungen und Verbindungseinstellungen zurücksetzen. Beides erfordert eine Bestätigung. Beim vollständigen Reset startet der Dienst wieder im Simulator.
+
+### Wie beende ich den lokalen Dienst?
+
+Über das Linux-App-Icon gehören Fenster und Dienst zur selben Anwendung. Beim Schließen beendet die App den Dienst. Beim Schließen des macOS-Fensters oder über **Wartung → Lokale Daten (Messverlauf und/oder Konfiguration) → Oberfläche schließen** in einem Browser-Tab kannst du zwischen Weiterlaufen und Beenden wählen. Beim direkten Schließen eines normalen Browser-Tabs läuft der Dienst weiter.
+
+### Wie prüfe ich die Zuverlässigkeit wiederholter Lesevorgänge?
+
+Im laufenden Dienst die richtige Verbindung wählen. Dann im Quellcodeordner den folgenden rein lesenden Test starten. Er nutzt dieselbe Auftragswarteschlange wie die Browseroberfläche und gibt pro Lauf Auftrags-ID, Punktzahl, Dauer, Fehler und Wiederholungen als JSON aus.
+
+```sh
+python3 read_twice.py --expect-mode proxy
+```
+
+Unter Windows lautet der Aufruf `py -3 read_twice.py --expect-mode proxy`. Für den direkten Adapter `--expect-mode rtu_over_tcp` und für den Simulator `--expect-mode demo` verwenden. Erwartet werden zwei verschiedene Auftrags-IDs, jeweils `status="done"`, 13 von 13 Punkten bei Standardauswahl und neue Geräteanfragen in jedem Durchlauf. Vor dem ersten physischen Schreibtest den Ausgangswert notieren, einen vom Betreiber gewählten Sollwert testen, zurücklesen und den Ausgangswert wiederherstellen. Siehe das [Testprotokoll](TESTS.md).
+
+## Lizenz
+
+Das Projekt enthält die [GNU General Public License, Version 3](LICENSE) (GPLv3).
+
+## Entwicklungsunterstützung
+
+TROVIS MANAGER wird von macsobeck mit Unterstützung von OpenAI Codex bei Implementierung, Tests, Dokumentation und Release-Vorbereitung entwickelt.
+
+## Entwicklung
+
+Die automatisierten Anwendungs- und Transporttests werden aus dem Quellcodeordner gestartet.
+
+```sh
+python3 -B -m unittest -v
+```
+
+Der optionale Proxy-Integrationstest benötigt die Python-Umgebung des Proxys (Python 3.12 oder neuer), dessen Abhängigkeiten und den Pfad zum Proxy-Quellcode.
+
+```sh
+PYTHONPATH=/pfad/trovis-proxy/src python3 -B -m unittest -v test_proxy_integration
+```
+
+Der optionale Browsertest benötigt Node.js, `playwright-core` und einen installierten Testbrowser.
+
+```sh
+node browser_smoke.cjs chromium
+node browser_smoke.cjs firefox
+node browser_smoke.cjs webkit
+```
+
+Die Tests verwenden isolierte Simulatoren. Die macOS-Pfade der ursprünglichen Referenzmaterialien werden zur Laufzeit nicht benötigt. Details zur Testumgebung und zum Stand der Hardwareprüfung stehen im [Testprotokoll mit Reproduktionsanleitungen](TESTS.md#reproduzieren).
+
+## Repository-Struktur
+
+- `app.py`, `service.py` – lokaler HTTP-Dienst und Anwendungslogik.
+- `modbus.py`, `registers.py`, `simulator.py` – Modbus-Transporte, Registerverarbeitung und interner Simulator.
+- `configuration.py`, `controllers.py`, `config_catalog*.json`, `profile*.json` – unterstützte Reglerprofile, Konfigurationssicherung und Wiederherstellung.
+- `static/` – responsive zweisprachige Weboberfläche.
+- `packaging/` – Starter und Paket-Build-Skripte für macOS, Windows und Linux.
+- `docs/images/` – Beispielansichten der Anwendung.
+- `dist/` – versionierte Anwendungspakete.
+- `test_*.py`, `browser_smoke.cjs` – automatisierte Tests.
+- [PROFILE.md](PROFILE.md), [COVERAGE.md](COVERAGE.md), [TESTS.md](TESTS.md) – Geräteprofil, Konfigurationsumfang und Testprotokoll.

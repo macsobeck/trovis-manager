@@ -12,7 +12,10 @@ APP_FILES = (
     "app.py", "service.py", "modbus.py", "simulator.py", "controllers.py",
     "profile.json", "profile_214.json", "read_twice.py", "registers.py",
     "configuration.py", "config_catalog.json", "config_catalog_214.json",
-    "schedule_rules.py", "native_config.py", "README.md", "COVERAGE.md", "PROFILE.md", "LICENSE",
+    "schedule_rules.py", "native_config.py", "README.md", "README.de.md", "COVERAGE.md",
+    "PROFILE.md", "TESTS.md", "LICENSE",
+    "docs/images/overview-en.png", "docs/images/overview-de.png",
+    "docs/images/connection-en.png", "docs/images/connection-de.png",
     "static/app.css", "static/app.js", "static/index.html", "static/logo.png",
     "static/native-config.js",
 )
