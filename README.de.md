@@ -2,7 +2,7 @@
 
 [English](README.md) | Deutsch
 
-TROVIS MANAGER ist eine lokale Open-Source-Software (GPLv3) zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
+TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.11** und **TROVIS 5573 mit Firmware 2.14**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist auf macOS, Windows und Linux in Deutsch und Englisch verfügbar.
 
 [TROVIS MANAGER für macOS, Windows oder Linux herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
