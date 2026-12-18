@@ -10,6 +10,7 @@ TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lok
 
 > **Neu in 1.0.6**
 >
+> - Docker-Distribution für ARM64 und AMD64 mit Passwortschutz, persistentem Datenvolume und Docker Compose.
 > - Die Verbindungsprofile akzeptieren FW 3.10–3.19 beim TROVIS 5573-1 und FW 2.10–2.19 beim TROVIS 5573 mit Anlagenkennziffer 2.1.
 > - Der Verbindungsdialog zeigt die Firmware-Reihen an. Nach dem Verbindungsaufbau wird die am Regler gelesene Firmware angezeigt.
 > - Bei der Wiederherstellung muss die Firmware der Sicherung mit der Firmware des verbundenen Reglers übereinstimmen.
@@ -46,7 +47,7 @@ Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformüberg
 
 ## Schnellstart mit macOS, Windows und Linux
 
-Die drei Desktop-Anwendungspakete liegen im Verzeichnis `dist/` des Repositorys. Die Docker-Distribution wird aus dem Quellcode gebaut.
+Die drei Desktop-Anwendungspakete und das Docker-Distributionsarchiv liegen im Verzeichnis `dist/` des Repositorys. Das Docker-Archiv enthält die Build- und Compose-Dateien für Version 1.0.6.
 
 1. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
 2. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und **TROVIS MANAGER.exe** mit dem App-Icon doppelklicken. Der Starter ruft `Start.cmd` auf.

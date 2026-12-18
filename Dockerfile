@@ -1,4 +1,7 @@
 FROM python:3.12-slim
+LABEL org.opencontainers.image.title="TROVIS MANAGER" \
+      org.opencontainers.image.version="1.0.6" \
+      org.opencontainers.image.source="https://github.com/macsobeck/trovis-manager"
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN groupadd --system --gid 10001 trovis && useradd --system --uid 10001 --gid trovis trovis \
