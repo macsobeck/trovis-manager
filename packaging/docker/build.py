@@ -14,7 +14,7 @@ FILES = (
     "profile.json", "profile_214.json", "config_catalog.json", "config_catalog_214.json",
     "README.md", "README.de.md", "PROFILE.md", "COVERAGE.md", "TESTS.md", "LICENSE",
     "read_twice.py", "packaging/docker/build.py", "packaging/docker/healthcheck.py",
-    "static/app.css", "static/app.js", "static/index.html", "static/logo.png", "static/native-config.js",
+    "static/app.css", "static/app.js", "static/index.html", "static/login.html", "static/login.js", "static/logo.png", "static/native-config.js",
     "docs/images/overview-en.png", "docs/images/overview-de.png",
     "docs/images/connection-en.png", "docs/images/connection-de.png",
 )

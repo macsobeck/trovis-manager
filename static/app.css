@@ -1557,3 +1557,57 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 }
+
+.login-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 51px;
+  gap: 16px;
+}
+
+.login-bar .brand img {
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.login-main {
+  min-height: calc(100dvh - 52px);
+  display: grid;
+  place-items: center;
+  padding-block: 36px;
+}
+
+.login-panel {
+  width: min(100%, 400px);
+  padding: clamp(24px, 5vw, 36px);
+}
+
+.login-heading {
+  margin-bottom: 24px;
+}
+
+.login-heading p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.login-panel form {
+  display: grid;
+  gap: 10px;
+}
+
+.login-panel label {
+  font-weight: 650;
+}
+
+.login-panel input {
+  width: 100%;
+  min-height: 38px;
+  margin-bottom: 8px;
+}
+
+.login-panel button {
+  min-height: 38px;
+  margin-top: 6px;
+}

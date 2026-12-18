@@ -7,10 +7,13 @@ import hmac
 import http.client
 import json
 import os
+import secrets
 import signal
 import sys
 import threading
+import time
 import webbrowser
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -30,15 +33,72 @@ STATIC_FILES = {
 }
 
 
+LOGIN_FILES = {
+    "/login": ("login.html", "text/html; charset=utf-8"),
+    "/static/login.js": ("login.js", "text/javascript; charset=utf-8"),
+}
+LOGIN_PUBLIC_PATHS = set(LOGIN_FILES) | {"/static/app.css", "/static/logo.png"}
+SESSION_COOKIE = "trovis_session"
+SESSION_LIFETIME = 12 * 60 * 60
+SESSION_IDLE_TIMEOUT = 30 * 60
+MAX_SESSIONS = 128
+
+
+class Sessions:
+    """In-memory sessions belonging to the configured server account."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.entries = {}
+
+    @staticmethod
+    def expired(entry, now):
+        created, last_seen = entry
+        return now - created >= SESSION_LIFETIME or now - last_seen >= SESSION_IDLE_TIMEOUT
+
+    def create(self, previous=None):
+        now = time.monotonic()
+        with self.lock:
+            self.entries = {
+                token: entry for token, entry in self.entries.items()
+                if token != previous and not self.expired(entry, now)
+            }
+            if len(self.entries) >= MAX_SESSIONS:
+                self.entries.pop(next(iter(self.entries)))
+            token = secrets.token_urlsafe(32)
+            self.entries[token] = (now, now)
+            return token
+
+    def valid(self, token):
+        if token is None:
+            return False
+        now = time.monotonic()
+        with self.lock:
+            entry = self.entries.get(token)
+            if entry is None:
+                return False
+            if self.expired(entry, now):
+                del self.entries[token]
+                return False
+            self.entries[token] = (entry[0], now)
+            return True
+
+    def revoke(self, token):
+        with self.lock:
+            self.entries.pop(token, None)
+
+
 class HttpServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"
 
     def __init__(self, address, handler, *, server_config=None):
         self.server_config = server_config
+        self.sessions = Sessions()
+        files = {**STATIC_FILES, **LOGIN_FILES} if server_config else STATIC_FILES
         self.assets = {
             url: ((BASE / "static" / filename).read_bytes(), mime)
-            for url, (filename, mime) in STATIC_FILES.items()
+            for url, (filename, mime) in files.items()
         }
         super().__init__(address, handler)
 
@@ -77,6 +137,25 @@ class Handler(BaseHTTPRequestHandler):
             extra_headers,
         )
 
+    def session_token(self):
+        cookies = SimpleCookie()
+        try:
+            cookies.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            return None
+        value = cookies.get(SESSION_COOKIE)
+        return value.value if value is not None else None
+
+    def session_cookie(self, token, lifetime=SESSION_LIFETIME):
+        cookie = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={lifetime}"
+        if self.server.server_config["origin"].startswith("https://"):
+            cookie += "; Secure"
+        return cookie
+
+    def asset(self, path):
+        body, mime = self.server.assets[path]
+        return self.send_body(200, body, mime)
+
     def dispatch(self, post):
         port = self.server.server_port
         host = self.headers.get("Host", "").lower()
@@ -91,10 +170,21 @@ class Handler(BaseHTTPRequestHandler):
         else:
             if host != config["host"] or (origin and origin != config["origin"]):
                 return self.reply(403, {"error": "SERVER_ORIGIN_REQUIRED"})
-            if not valid_credentials(self.headers.get("Authorization", ""), config["credentials"]):
-                return self.reply(401, {"error": "AUTHENTICATION_REQUIRED"}, {
-                    "WWW-Authenticate": 'Basic realm="TROVIS MANAGER", charset="UTF-8"',
-                })
+            path = urlsplit(self.path)
+            token = self.session_token()
+            session = self.server.sessions.valid(token)
+            basic = valid_credentials(self.headers.get("Authorization", ""), config["credentials"])
+            login_action = post and path.path in ("/api/login", "/api/logout")
+            if not post and path.path in LOGIN_PUBLIC_PATHS:
+                if path.path == "/login" and session:
+                    return self.reply(303, {"ok": True}, {"Location": "/"})
+                return self.asset(path.path)
+            if not post and path.path == "/" and not session:
+                return self.reply(303, {"error": "AUTHENTICATION_REQUIRED"}, {"Location": "/login"})
+            if not login_action and not session and not basic:
+                return self.reply(401, {"error": "AUTHENTICATION_REQUIRED"})
+            if post and (login_action or session) and origin != config["origin"]:
+                return self.reply(403, {"error": "SERVER_ORIGIN_REQUIRED"})
         path = urlsplit(self.path)
         app = self.server.application
         if path.path == native_config.PREFIX or path.path.startswith(
@@ -111,6 +201,16 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("JSON_OBJECT_REQUIRED")
+            if config is not None and path.path == "/api/login":
+                user, password = payload.get("username"), payload.get("password")
+                if (not isinstance(user, str) or not isinstance(password, str) or ":" in user
+                        or not hmac.compare_digest((user + ":" + password).encode("utf-8"), config["credentials"])):
+                    return self.reply(401, {"error": "INVALID_LOGIN"})
+                token = self.server.sessions.create(token)
+                return self.reply(200, {"ok": True}, {"Set-Cookie": self.session_cookie(token)})
+            if config is not None and path.path == "/api/logout":
+                self.server.sessions.revoke(token)
+                return self.reply(200, {"ok": True}, {"Set-Cookie": self.session_cookie("", 0)})
             if path.path in ("/api/read", "/api/write"):
                 return self.reply(202, app.submit(path.path.rsplit("/", 1)[1], payload))
             if path.path == "/api/parameters/read":
@@ -198,8 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.path.startswith("/api/snapshots/"):
                 return self.reply(200, app.get_snapshot(path.path.split("/")[-1]))
             if path.path in self.server.assets:
-                body, mime = self.server.assets[path.path]
-                return self.send_body(200, body, mime)
+                return self.asset(path.path)
         self.reply(404, {"error": "NOT_FOUND"})
 
     def handle_api(self, post):

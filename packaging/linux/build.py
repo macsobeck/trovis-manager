@@ -16,7 +16,7 @@ APP_FILES = (
     "PROFILE.md", "TESTS.md", "LICENSE",
     "docs/images/overview-en.png", "docs/images/overview-de.png",
     "docs/images/connection-en.png", "docs/images/connection-de.png",
-    "static/app.css", "static/app.js", "static/index.html", "static/logo.png",
+    "static/app.css", "static/app.js", "static/index.html", "static/login.html", "static/login.js", "static/logo.png",
     "static/native-config.js",
 )
 

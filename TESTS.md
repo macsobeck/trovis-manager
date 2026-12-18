@@ -2,9 +2,10 @@
 
 ## Release v1.0.7 · 18. Dezember 2026
 
-- Alle 62 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Alle 63 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden. Die neue Formularanmeldung wurde einschließlich Sitzungsablauf, Zugriffsschutz und Abmeldung geprüft.
 - Der vollständige Chrome-Browsertest des Desktop-Modus prüfte die Version 1.0.7, Auslesen, Schreiben mit Rückleseprüfung, Sicherung und Wiederherstellung sowie die zweisprachige Oberfläche.
 - Das Docker-Image `macsobeck/trovis-manager:1.0.7` wurde für ARM64 und AMD64 gebaut. Auf beiden Architekturen wurden Benutzername/Passwort-Authentifizierung, Host- und Origin-Prüfung, 13 Messwerte im Simulator, Konfigurationssicherung, persistente Daten nach Neustart und Healthcheck mit Docker Compose geprüft.
+- Die zweisprachige Anmeldeseite im GUI-Design wurde unter Chrome auf ARM64 und AMD64 geprüft. Falsche Zugangsdaten, Sprachauswahl, Anmeldung, Neuladen und Abmeldung verhielten sich wie erwartet. Das Layout wurde auch bei mobiler Bildschirmbreite geprüft.
 - Der Zugriff am realen NAS und die Registerkompatibilität weiterer Firmwareversionen am physischen Regler stehen noch zur Prüfung aus.
 
 ## Docker-Distribution v1.0.6 · 18. Dezember 2026

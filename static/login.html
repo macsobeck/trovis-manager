@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TROVIS MANAGER · Anmeldung</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <script defer src="/static/login.js"></script>
+</head>
+<body class="login-page">
+  <header class="site-header">
+    <div class="frame login-bar">
+      <span class="brand"><img src="/static/logo.png" width="30" height="30" alt="">TROVIS MANAGER</span>
+      <label class="sr" for="loginLanguage" data-login="language">Sprache</label>
+      <select id="loginLanguage"><option value="de">Deutsch</option><option value="en">English</option></select>
+    </div>
+  </header>
+  <main class="frame login-main">
+    <section class="panel login-panel" aria-labelledby="loginTitle">
+      <div class="login-heading">
+        <h1 id="loginTitle" data-login="title">Anmelden</h1>
+        <p data-login="intro">Melde dich bei TROVIS MANAGER an.</p>
+      </div>
+      <form id="loginForm" action="/api/login" method="post">
+        <label for="username" data-login="username">Benutzername</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password" data-login="password">Passwort</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="loginError" class="notice error" role="alert" hidden></p>
+        <button id="loginSubmit" class="primary" type="submit" data-login="submit">Anmelden</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

@@ -298,6 +298,7 @@ Object.assign(dictionaries, {
 });
 Object.assign(dictionaries, {
   quit: ['Oberfläche schließen', 'Close interface'],
+  logout: ['Abmelden', 'Sign out'],
   cancel: ['Abbrechen', 'Cancel'],
   closeTitle: ['Oberfläche schließen?', 'Close the interface?'],
   closeIntro: ['Soll der lokale Dienst im Hintergrund weiter messen?', 'Should the local service keep collecting readings in the background?'],
@@ -512,6 +513,10 @@ async function api(path, body) {
     options.body = JSON.stringify(body);
   }
   const res = await fetch(path, options);
+  if (res.status === 401) {
+    location.replace('/login');
+    throw Error('AUTHENTICATION_REQUIRED');
+  }
   let result;
   try {
     result = await res.json();
@@ -671,6 +676,7 @@ function renderState() {
   document.title = `TROVIS MANAGER · ${model}`;
   for (const line of all('[data-t="profileLine"]')) line.textContent = `FW ${firmwareLabel} · ${t('systemLabel')} ${system}`;
   byId('resetData').disabled = false;
+  byId('logout').hidden = !state.serverMode;
   renderStatus();
   renderDeviceValues();
   if (page === 'parameters') renderParams();
@@ -2861,6 +2867,12 @@ function closeInterface(stopped) {
   byId('closedView').hidden = false;
 }
 
+byId('logout').onclick = async () => {
+  try {
+    await api('/api/logout', {});
+    location.replace('/login');
+  } catch (error) { notice(error.message, true); }
+};
 byId('quit').onclick = () => {
   if (state?.serverMode) {
     closeInterface(false);

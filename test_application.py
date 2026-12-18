@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from app import Handler, HttpServer, server_configuration
+from app import Handler, HttpServer, SESSION_IDLE_TIMEOUT, SESSION_LIFETIME, Sessions, server_configuration
 from controllers import CONTROLLER_ID, RESTART_COMMAND, SPECIAL_FUNCTIONS
 from modbus import RTU_OVER_TCP, ModbusConnectionError
 from service import DEFAULT, Service
@@ -896,27 +896,91 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.api("/api/snapshots/" + key)[1]["name"], "Demo")
 
     def test_authenticated_server_mode(self):
-        self.server.server_config = server_configuration({
+        config = server_configuration({
             "TROVIS_USER": "admin", "TROVIS_PASSWORD": "sicher:pässwort",
             "TROVIS_PUBLIC_URL": "https://trovis.example.test/",
         })
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.server = HttpServer(("127.0.0.1", 0), Handler, server_config=config)
+        self.server.application = self.app
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
         host = {"Host": "trovis.example.test"}
-        credentials = base64.b64encode("admin:sicher:pässwort".encode()).decode()
-        authorized = {**host, "Authorization": "Basic " + credentials}
-        for path in ("/", "/static/app.js", "/api/health", "/api/state", "/api/native-config"):
+        origin = {**host, "Origin": "https://trovis.example.test"}
+        login = {"username": "admin", "password": "sicher:pässwort"}
+
+        def request(path, payload=None, headers=None):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+            try:
+                connection.request(
+                    "GET" if payload is None else "POST", path,
+                    None if payload is None else json.dumps(payload),
+                    {"Content-Type": "application/json", **(headers or host)},
+                )
+                response = connection.getresponse()
+                return response.status, dict(response.getheaders()), response.read()
+            finally:
+                connection.close()
+
+        status, headers, _ = request("/")
+        self.assertEqual(status, 303)
+        self.assertEqual(headers["Location"], "/login")
+        self.assertNotIn("WWW-Authenticate", headers)
+        for path in ("/login", "/static/login.js", "/static/app.css", "/static/logo.png"):
             with self.subTest(path=path):
-                self.assertEqual(self.api(path, extra_headers=host)[0], 401)
+                self.assertEqual(request(path)[0], 200)
+        for path in ("/static/app.js", "/api/health", "/api/state", "/api/native-config"):
+            self.assertEqual(self.api(path, extra_headers=host)[0], 401)
         self.assertEqual(self.api("/api/write", {}, host)[0], 401)
-        self.assertEqual(self.api("/api/state", extra_headers={**host, "Authorization": "Basic invalid!"})[0], 401)
-        self.assertEqual(self.api("/api/state", extra_headers={**authorized, "Host": "other.test"})[0], 403)
-        self.assertEqual(self.api("/api/read", {}, {**authorized, "Origin": "https://other.test"})[0], 403)
-        self.assertTrue(self.api("/api/state", extra_headers=authorized)[1]["serverMode"])
-        status, job = self.api("/api/read", {}, {**authorized, "Origin": "https://trovis.example.test"})
+        self.assertEqual(self.api("/api/login", login, host)[0], 403)
+        self.assertEqual(self.api("/api/login", login, {**origin, "Origin": "https://other.test"})[0], 403)
+        status, headers, _ = request("/api/login", {**login, "password": "wrong"}, origin)
+        self.assertEqual(status, 401)
+        self.assertNotIn("Set-Cookie", headers)
+        status, headers, _ = request("/api/login", login, origin)
+        self.assertEqual(status, 200)
+        cookie = headers["Set-Cookie"]
+        for flag in ("HttpOnly", "Secure", "SameSite=Strict", "Path=/"):
+            self.assertIn(flag, cookie)
+        session = {**host, "Cookie": cookie.split(";", 1)[0]}
+        self.assertEqual(request("/", headers=session)[0], 200)
+        self.assertEqual(request("/login", headers=session)[0], 303)
+        self.assertEqual(self.api("/api/state", extra_headers={**session, "Host": "other.test"})[0], 403)
+        self.assertEqual(self.api("/api/read", {}, session)[0], 403)
+        self.assertEqual(self.api("/api/read", {}, {**session, "Origin": "https://other.test"})[0], 403)
+        self.assertTrue(self.api("/api/state", extra_headers=session)[1]["serverMode"])
+        status, job = self.api("/api/read", {}, {**session, **origin})
         self.assertEqual(status, 202)
         self.app.q.join()
-        self.assertEqual(self.api("/api/jobs/" + job["id"], extra_headers=authorized)[1]["status"], "done")
-        self.assertEqual(self.api("/api/quit", {}, authorized)[0], 403)
+        self.assertEqual(self.api("/api/jobs/" + job["id"], extra_headers=session)[1]["status"], "done")
+        self.assertEqual(self.api("/api/quit", {}, {**session, **origin})[0], 403)
         self.assertFalse(self.app.stop.is_set())
+        status, headers, _ = request("/api/logout", {}, {**session, **origin})
+        self.assertEqual(status, 200)
+        self.assertIn("Max-Age=0", headers["Set-Cookie"])
+        self.assertEqual(self.api("/api/state", extra_headers=session)[0], 401)
+        credentials = base64.b64encode("admin:sicher:pässwort".encode()).decode()
+        self.assertEqual(self.api("/api/health", extra_headers={**host, "Authorization": "Basic " + credentials})[0], 200)
+
+    def test_server_sessions_expire_and_rotate(self):
+        store = Sessions()
+        with patch("app.time.monotonic", return_value=100):
+            token = store.create()
+            self.assertTrue(store.valid(token))
+            replacement = store.create(token)
+            self.assertNotEqual(token, replacement)
+            self.assertFalse(store.valid(token))
+        with patch("app.time.monotonic", return_value=100 + SESSION_IDLE_TIMEOUT):
+            self.assertFalse(store.valid(replacement))
+        with patch("app.time.monotonic", return_value=100):
+            token = store.create()
+        for offset in range(SESSION_IDLE_TIMEOUT - 1, SESSION_LIFETIME, SESSION_IDLE_TIMEOUT - 1):
+            with patch("app.time.monotonic", return_value=100 + offset):
+                self.assertTrue(store.valid(token))
+        with patch("app.time.monotonic", return_value=100 + SESSION_LIFETIME):
+            self.assertFalse(store.valid(token))
 
     def test_server_configuration_requires_credentials(self):
         from pathlib import Path

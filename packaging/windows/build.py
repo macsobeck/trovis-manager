@@ -26,7 +26,7 @@ INPUTS = {
 }
 APP = (
     "app.py", "modbus.py", "profile.json", "PROFILE.md", "read_twice.py",
-    "service.py", "simulator.py", "static/app.css", "static/app.js", "static/index.html",
+    "service.py", "simulator.py", "static/app.css", "static/app.js", "static/index.html", "static/login.html", "static/login.js",
     "registers.py", "configuration.py", "config_catalog.json", "schedule_rules.py",
     "controllers.py", "profile_214.json", "config_catalog_214.json", "native_config.py",
     "static/native-config.js", "static/logo.png", "COVERAGE.md", "README.md", "README.de.md",
