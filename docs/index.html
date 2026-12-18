@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-site-verification" content="f1wmptzXTuBlXYtSg7bzVvOZ9Prlm4-f-XIuYalwwj4" />
+  <title>TROVIS MANAGER – SAMSON TROVIS 5573 Modbus Software</title>
+  <meta name="description" content="TROVIS MANAGER ist eine freie, plattformübergreifende Alternative zu TROVIS-VIEW für SAMSON TROVIS 5573 und 5573-1. Regler über Modbus auslesen, überwachen und konfigurieren.">
+  <link rel="canonical" href="https://macsobeck.github.io/trovis-manager/">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172a23;
+      background: #f4f4ef;
+      line-height: 1.65;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header, main, footer { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 0; border-bottom: 1px solid #d5dad3; }
+    .brand { display: inline-flex; gap: 9px; align-items: center; font-weight: 750; letter-spacing: .04em; }
+    .brand::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #387c5b; }
+    nav { display: flex; flex-wrap: wrap; gap: 24px; font-size: .92rem; }
+    a { color: #245c42; text-underline-offset: .2em; }
+    a:hover { color: #163f2d; }
+    a:focus-visible { outline: 2px solid #387c5b; outline-offset: 4px; }
+    .hero { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); align-items: center; gap: 48px; padding-block: 70px 58px; }
+    h1 { font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 1.06; letter-spacing: -.055em; margin: 0 0 20px; }
+    h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.2; margin: 0 0 18px; letter-spacing: -.025em; }
+    p { margin: 0 0 18px; }
+    .lead { font-size: 1.13rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+    .button { display: inline-block; padding: 12px 18px; border: 1px solid #295c43; border-radius: 6px; font-weight: 650; text-decoration: none; }
+    .primary { color: #fff; background: #214f39; }
+    .primary:hover { color: white; background: #163f2d; }
+    .secondary { background: #fafbf7; }
+    figure { margin: 0; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid #c9d1c6; border-radius: 8px; box-shadow: 0 14px 36px #172a2317; }
+    figcaption { color: #56645c; font-size: .85rem; margin-top: 12px; }
+    .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; padding: 36px 0; border-top: 1px solid #d5dad3; }
+    ul { padding-left: 1.2em; margin: 0; }
+    li { margin-bottom: 8px; }
+    .english { padding: 36px 0; border-top: 1px solid #d5dad3; max-width: 760px; }
+    footer { border-top: 1px solid #d5dad3; padding-block: 24px 40px; font-size: .9rem; color: #56645c; }
+    @media (max-width: 800px) {
+      header { align-items: flex-start; }
+      nav { gap: 12px; justify-content: flex-end; }
+      .hero, .details { grid-template-columns: 1fr; gap: 28px; }
+      .hero { padding-block: 45px 36px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">TROVIS MANAGER</span>
+    <nav aria-label="Projekt">
+      <a href="https://github.com/macsobeck/trovis-manager">GitHub</a>
+      <a href="#english" lang="en">English</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>TROVIS MANAGER</h1>
+        <p class="lead">Modbus-Software zur Überwachung und Konfiguration von SAMSON-Heizungs- und Fernheizungsreglern der Reihe TROVIS 5573.</p>
+        <p>Die freie Alternative zu TROVIS-VIEW für macOS, Windows und Linux bietet Live-Messwerte, Temperaturverläufe, Reglerparametrierung und Konfigurationssicherungen.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/macsobeck/trovis-manager/tree/main/dist">Anwendung herunterladen</a>
+          <a class="button secondary" href="https://github.com/macsobeck/trovis-manager/blob/main/README.de.md">Anleitung</a>
+        </div>
+      </div>
+      <figure>
+        <img src="images/overview-de.png" alt="TROVIS MANAGER mit SAMSON-TROVIS-Reglerwerten, Temperaturverläufen und Geräteaufträgen">
+        <figcaption>Anlagenübersicht im internen Simulator.</figcaption>
+      </figure>
+    </section>
+    <section class="details" aria-label="Funktionen und Kompatibilität">
+      <div>
+        <h2>Funktionen</h2>
+        <ul>
+          <li>Reglerzugriff über Modbus TCP via Proxy oder direkt über RTU-over-TCP.</li>
+          <li>Konfigurierbare Gerätewerte mit Messhistorie und Diagrammen.</li>
+          <li>Unterstützte Reglerparameter, Zeitprogramme und Betriebsarten bearbeiten.</li>
+          <li>JSON-Konfigurationssicherung und Archivierung von TROVIS-VIEW-Dateien.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Unterstützte Reglerprofile</h2>
+        <ul>
+          <li>SAMSON TROVIS 5573-1 mit Firmware 3.1x.</li>
+          <li>SAMSON TROVIS 5573 mit Firmware 2.1x.</li>
+          <li>Anlagenkennziffer 2.1 für beide Profile.</li>
+        </ul>
+        <p>Die Registerkataloge basieren auf FW 3.11 und 2.14. Weitere Firmwareversionen der genannten Reihen werden beim Verbindungsaufbau zugelassen. Die Registerkompatibilität dieser weiteren Versionen ist am realen Regler noch zu prüfen.</p>
+      </div>
+    </section>
+    <section class="english" id="english" lang="en">
+      <h2>Open-source Modbus software for SAMSON TROVIS</h2>
+      <p>TROVIS MANAGER is a local, cross-platform alternative to TROVIS-VIEW for monitoring and configuring SAMSON TROVIS 5573 and 5573-1 heating controllers. It runs on macOS, Windows and Linux and provides live readings, charts, parameter editing and configuration backups.</p>
+      <a href="https://github.com/macsobeck/trovis-manager/blob/main/README.md">English documentation</a> · <a href="https://github.com/macsobeck/trovis-manager/tree/main/dist">Download</a>
+    </section>
+  </main>
+  <footer>Open Source · GPLv3 · <a href="https://github.com/macsobeck/trovis-manager">GitHub-Repository von macsobeck</a></footer>
+</body>
+</html>
