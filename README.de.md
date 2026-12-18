@@ -12,7 +12,7 @@ TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lok
 >
 > - TROVIS MANAGER wird zusätzlich zu den Anwendungen für macOS, Windows und Linux als Docker-Image für ARM64 und AMD64 bereitgestellt.
 > - Der Docker-Dienst erfordert eine **Authentifizierung mit Benutzername und Passwort** für Weboberfläche und API.
-> - Docker Compose stellt ein persistentes SQLite-Datenvolume, ein Passwort-Secret, eine Funktionsprüfung und den verwalteten Dienststart bereit.
+> - Docker Compose stellt eine persistente SQLite-Datenbank, die Konfiguration von Benutzername und Passwort, eine Funktionsprüfung und den verwalteten Dienststart bereit.
 >
 > Einzelheiten stehen im [Testprotokoll zum Release](TESTS.md#release-v107--18-dezember-2026).
 
@@ -47,7 +47,7 @@ Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformüberg
 
 ## Schnellstart mit macOS, Windows und Linux
 
-Die Anwendungspakete für macOS, Windows und Linux, das Quellcodearchiv und das Docker-Distributionsarchiv liegen im Verzeichnis `dist/` des Repositorys. Das Docker-Archiv enthält alle Dateien zum Erstellen des Docker-Images für Version 1.0.7.
+Die Anwendungspakete für macOS, Windows und Linux, das Quellcodearchiv und die Docker-Distribution liegen im Verzeichnis `dist/` des Repositorys. Das Docker-Image-Archiv kann in Docker importiert werden. Das Quellcodearchiv enthält die Dateien zum Erstellen eines Images.
 
 1. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
 2. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und **TROVIS MANAGER.exe** mit dem App-Icon doppelklicken. Der Starter ruft `Start.cmd` auf.
@@ -59,15 +59,16 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Docker-Image `macsobeck/trovis-manager:1.0.7` für ARM64 und AMD64 verfügbar, das sich mit dem bereitgestellten Docker-Archiv erstellen lässt. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft im benannten Volume `trovis-manager-data`.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.0.7`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Das Docker-Archiv entpacken oder das Repository klonen, dann `.env.example` nach `.env` kopieren. Die Docker-Distribution lässt sich mit `python3 packaging/docker/build.py` aus dem Quellcode paketieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest. Port und Bind-Adresse können ebenfalls eingestellt werden.
-2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Docker Compose stellt das Passwort als Secret im Container bereit. Für den direkten Start per `docker run` unterstützt der Dienst auch `TROVIS_PASSWORD_FILE`.
-3. `docker compose up -d --build` ausführen und die konfigurierte Adresse im Browser öffnen. Die Anmeldung erfolgt auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.0.7` ausführen oder `TROVIS-MANAGER-v1.0.7.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.0.7.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
+3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
+4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
 
-Der Dienst erfordert eine konfigurierte öffentliche URL und Anmeldedaten. Die Anmeldung erstellt eine geschützte serverseitige Sitzung (30 Minuten Inaktivität, maximal zwölf Stunden). Die Schaltfläche **Abmelden** beendet die Sitzung. API-Clients und der Healthcheck können weiterhin HTTP Basic Authentication verwenden. Für dauerhaften Netzwerkbetrieb HTTPS über einen Reverse Proxy nutzen, dabei den ursprünglichen `Host`-Header weiterreichen und `TROVIS_PUBLIC_URL` auf die HTTPS-Adresse setzen. HTTP überträgt die Zugangsdaten ohne Verschlüsselung; den direkten Port nur für einen vertrauenswürdigen lokalen Test freigeben. Für einen Reverse Proxy auf dem Docker-Host `TROVIS_BIND_IP=127.0.0.1` verwenden.
+Der Dienst erfordert eine konfigurierte öffentliche URL und Anmeldedaten. Die Anmeldung erstellt eine geschützte serverseitige Sitzung (30 Minuten Inaktivität, maximal zwölf Stunden). Die Schaltfläche **Abmelden** beendet die Sitzung. API-Clients und der Healthcheck können weiterhin HTTP Basic Authentication verwenden. Für dauerhaften Netzwerkbetrieb HTTPS über einen Reverse Proxy nutzen, dabei den ursprünglichen `Host`-Header weiterreichen und `TROVIS_PUBLIC_URL` auf die HTTPS-Adresse setzen. HTTP überträgt die Zugangsdaten ohne Verschlüsselung; den direkten Port nur für einen vertrauenswürdigen lokalen Test freigeben. Die Compose-Datei veröffentlicht Port 8791 auf dem Host. Für einen Reverse Proxy auf dem Docker-Host die Portzuordnung auf `127.0.0.1:8791:8791` ändern.
 
-Unter **Verbindung** die IP-Adresse oder den DNS-Namen des Modbus Proxy oder RTU-over-TCP-Adapters eintragen. Sind Proxy und Manager im gleichen Docker-Netzwerk, kann der DNS-Name des Proxy-Containers verwendet werden. Der Manager kann auch unabhängig vom Proxy mit einem transparenten Adapter kommunizieren. Der Container wird mit `docker compose stop` beendet; das Schließen des Browsers lässt den Dienst weiterlaufen.
+Unter **Verbindung** die IP-Adresse oder den DNS-Namen des Modbus Proxy oder RTU-over-TCP-Adapters eintragen. Sollen Containernamen verwendet werden, beide Container mit demselben benutzerdefinierten Docker-Netzwerk verbinden. Der Manager kann auch unabhängig vom Proxy mit einem transparenten Adapter kommunizieren. Der Container wird mit `docker compose stop` beendet; das Schließen des Browsers lässt den Dienst weiterlaufen.
 
 Das Image lässt sich auch für ARM64 und AMD64 aus dem Dockerfile bauen. Die Docker-Distribution benötigt keine Desktop-Oberfläche.
 

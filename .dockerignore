@@ -7,3 +7,4 @@ secrets/
 *.pyc
 dist/
 docs/
+monitor.sqlite3*

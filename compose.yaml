@@ -1,25 +1,18 @@
-name: trovis-manager
 services:
   trovis-manager:
+    container_name: trovis-manager
     image: macsobeck/trovis-manager:1.0.7
     build: .
     restart: unless-stopped
+    user: "1000:1000"
     stop_grace_period: 2m
     ports:
-      - "${TROVIS_BIND_IP:-127.0.0.1}:${TROVIS_HOST_PORT:-8791}:8791"
+      - "8791:8791"
     environment:
+      TZ: Europe/Berlin
       TROVIS_USER: ${TROVIS_USER:?Set TROVIS_USER in .env}
       TROVIS_PUBLIC_URL: ${TROVIS_PUBLIC_URL:?Set TROVIS_PUBLIC_URL in .env}
-      TROVIS_PASSWORD_FILE: /run/secrets/trovis_password
-    secrets:
-      - source: trovis_password
-        uid: "10001"
-        gid: "10001"
-        mode: 0400
+      TROVIS_PASSWORD: ${TROVIS_PASSWORD}
     volumes:
-      - trovis-manager-data:/data
-secrets:
-  trovis_password:
-    environment: TROVIS_PASSWORD
-volumes:
-  trovis-manager-data:
+      - ./:/data
+    network_mode: bridge
