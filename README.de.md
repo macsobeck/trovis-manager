@@ -28,7 +28,7 @@ TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lok
 
 Ausgangspunkt war der Wunsch, einen SAMSON-TROVIS-Heizungsregler unter macOS zu verwalten und die Zuverlässigkeit wiederholter Modbus-Abfragen zu verbessern. Im ursprünglichen Aufbau mit TROVIS-VIEW unter Windows gelang das erste Auslesen, bei späteren Abfragen konnte es bis zum Neustart der Anwendung zu Fehlern kommen.
 
-Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformübergreifende Alternative zu TROVIS-VIEW zum Auslesen von Live-Messwerten, zur Parametrierung und zur Konfigurationssicherung. Die kompakte, zweisprachige Oberfläche verfügt über einen lokalen Modbus-Dienst. Die Verbindung kann über den [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) oder direkt über einen transparenten RTU-over-TCP-Adapter erfolgen. Konfiguration, Überwachung und Wartung sind über dieselbe Oberfläche zugänglich.
+Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformübergreifende Alternative zu TROVIS-VIEW zum Auslesen von Live-Messwerten, zur Parametrierung und zur Konfigurationssicherung. Die kompakte, zweisprachige Oberfläche verfügt über einen lokalen Modbus-Dienst. Die Verbindung kann über den [TROVIS Modbus Proxy](https://github.com/macsobeck/trovis-proxy) ([Projektwebsite](https://macsobeck.github.io/trovis-proxy/)) oder direkt über einen transparenten RTU-over-TCP-Adapter erfolgen. Konfiguration, Überwachung und Wartung sind über dieselbe Oberfläche zugänglich.
 
 ### Anlagenübersicht
 
