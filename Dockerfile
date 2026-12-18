@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="TROVIS MANAGER" \
-      org.opencontainers.image.version="1.0.6" \
+      org.opencontainers.image.version="1.0.7" \
       org.opencontainers.image.source="https://github.com/macsobeck/trovis-manager"
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

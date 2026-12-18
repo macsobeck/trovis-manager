@@ -1,25 +1,25 @@
-# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.6
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.7
 
 English | [Deutsch](README.de.md)
 
 **[TROVIS MANAGER project website](https://macsobeck.github.io/trovis-manager/)**
 
-TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.1x** and **TROVIS 5573 with firmware 2.1x**, both with system code **2.1**. The browser-based interface is available in English and German on macOS, Windows and Linux.
+TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.1x** and **TROVIS 5573 with firmware 2.1x**, both with system code **2.1**. The browser-based interface is available in English and German. TROVIS MANAGER is distributed as desktop applications for macOS, Windows and Linux and as an **authenticated Docker image for ARM64 and AMD64 with username and password protection**.
 
-[Download TROVIS MANAGER for macOS, Windows or Linux](https://github.com/macsobeck/trovis-manager/tree/main/dist)
+[Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **What’s new in 1.0.6**
+> **What’s new in 1.0.7**
 >
-> - Docker distribution for ARM64 and AMD64 with password authentication, persistent data volume and Docker Compose.
-> - The connection profiles accept firmware 3.10–3.19 for the TROVIS 5573-1 and 2.10–2.19 for the TROVIS 5573, with system code 2.1.
-> - The connection dialog shows the accepted firmware series. After connecting, the interface displays the detected firmware.
-> - Configuration restores require the firmware recorded in the backup to match the connected controller.
+> - TROVIS MANAGER is now distributed as a Docker image for ARM64 and AMD64, alongside the macOS, Windows and Linux applications.
+> - The Docker service requires **username and password authentication** for the web interface and API.
+> - Docker Compose provides persistent SQLite storage, a password secret, health checks and managed service startup.
 >
-> See the [release test results](TESTS.md#release-v106--17-dezember-2026) for details.
+> See the [release test results](TESTS.md#release-v107--18-dezember-2026) for details.
 
 ## Key features
 
 - Local graphical interface and browser access on macOS, Windows and Linux.
+- Authenticated Docker service for ARM64 and AMD64 with persistent data and Docker Compose.
 - Controller access via Modbus TCP through a TROVIS Modbus Proxy, direct RTU-over-TCP through a transparent TCP-to-RS485 adapter, or an internal simulator.
 - Configurable overview with live readings, register references, temperature and measurement histories, and individual chart colors and line patterns.
 - Read and edit supported controller parameters, weekly programs, public holidays and vacation periods, operating modes and thermal disinfection settings.
@@ -47,7 +47,7 @@ For the supported controller profiles, TROVIS MANAGER offers a cross-platform al
 
 ## Quick start on macOS, Windows and Linux
 
-The three desktop application packages and the Docker distribution archive are available in the repository's `dist/` directory. The Docker archive includes the build and Compose files for version 1.0.6.
+The macOS, Windows and Linux application packages, the source archive and the Docker distribution archive are available in the repository's `dist/` directory. The Docker archive includes all files needed to build the version 1.0.7 Docker image.
 
 1. **macOS** · Extract the Universal 2 package and open **TROVIS Web.app**. It includes the Python runtime for Apple Silicon and Intel and is locally signed. Apple notarization is still pending.
 2. **Windows 10/11 x64** · Extract the entire Windows package and double-click **TROVIS MANAGER.exe** with the app icon. The launcher invokes `Start.cmd`.
@@ -59,7 +59,7 @@ The macOS package and Linux app icon open a dedicated window. On macOS, **Window
 
 ## Docker distribution (NAS and Linux servers)
 
-TROVIS MANAGER can also run as a standalone Docker service. It uses the same web interface and keeps measurement history, configurations and backups in the named volume `trovis-manager-data`.
+From version 1.0.7, TROVIS MANAGER is also available as the standalone Docker image `macsobeck/trovis-manager:1.0.7` (ARM64 and AMD64), built using the included Docker distribution. Access to the web interface **requires a username and password**. It uses the same web interface and keeps measurement history, configurations and backups in the named volume `trovis-manager-data`.
 
 1. Extract the Docker archive or clone the repository, then copy `.env.example` to `.env`. The Docker distribution can be packaged from source with `python3 packaging/docker/build.py`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name. The host port and bind address can also be configured.
 2. Set your own strong password in `.env` under `TROVIS_PASSWORD` and protect the file with `chmod 600 .env`. Docker Compose provides the password to the container as a secret. For direct `docker run` setups the service also supports `TROVIS_PASSWORD_FILE`.
