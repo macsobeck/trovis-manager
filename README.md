@@ -2,6 +2,8 @@
 
 English | [Deutsch](README.de.md)
 
+**[TROVIS MANAGER project website](https://macsobeck.github.io/trovis-manager/)**
+
 TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.1x** and **TROVIS 5573 with firmware 2.1x**, both with system code **2.1**. The browser-based interface is available in English and German on macOS, Windows and Linux.
 
 [Download TROVIS MANAGER for macOS, Windows or Linux](https://github.com/macsobeck/trovis-manager/tree/main/dist)
