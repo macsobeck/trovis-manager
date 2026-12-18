@@ -1,0 +1,9 @@
+.git
+.env
+secrets/
+.DS_Store
+**/.DS_Store
+**/__pycache__/
+*.pyc
+dist/
+docs/

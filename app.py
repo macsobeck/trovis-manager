@@ -1,9 +1,13 @@
 """Local TROVIS web application. Python 3.9 or later, standard library only."""
 
 import argparse
+import base64
+import binascii
+import hmac
 import http.client
 import json
 import os
+import signal
 import sys
 import threading
 import webbrowser
@@ -30,7 +34,8 @@ class HttpServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"
 
-    def __init__(self, address, handler):
+    def __init__(self, address, handler, *, server_config=None):
+        self.server_config = server_config
         self.assets = {
             url: ((BASE / "static" / filename).read_bytes(), mime)
             for url, (filename, mime) in STATIC_FILES.items()
@@ -64,22 +69,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def reply(self, status, data):
+    def reply(self, status, data, extra_headers=None):
         self.send_body(
             status,
             json.dumps(data, ensure_ascii=False, allow_nan=False).encode(),
             "application/json; charset=utf-8",
+            extra_headers,
         )
 
     def dispatch(self, post):
         port = self.server.server_port
-        permitted = {f"127.0.0.1:{port}", f"localhost:{port}"}
-        if port == 80:
-            permitted.update(["127.0.0.1", "localhost"])
         host = self.headers.get("Host", "").lower()
         origin = self.headers.get("Origin")
-        if host not in permitted or (origin and origin != "http://" + host):
-            return self.reply(403, {"error": "LOCAL_ORIGIN_REQUIRED"})
+        config = self.server.server_config
+        if config is None:
+            permitted = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if port == 80:
+                permitted.update(["127.0.0.1", "localhost"])
+            if host not in permitted or (origin and origin != "http://" + host):
+                return self.reply(403, {"error": "LOCAL_ORIGIN_REQUIRED"})
+        else:
+            if host != config["host"] or (origin and origin != config["origin"]):
+                return self.reply(403, {"error": "SERVER_ORIGIN_REQUIRED"})
+            if not valid_credentials(self.headers.get("Authorization", ""), config["credentials"]):
+                return self.reply(401, {"error": "AUTHENTICATION_REQUIRED"}, {
+                    "WWW-Authenticate": 'Basic realm="TROVIS MANAGER", charset="UTF-8"',
+                })
         path = urlsplit(self.path)
         app = self.server.application
         if path.path == native_config.PREFIX or path.path.startswith(
@@ -112,6 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                     202, app.submit("config-" + path.path.rsplit("/", 1)[1], payload)
                 )
             if path.path == "/api/quit":
+                if config is not None:
+                    return self.reply(403, {"error": "SERVER_MANAGED"})
                 app.request_shutdown()
                 try:
                     return self.reply(200, {"ok": True})
@@ -148,10 +165,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path.path == "/api/state":
                 flags = parse_qs(path.query)
-                return self.reply(200, app.state(
+                state = app.state(
                     include_parameters=flags.get("parameters") == ["1"],
                     include_device_options=flags.get("deviceOptions") == ["1"],
-                ))
+                )
+                state["serverMode"] = config is not None
+                return self.reply(200, state)
             if path.path.startswith("/api/jobs/"):
                 return self.reply(200, app.job(path.path.split("/")[-1]))
             if path.path.startswith("/api/config/files/"):
@@ -232,18 +251,62 @@ def running_instance(port):
         conn.close()
 
 
+def server_configuration(environment):
+    """Require explicit credentials and a browser-visible HTTP(S) origin."""
+    user = environment.get("TROVIS_USER", "")
+    password = environment.get("TROVIS_PASSWORD", "")
+    password_file = environment.get("TROVIS_PASSWORD_FILE")
+    if password_file:
+        if password:
+            raise ValueError("Set only one password source")
+        password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+    if not user or not password or ":" in user or any(ord(char) < 32 or ord(char) == 127 for char in user + password):
+        raise ValueError("Set a valid TROVIS_USER and TROVIS_PASSWORD or TROVIS_PASSWORD_FILE")
+    url = urlsplit(environment.get("TROVIS_PUBLIC_URL", ""))
+    if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
+            or url.path not in ("", "/") or url.query or url.fragment
+            or any(char.isspace() for char in url.netloc)):
+        raise ValueError("Set TROVIS_PUBLIC_URL to the browser-visible http(s) URL without a path")
+    host = url.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    if url.port is not None and url.port != (443 if url.scheme == "https" else 80):
+        host += f":{url.port}"
+    return {"host": host, "origin": f"{url.scheme}://{host}",
+            "credentials": (user + ":" + password).encode("utf-8")}
+
+
+def valid_credentials(header, expected):
+    scheme, _, encoded = header.partition(" ")
+    if scheme.lower() != "basic":
+        return False
+    try:
+        supplied = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        return False
+    return hmac.compare_digest(supplied, expected)
+
+
 def main():
     parser = argparse.ArgumentParser(description="TROVIS 5573-1 web monitor")
     parser.add_argument("--port", type=int, default=8791)
     parser.add_argument("--data-dir", type=Path, default=default_directory())
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--server", action="store_true", help="Run an authenticated network service")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
+    config = None
+    if args.server:
+        try:
+            config = server_configuration(os.environ)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        args.no_browser = True
     url = f"http://127.0.0.1:{args.port}/"
     try:
-        server = HttpServer(("127.0.0.1", args.port), Handler)
+        server = HttpServer(("0.0.0.0" if config else "127.0.0.1", args.port), Handler, server_config=config)
     except OSError:
-        instance = running_instance(args.port)
+        instance = None if config else running_instance(args.port)
         if not instance:
             parser.exit(
                 1, f"Cannot open local port {args.port}. Select another with --port.\n"
@@ -261,7 +324,9 @@ def main():
         app = server.application = Service(args.data_dir)
         app.initialize_demo_history()
         server.verbose = args.verbose
-        url = f"http://127.0.0.1:{server.server_port}/"
+        url = config["origin"] + "/" if config else f"http://127.0.0.1:{server.server_port}/"
+        if config:
+            signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
         print(url, flush=True)
         if not args.no_browser:
             threading.Timer(0.25, lambda: webbrowser.open(url)).start()

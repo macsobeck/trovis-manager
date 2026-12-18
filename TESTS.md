@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Docker-Distribution · 18. Dezember 2026
+
+- Alle 62 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden. Die neue Authentifizierung prüft Zugangsdaten, Host und Origin für Weboberfläche und API; ein Beenden des Containerdienstes über die Oberfläche ist gesperrt.
+- Das Docker-Image wurde für Linux ARM64 und AMD64 gebaut. ARM64 wurde mit Docker Compose und Passwort-Secret geprüft: Auslesen, Konfigurationssicherung, persistente Daten nach Neustart und Healthcheck waren erfolgreich. AMD64 wurde unter Docker Desktop mit authentifiziertem Chrome-Browser, Simulatorabfrage und Schließen/Wiederöffnen der Oberfläche geprüft.
+- Der vollständige Chrome-Browsertest des lokalen Desktop-Modus bestand. Ein Test der Docker-Distribution auf einem realen NAS und am physischen Regler steht aus.
+
 ## Release v1.0.6 · 17. Dezember 2026
 
 - Alle 60 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.

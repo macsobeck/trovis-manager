@@ -46,14 +46,29 @@ Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformüberg
 
 ## Schnellstart mit macOS, Windows und Linux
 
-Die drei Anwendungspakete liegen im Verzeichnis `dist/` des Repositorys.
+Die drei Desktop-Anwendungspakete liegen im Verzeichnis `dist/` des Repositorys. Die Docker-Distribution wird aus dem Quellcode gebaut.
 
 1. **macOS** · Das Universal-2-Paket entpacken und **TROVIS Web.app** öffnen. Das Paket enthält die Python-Laufzeit für Apple Silicon und Intel und ist lokal signiert. Eine Apple-Notarisierung steht aus.
 2. **Windows 10/11 x64** · Das Windows-Paket vollständig entpacken und **TROVIS MANAGER.exe** mit dem App-Icon doppelklicken. Der Starter ruft `Start.cmd` auf.
 3. **Linux** · Das Archiv entpacken und **TROVIS MANAGER** (`local.trovis.manager.desktop`) oder die ausführbare `Start.sh` per Doppelklick starten. Der erste Start registriert das App-Icon. Für den Start im Standardbrowser `./Start.sh --browser` verwenden.
-4. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
+4. **Docker** · Den Container wie unter [Docker-Distribution](#docker-distribution-nas-und-linux-server) beschrieben einrichten.
+5. **Aus dem Quellcode** · Python 3.9 oder neuer mit SQLite installieren. Im entpackten Projekt unter Windows `Start.cmd`, auf dem Mac `Start.command` öffnen. Alternativ im Projektordner `python3 -B app.py` ausführen (Windows `py -3 -B app.py`). Es werden nur Module aus der Python-Standardbibliothek benötigt.
 
 Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fenster → Im Browser öffnen** kann das macOS-Paket auch den Standardbrowser öffnen. Jede Variante ist im lokalen Browser unter [127.0.0.1:8791](http://127.0.0.1:8791/) erreichbar. Der erste Start verwendet den Simulator mit einem gekennzeichneten synthetischen 48-Stunden-Verlauf. Beim nächsten Start lädt die Anwendung das zuletzt gespeicherte Profil. Die Sprache der Oberfläche lässt sich rechts oben auswählen.
+
+## Docker-Distribution (NAS und Linux-Server)
+
+Der TROVIS MANAGER ist auch als eigenständiger Docker-Dienst verfügbar. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft im benannten Volume `trovis-manager-data`.
+
+1. Das Docker-Archiv entpacken oder das Repository klonen, dann `.env.example` nach `.env` kopieren. Die Docker-Distribution lässt sich mit `python3 packaging/docker/build.py` aus dem Quellcode paketieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest. Port und Bind-Adresse können ebenfalls eingestellt werden.
+2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Docker Compose stellt das Passwort als Secret im Container bereit. Für den direkten Start per `docker run` unterstützt der Dienst auch `TROVIS_PASSWORD_FILE`.
+3. `docker compose up -d --build` ausführen und die konfigurierte Adresse im Browser öffnen. Die Anmeldung erfolgt über den Benutzername/Passwort-Dialog des Browsers.
+
+Der Dienst erfordert eine konfigurierte öffentliche URL und Anmeldedaten. Alle API-Zugriffe und Dateien der Weboberfläche werden per HTTP Basic Authentication geschützt. Für dauerhaften Netzwerkbetrieb HTTPS über einen Reverse Proxy nutzen, dabei den ursprünglichen `Host`-Header weiterreichen und `TROVIS_PUBLIC_URL` auf die HTTPS-Adresse setzen. HTTP überträgt die Zugangsdaten ohne Verschlüsselung; den direkten Port nur für einen vertrauenswürdigen lokalen Test freigeben. Für einen Reverse Proxy auf dem Docker-Host `TROVIS_BIND_IP=127.0.0.1` verwenden.
+
+Unter **Verbindung** die IP-Adresse oder den DNS-Namen des Modbus Proxy oder RTU-over-TCP-Adapters eintragen. Sind Proxy und Manager im gleichen Docker-Netzwerk, kann der DNS-Name des Proxy-Containers verwendet werden. Der Manager kann auch unabhängig vom Proxy mit einem transparenten Adapter kommunizieren. Der Container wird mit `docker compose stop` beendet; das Schließen des Browsers lässt den Dienst weiterlaufen.
+
+Das Image lässt sich auch für ARM64 und AMD64 aus dem Dockerfile bauen. Die Docker-Distribution benötigt keine Desktop-Oberfläche.
 
 ## Installationsanleitungen
 
@@ -81,7 +96,7 @@ Der Direktmodus überträgt RTU-Rahmen mit CRC. Nach einem Verbindungsfehler öf
 - Beim Prüfen werden bisheriger und gewünschter Wert gegenübergestellt. Vor jedem Schreibzugriff werden der Ausgangswert und erforderliche Betriebsgrenzen gelesen. Nach der Übertragung wird der gespeicherte Wert zurückgelesen.
 - Bei einer verlorenen Schreibbestätigung ermittelt der Dienst den Zustand durch Lesen. Bleibt die Verbindung unterbrochen, behält er den ungeklärten Eintrag lokal und prüft ihn beim nächsten Auftrag an diesem Gerät.
 - Konfigurationsvorschauen werden gegen den aktuellen Reglerstand geprüft. Vor der Wiederherstellung speichert der Dienst eine Sicherung. Kommt es bei mehreren Änderungen zu einem Konflikt, sind bereits übernommene und übersprungene Parameter einzeln erkennbar.
-- Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage. Der Webdienst lauscht ausschließlich auf IPv4-Loopback.
+- Das Backend serialisiert Gerätezugriffe aus allen Tabs und der Hintergrundabfrage. Der Desktop-Webdienst lauscht ausschließlich auf IPv4-Loopback. Die Docker-Distribution prüft zusätzlich die konfigurierten Zugangsdaten und die zulässige URL.
 
 Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFILE.md) und im [Konfigurationsumfang](COVERAGE.md). Zwei aufeinanderfolgende vollständige Lesevorgänge am physischen Regler wurden erfolgreich geprüft. Der Hardwaretest für die Schreibfreigabe der Anlage steht aus.
 

@@ -46,14 +46,29 @@ For the supported controller profiles, TROVIS MANAGER offers a cross-platform al
 
 ## Quick start on macOS, Windows and Linux
 
-The three application packages are available in the repository's `dist/` directory.
+The three desktop application packages are available in the repository's `dist/` directory. The Docker distribution is built from source.
 
 1. **macOS** · Extract the Universal 2 package and open **TROVIS Web.app**. It includes the Python runtime for Apple Silicon and Intel and is locally signed. Apple notarization is still pending.
 2. **Windows 10/11 x64** · Extract the entire Windows package and double-click **TROVIS MANAGER.exe** with the app icon. The launcher invokes `Start.cmd`.
 3. **Linux** · Extract the archive and double-click **TROVIS MANAGER** (`local.trovis.manager.desktop`) or the executable `Start.sh`. The first graphical launch registers the app icon. Use `./Start.sh --browser` to launch in your default browser.
-4. **From source** · Install Python 3.9 or later with SQLite. Open `Start.cmd` on Windows or `Start.command` on macOS. Alternatively, run `python3 -B app.py` in the project directory (Windows `py -3 -B app.py`). The application uses only Python standard-library modules.
+4. **Docker** · Follow the [Docker distribution](#docker-distribution-nas-and-linux-servers) setup instructions.
+5. **From source** · Install Python 3.9 or later with SQLite. Open `Start.cmd` on Windows or `Start.command` on macOS. Alternatively, run `python3 -B app.py` in the project directory (Windows `py -3 -B app.py`). The application uses only Python standard-library modules.
 
 The macOS package and Linux app icon open a dedicated window. On macOS, **Window → Open in Browser** opens the same dashboard in your default browser. Every variant is accessible locally at [127.0.0.1:8791](http://127.0.0.1:8791/). The first launch uses the internal simulator with a labeled 48-hour simulated trend. Subsequent launches load the last saved profile. Choose the interface language in the top-right menu.
+
+## Docker distribution (NAS and Linux servers)
+
+TROVIS MANAGER can also run as a standalone Docker service. It uses the same web interface and keeps measurement history, configurations and backups in the named volume `trovis-manager-data`.
+
+1. Extract the Docker archive or clone the repository, then copy `.env.example` to `.env`. The Docker distribution can be packaged from source with `python3 packaging/docker/build.py`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name. The host port and bind address can also be configured.
+2. Set your own strong password in `.env` under `TROVIS_PASSWORD` and protect the file with `chmod 600 .env`. Docker Compose provides the password to the container as a secret. For direct `docker run` setups the service also supports `TROVIS_PASSWORD_FILE`.
+3. Run `docker compose up -d --build`, open the configured address and enter the username and password in the browser login dialog.
+
+The service requires an explicit public URL and credentials. All API requests and web assets require HTTP Basic authentication. For permanent network access use HTTPS through a reverse proxy that preserves the original `Host` header and set `TROVIS_PUBLIC_URL` to the HTTPS URL. HTTP transmits credentials without encryption; expose the direct port only for a trusted local test. For a reverse proxy on the Docker host use `TROVIS_BIND_IP=127.0.0.1`.
+
+Under **Connection**, enter the IP address or DNS name of the Modbus Proxy or RTU-over-TCP adapter. When both containers share a Docker network, the proxy container's DNS name can be used. The manager can also connect directly through a transparent adapter. Stop the container with `docker compose stop`; closing the browser leaves the service running.
+
+The Dockerfile can be built for ARM64 and AMD64. The Docker distribution runs without a desktop interface.
 
 ## Installation guides
 
@@ -81,7 +96,7 @@ Direct mode transfers RTU frames with CRC checks. Following a connection failure
 - The review shows the previous and proposed values. Before each write the service reads the current value and checks relevant operating limits. The stored value is read back after transmission.
 - If a write acknowledgment is lost, the service determines the outcome by reading the controller. If the connection remains unavailable, the unresolved result is stored locally and checked during the next job for that controller.
 - Configuration previews are checked against the current controller state. The service creates a backup before applying changes. In a partially completed job, completed and skipped parameters are individually identifiable.
-- The backend serializes device access from all tabs and background polling. The web service listens exclusively on IPv4 loopback.
+- The backend serializes device access from all tabs and background polling. The desktop web service listens exclusively on IPv4 loopback. The Docker distribution checks the configured credentials and allowed URL.
 
 See the [controller profile](PROFILE.md) and [configuration coverage](COVERAGE.md) for register evidence, write permissions and profile limits (in German). Two consecutive reads were verified on the physical controller. Hardware write verification remains pending.
 

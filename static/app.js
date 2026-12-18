@@ -2862,6 +2862,10 @@ function closeInterface(stopped) {
 }
 
 byId('quit').onclick = () => {
+  if (state?.serverMode) {
+    closeInterface(false);
+    return;
+  }
   if (sendToWindow('close')) return;
   dialogError('closeError');
   closeDialog.showModal();

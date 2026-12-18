@@ -1,3 +1,4 @@
+import base64
 import http.client
 import json
 import tempfile
@@ -6,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from app import Handler, HttpServer
+from app import Handler, HttpServer, server_configuration
 from controllers import CONTROLLER_ID, RESTART_COMMAND, SPECIAL_FUNCTIONS
 from modbus import RTU_OVER_TCP, ModbusConnectionError
 from service import DEFAULT, Service
@@ -893,6 +894,42 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.api("/api/write", payload)[1]["id"], job["id"])
         self.assertEqual(self.api("/api/jobs/" + job["id"])[1]["status"], "done")
         self.assertEqual(self.api("/api/snapshots/" + key)[1]["name"], "Demo")
+
+    def test_authenticated_server_mode(self):
+        self.server.server_config = server_configuration({
+            "TROVIS_USER": "admin", "TROVIS_PASSWORD": "sicher:pässwort",
+            "TROVIS_PUBLIC_URL": "https://trovis.example.test/",
+        })
+        host = {"Host": "trovis.example.test"}
+        credentials = base64.b64encode("admin:sicher:pässwort".encode()).decode()
+        authorized = {**host, "Authorization": "Basic " + credentials}
+        for path in ("/", "/static/app.js", "/api/health", "/api/state", "/api/native-config"):
+            with self.subTest(path=path):
+                self.assertEqual(self.api(path, extra_headers=host)[0], 401)
+        self.assertEqual(self.api("/api/write", {}, host)[0], 401)
+        self.assertEqual(self.api("/api/state", extra_headers={**host, "Authorization": "Basic invalid!"})[0], 401)
+        self.assertEqual(self.api("/api/state", extra_headers={**authorized, "Host": "other.test"})[0], 403)
+        self.assertEqual(self.api("/api/read", {}, {**authorized, "Origin": "https://other.test"})[0], 403)
+        self.assertTrue(self.api("/api/state", extra_headers=authorized)[1]["serverMode"])
+        status, job = self.api("/api/read", {}, {**authorized, "Origin": "https://trovis.example.test"})
+        self.assertEqual(status, 202)
+        self.app.q.join()
+        self.assertEqual(self.api("/api/jobs/" + job["id"], extra_headers=authorized)[1]["status"], "done")
+        self.assertEqual(self.api("/api/quit", {}, authorized)[0], 403)
+        self.assertFalse(self.app.stop.is_set())
+
+    def test_server_configuration_requires_credentials(self):
+        from pathlib import Path
+        env = {"TROVIS_USER": "admin", "TROVIS_PUBLIC_URL": "http://nas.test:8791"}
+        with self.assertRaises(ValueError):
+            server_configuration(env)
+        secret = Path(self.temp.name) / "password"
+        secret.write_text("example:password\n")
+        config = server_configuration({**env, "TROVIS_PASSWORD_FILE": str(secret)})
+        self.assertEqual(config["credentials"], b"admin:example:password")
+        self.assertEqual(config["host"], "nas.test:8791")
+        with self.assertRaises(ValueError):
+            server_configuration({**env, "TROVIS_PASSWORD": "example", "TROVIS_PUBLIC_URL": "https://nas.test/app"})
 
     def test_local_origin_and_input_validation(self):
         self.assertEqual(
