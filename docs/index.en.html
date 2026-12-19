@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-site-verification" content="f1wmptzXTuBlXYtSg7bzVvOZ9Prlm4-f-XIuYalwwj4" />
+  <title>TROVIS MANAGER – SAMSON TROVIS 5573 Modbus software</title>
+  <meta name="description" content="TROVIS MANAGER is a free cross-platform alternative to TROVIS-VIEW for SAMSON TROVIS 5573 and 5573-1. Read, monitor and configure controllers via Modbus, also available as an authenticated Docker service.">
+  <link rel="canonical" href="https://macsobeck.github.io/trovis-manager/index.en.html">
+  <link rel="alternate" hreflang="en" href="https://macsobeck.github.io/trovis-manager/index.en.html">
+  <link rel="alternate" hreflang="de" href="https://macsobeck.github.io/trovis-manager/">
+  <link rel="alternate" hreflang="x-default" href="https://macsobeck.github.io/trovis-manager/">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header>
+    <span class="brand">TROVIS MANAGER</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/macsobeck/trovis-manager">GitHub</a>
+      <span class="language-switch" role="group" aria-label="Language">
+        <span lang="en" aria-current="page">English</span>
+        <span aria-hidden="true">|</span>
+        <a href="./" hreflang="de" lang="de">Deutsch</a>
+      </span>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>TROVIS MANAGER</h1>
+        <p class="lead">Modbus software for monitoring and configuring SAMSON TROVIS 5573 heating and district heating controllers.</p>
+        <p>The free alternative to TROVIS-VIEW for macOS, Windows and Linux is also available as a Docker service with username and password authentication. It provides live readings, temperature trends, controller parameter editing and configuration backups.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/macsobeck/trovis-manager/tree/main/dist">Download application</a>
+          <a class="button secondary" href="https://github.com/macsobeck/trovis-manager/blob/main/README.md">Documentation</a>
+        </div>
+      </div>
+      <figure>
+        <img src="images/overview-en.png" alt="TROVIS MANAGER with SAMSON TROVIS controller readings, temperature trends and device jobs">
+        <figcaption>Plant overview in the internal simulator.</figcaption>
+      </figure>
+    </section>
+    <section class="details" aria-label="Features and compatibility">
+      <div>
+        <h2>Features</h2>
+        <ul>
+          <li>Controller access over Modbus TCP via a proxy or directly over RTU-over-TCP.</li>
+          <li>Docker service for ARM64 and AMD64 with user authentication and persistent data.</li>
+          <li>Configurable device readings with measurement history and charts.</li>
+          <li>Edit supported controller parameters, time programs and operating modes.</li>
+          <li>JSON configuration backups and archiving of TROVIS-VIEW files.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Supported controller profiles</h2>
+        <ul>
+          <li>SAMSON TROVIS 5573-1 with firmware 3.1x.</li>
+          <li>SAMSON TROVIS 5573 with firmware 2.1x.</li>
+          <li>System code 2.1 for both profiles.</li>
+        </ul>
+        <p>The register catalogues are based on firmware 3.11 and 2.14. Other firmware versions in the listed series are accepted when connecting. Register compatibility with these other firmware versions remains to be verified on a physical controller.</p>
+      </div>
+    </section>
+  </main>
+  <footer>Open Source · GPLv3 · <a href="https://github.com/macsobeck/trovis-manager">GitHub repository by macsobeck</a></footer>
+</body>
+</html>
