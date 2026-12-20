@@ -6,6 +6,8 @@ English | [Deutsch](README.de.md)
 
 TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.08–3.19** and **TROVIS 5573 with firmware 2.10–2.19**, both with system code **2.1**. The browser-based interface is available in English and German. TROVIS MANAGER is distributed as desktop applications for macOS, Windows and Linux and as an **authenticated Docker image for ARM64 and AMD64 with username and password protection**.
 
+Use of TROVIS MANAGER is at your own discretion.
+
 [Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
 > **What’s new in 1.0.8**
@@ -106,7 +108,7 @@ See the [controller profile](PROFILE.md) and [configuration coverage](COVERAGE.m
 
 ### Which heating controllers are supported?
 
-TROVIS 5573-1 with firmware 3.08–3.19 and TROVIS 5573 with firmware 2.10–2.19, both with system code 2.1. The register catalogs are based on firmware 3.11 and 2.14. For 3.08, 3.09 and 3.10, the manufacturer parameter assignments were compared with the 3.11 catalog and the existing functionality was tested in the simulator. Hardware verification of the additional firmware versions remains outstanding. The internal simulator supports both profiles.
+TROVIS 5573-1 with firmware 3.08–3.19 and TROVIS 5573 with firmware 2.10–2.19, both with system code 2.1. The register catalogs are based on firmware 3.11 and 2.14. For 3.08, 3.09 and 3.10, the manufacturer parameter assignments were compared with the 3.11 catalog and the existing functionality was tested in the simulator. The internal simulator supports both profiles.
 
 ### How do I customize the overview and charts?
 
