@@ -17,6 +17,7 @@ from schedule_rules import (
     calendar_matches,
     intervals,
     points as schedule_points,
+    schedule_write_order,
     valid_words,
     validate_group,
 )
@@ -652,6 +653,34 @@ class ConfigurationStore:
         with self.app.lock:
             job.update(phase=phase, captureDone=0, captureTotal=len(self.points))
 
+    def _group_write_request(self, job, addr, value, phase="group-write"):
+        app = self.app
+        try:
+            app._io(job, phase, "holding", addr, value, True)
+        except ModbusException as exc:
+            if exc.code not in (1, 2, 3):
+                app._identity(job)
+            return exc
+        except (ModbusError, OSError) as exc:
+            app._identity(job)
+            return exc
+        return None
+
+    def _write_schedule_registers(self, job, addr, current, desired, order):
+        app = self.app
+        expected = current.copy()
+        for index in order:
+            expected[index] = desired[index]
+            error = self._group_write_request(
+                job, addr + index, desired[index], "group-write-single"
+            )
+            actual = app._read(job, "group-readback", "holding", addr, len(expected))
+            if actual != expected or (
+                isinstance(error, ModbusException) and error.code in (1, 2, 3)
+            ):
+                return actual, error
+        return expected, None
+
     def write_group(self, job, key, rows, old, desired):
         app = self.app
         group = self.groups[key]
@@ -689,17 +718,26 @@ class ConfigurationStore:
                 row["state"] = "unknown"
             app._save_write(job)
             app.db.commit()
-        rejected = None
-        try:
-            app._io(job, "group-write", "holding", addr, desired, True)
-        except ModbusException as exc:
-            if exc.code in (1, 2, 3):
-                rejected = str(exc)
-            else:
-                app._identity(job)
-        except (ModbusError, OSError):
-            app._identity(job)
+        schedule = key not in CALENDARS
+        changed = [index for index, value in enumerate(desired) if value != current[index]]
+        if schedule and len(changed) == 1:
+            index = changed[0]
+            error = self._group_write_request(job, addr + index, desired[index])
+        else:
+            error = self._group_write_request(job, addr, desired)
         final = app._read(job, "group-readback", "holding", addr, len(group))
+        # A controller may reject FC16 or fail to answer it. Only use FC06 after
+        # reading back the complete, unchanged day, and only along a valid sequence.
+        if (
+            schedule and len(changed) > 1
+            and isinstance(error, ModbusException)
+            and error.function == 16 and error.code in (1, 11)
+            and final == current
+        ):
+            order = schedule_write_order(key, current, desired)
+            if order:
+                final, error = self._write_schedule_registers(job, addr, current, desired, order)
+        rejected = isinstance(error, ModbusException) and error.code in (1, 2, 3)
         ok = not rejected and (
             final == desired or (key in CALENDARS and calendar_matches(key, final, desired))
         )
@@ -709,11 +747,11 @@ class ConfigurationStore:
                 app._record(pid, raw, stamp)
             for row in rows:
                 pid = row["id"]
-                row.update(
-                    state="verified" if ok else "failed", value=final[ids.index(pid)]
-                )
-                if not ok:
-                    row["error"] = rejected or "READBACK_MISMATCH"
+                index = ids.index(pid)
+                verified = ok or (schedule and final[index] == desired[index])
+                row.update(state="verified" if verified else "failed", value=final[index])
+                if not verified:
+                    row["error"] = str(error) if error else "READBACK_MISMATCH"
                 app.db.execute(
                     "DELETE FROM uncertain WHERE site=? AND point=?", (app.site(), pid)
                 )

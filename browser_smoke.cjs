@@ -177,6 +177,12 @@ async function main() {
     const baseline = await saveReading("Before change");
     await page.locator("[data-nav=records]").click();
     assert.equal(await page.locator("#records h1").textContent(), "Configuration");
+    const scope = page.locator("#configScope");
+    await scope.filter({hasText: /Direct Modbus backup.*firmware 3\.08–3\.11/}).waitFor();
+    await page.locator("#language").selectOption("de");
+    await scope.filter({hasText: /Direkte Modbus-Sicherung.*Firmware 3\.08–3\.11/}).waitFor();
+    await page.locator("#language").selectOption("en");
+    await scope.filter({hasText: /Direct Modbus backup.*firmware 3\.08–3\.11/}).waitFor();
     assert.equal(await page.locator("#native-config h2").textContent(), "TROVIS-VIEW configuration files");
     await page.locator("#backupConfig").click();
     await page.locator("#backupFiles a[download]").first().waitFor({timeout:60000});
@@ -227,7 +233,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.8 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.0.9 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -369,7 +375,7 @@ async function main() {
     await page.locator("#profileForm button[type=submit], #profileForm button:not([type])").click();
     await wait(async () => (await state()).pollSeconds === 0, "manual polling mode");
     await page.locator("[data-nav=overview]").click();
-    for (let i = 0; i < 12; i++) await read();
+    for (let i = 0; i < 52; i++) await read();
     const jobsSummary = page.locator("#overview #jobsPanel > summary");
     await jobsSummary.waitFor({state: "visible"});
     await page.locator("#jobs").waitFor({state: "hidden"});
@@ -382,10 +388,10 @@ async function main() {
     await page.locator("#clearJobs").click();
     await page.locator("#cancelClearJobs").click();
     await page.locator("#jobs").waitFor({state: "hidden"});
-    assert.equal((await state()).jobs.length, 10);
+    assert.equal((await state()).jobs.length, 50);
     await jobsSummary.press("Enter");
     await page.locator("#jobs").waitFor({state: "visible"});
-    await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 10);
+    await page.waitForFunction(() => document.querySelectorAll("#jobs > details").length === 50);
     await page.locator("#jobs > details summary").first().click();
     await page.locator("#jobs > details[open] .jobdetails").first().waitFor({state: "visible"});
     assert.ok(await page.locator("#jobs").evaluate(node => node.scrollHeight > node.clientHeight));
@@ -419,7 +425,7 @@ async function main() {
 
     await page.locator("[data-nav=connection]").click();
     assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
-    assert.equal(await page.locator('#controller option[value="5573-1-311"]').textContent(), "5573-1 · FW 3.08–3.19");
+    assert.equal(await page.locator('#controller option[value="5573-1-311"]').textContent(), "5573-1 · FW 3.08–3.11");
     assert.equal(await page.locator('#controller option[value="5573-214"]').textContent(), "5573 · FW 2.10–2.19");
     const connectionMode = page.locator("#mode");
     assert.equal(await connectionMode.locator('[value="rtu_over_tcp"]').textContent(), "Modbus RTU over TCP · Direkt");

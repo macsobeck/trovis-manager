@@ -1,6 +1,7 @@
 """Encoding of the standard TROVIS 5500 weekly program registers."""
 
 import re
+from itertools import permutations
 
 from registers import valid_month_day
 
@@ -131,6 +132,20 @@ def validate_schedule(group, words):
         and valid_words(words)
         and len(list(intervals(words))) <= 3
     )
+
+
+def schedule_write_order(group, current, desired):
+    """Find a single-register sequence that keeps the whole day valid."""
+    changed = [index for index, value in enumerate(desired) if value != current[index]]
+    for order in permutations(changed):
+        intermediate = current.copy()
+        for index in order:
+            intermediate[index] = desired[index]
+            if not validate_schedule(group, intermediate):
+                break
+        else:
+            return order
+    return None
 
 
 def calendar_rows(key, words):

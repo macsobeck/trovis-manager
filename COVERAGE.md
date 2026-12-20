@@ -1,4 +1,4 @@
-# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.8
+# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.9
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
@@ -16,7 +16,7 @@ FW 3.08, 3.09 und 3.10 verwenden denselben Katalog. Die 232 mit Hersteller-IDs v
 
 Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeitstempel, Modellkennung, Anlagenkennziffer und Firmware. Der Abschnitt `dashboard` enthält die ausgewählten Gerätewerte, die Anordnung der Kopfzeilenwerte, Kurvenfarben und Linienmuster für die Verbindung. Diese Einstellungen sind Teil der Prüfsumme und werden in der Vorschau berücksichtigt. Bei fehlenden Werten protokolliert die App jedes nicht gelesene Feld. Ältere JSON-Sicherungen mit kompatiblen Felddefinitionen können auch nach einer Katalogerweiterung als Vorschau geöffnet werden.
 
-Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vorschau geändert worden, muss der Vergleich wiederholt werden. Die App speichert eine Sicherung des aktuellen Stands, verifiziert die geschriebenen Werte und prüft das Ergebnis abschließend über den Konfigurationskatalog. Tagesprogramme werden in einem einzigen FC16-Auftrag gesetzt. Die lokale Auftragsliste zeigt die Sicherung vor der Wiederherstellung sowie bestätigte, fehlgeschlagene und übersprungene Einträge.
+Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vorschau geändert worden, muss der Vergleich wiederholt werden. Die App speichert eine Sicherung des aktuellen Stands, verifiziert die geschriebenen Werte und prüft das Ergebnis abschließend über den Konfigurationskatalog. Tagesprogramme mit einem geänderten Register werden per FC06 geschrieben. Bei mehreren geänderten Registern verwendet der Dienst FC16 und prüft bei Modbus-Fehler 0x01 oder 0x0B den vollständig zurückgelesenen Tagesblock. Bei unveränderten Ausgangswerten kann der Dienst die geänderten Register einzeln schreiben, sofern jeder Zwischenschritt ein gültiges Tagesprogramm ergibt. Die lokale Auftragsliste zeigt die Sicherung vor der Wiederherstellung sowie bestätigte, fehlgeschlagene und übersprungene Einträge.
 
 ## TROVIS 5573 · Firmware 2.10–2.19 (Referenz 2.14) · Anlage 2.1
 
@@ -24,7 +24,7 @@ Der Katalog enthält 467 Modbus-Werte. Davon sind 207 einzelne Katalogwerte und 
 
 ## Direktes Bearbeiten
 
-Der Baum für Anlage 2.1 folgt den Kategorien Konfiguration, Parameter, Zeitprogramme, Sensoren, Firmwareversion und Seriennummer, Erweiterte Anzeige sowie Datalogging. Die Funktionsblöcke der Gruppen CO1, CO4, CO5, CO6 und CO8 wurden mit dem Modbus-Schreibkennzeichen `RO=0` und dem für die Firmware passenden TROVIS-VIEW-Gerätebaum abgeglichen. Für Anlage 2.1 sind 65 Schalter bei FW 3.11 und 34 bei FW 2.14 freigegeben. CO1‑F01, CO1‑F02 und CO1‑F03 entsprechen CL1025 bis CL1027. Vor jeder Änderung wird der aktuelle Wert gelesen und der neue Wert nach dem Schreiben kontrolliert. Für Wochenprogramme prüft der Dienst den ganzen Tagesblock und schreibt die sechs Wörter zusammen.
+Der Baum für Anlage 2.1 folgt den Kategorien Konfiguration, Parameter, Zeitprogramme, Sensoren, Firmwareversion und Seriennummer, Erweiterte Anzeige sowie Datalogging. Die Funktionsblöcke der Gruppen CO1, CO4, CO5, CO6 und CO8 wurden mit dem Modbus-Schreibkennzeichen `RO=0` und dem für die Firmware passenden TROVIS-VIEW-Gerätebaum abgeglichen. Für Anlage 2.1 sind 65 Schalter bei FW 3.11 und 34 bei FW 2.14 freigegeben. CO1‑F01, CO1‑F02 und CO1‑F03 entsprechen CL1025 bis CL1027. Vor jeder Änderung wird der aktuelle Wert gelesen und der neue Wert nach dem Schreiben kontrolliert. Für Wochenprogramme prüft der Dienst vor und nach jedem Schreibauftrag den vollständigen Tagesblock. Einzelne Registeränderungen werden mit FC06 übertragen. Bei Mehrregisteränderungen wird FC16 bevorzugt, bei einem geeigneten Übertragungsfehler ist eine kontrollierte Folge von FC06-Schreibzugriffen möglich.
 
 Die Kalender werden als zusammenhängende Modbus-Blöcke gelesen und geschrieben (HR3500 bis HR3519 und HR3520 bis HR3549). Ausgewählte Ferien gelten für Heizkreis Rk1, Trinkwasser oder beide. Der Kalenderdialog liest den aktuellen Stand. Die Vorschau zeigt Datum, Regelkreis und Kommentar. Die App schreibt die geplanten Reglerdaten erst nach Bestätigung und prüft die aktiven Einträge beim Rücklesen. Leere Ferienplätze können ihre Standard-Kreiszuordnung behalten. Kommentare gehören zur lokalen Datenbank der App und bleiben dem jeweiligen Datum oder Zeitraum zugeordnet. Kalenderdaten können weiterhin aus einer JSON-Sicherung wiederhergestellt werden.
 

@@ -48,7 +48,7 @@ DEFAULT = dict(
 )
 # A deliberately broad plausibility range for temperature telemetry, in °C.
 TEMPERATURE_RANGE = (-60, 160)
-RECENT_JOBS = 10
+RECENT_JOBS = 50
 DEVICE_DISPLAY_ORDER = (
     "sensor.vf1", "heating.flow.target", "sensor.ruef1", "sensor.af1",
     "sensor.rf1", "sensor.sf1", "hotwater.target", "heating.up1", "hotwater.slp",

@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.0.8
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.0.9
 
 [English](README.md) | Deutsch
 
@@ -10,13 +10,13 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 [TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **Neu in 1.0.8**
+> **Neu in 1.0.9**
 >
-> - Erweiterter Firmwarebereich 3.08–3.11 für den TROVIS 5573-1, einschließlich FW 3.08, 3.09 und 3.10 mit im Simulator geprüfter Parametrierung, Konfigurationssicherung und Wiederherstellung.
-> - Das voreingestellte Verbindungszeitlimit beträgt jetzt 10 Sekunden.
-> - Aktualisierte Desktop-Pakete und Docker-Images für ARM64 und AMD64 mit Benutzer-Authentifizierung.
+> - Verbesserte Schreibzugriffe auf Wochenprogramme. Einzelregisteränderungen werden per FC06 übertragen, bei geeigneten FC16-Fehlern steht für Mehrregisteränderungen ein geprüfter Einzelregisterzugriff zur Verfügung.
+> - Die scrollbare Geräteauftragsliste zeigt jetzt die letzten 50 Aufträge.
+> - Einheitliche Firmwareangaben für TROVIS 5573-1 mit FW 3.08–3.11 in der Anwendung und Konfigurationsansicht.
 >
-> Einzelheiten stehen im [Testprotokoll zum Release](TESTS.md#release-v108--20-dezember-2026).
+> Einzelheiten stehen im [Testprotokoll zum Release](TESTS.md#release-v109--20-dezember-2026).
 
 ## Hauptvorteile
 
@@ -61,9 +61,9 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.0.8`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.0.9`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.0.8` ausführen oder `TROVIS-MANAGER-v1.0.8.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.0.8.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.0.9` ausführen oder `TROVIS-MANAGER-v1.0.9.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.0.9.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
 2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
 3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
 4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
@@ -150,7 +150,7 @@ Der [Konfigurationsumfang](COVERAGE.md) dokumentiert, welche Daten die App liest
 
 Unter **Wartung → Messvergleiche** lässt sich die letzte vollständige Abfrage als Messstand speichern. Wähle **Ausgangsstand** und **Vergleichsstand**, um die Einzelwerte gegenüberzustellen. Gespeicherte Messstände kannst du einzeln löschen.
 
-Unter **Übersicht → Geräteaufträge** stehen die letzten zehn Aufträge in einer aufklappbaren Box mit scrollbarer Liste. **Liste leeren** ist auch bei eingeklappter Box sichtbar und blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar.
+Unter **Übersicht → Geräteaufträge** stehen die letzten 50 Aufträge in einer aufklappbaren Box mit scrollbarer Liste. **Liste leeren** ist auch bei eingeklappter Box sichtbar und blendet abgeschlossene Aufträge für die gewählte Verbindung aus. Laufende Aufträge und Schreibbelege für die Rückleseprüfung bleiben verfügbar.
 
 ### Wo werden meine Daten gespeichert und wie kann ich sie zurücksetzen?
 

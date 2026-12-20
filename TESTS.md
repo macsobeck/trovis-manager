@@ -1,5 +1,14 @@
 # Testprotokoll
 
+## Release v1.0.9 · 20. Dezember 2026
+
+- Alle 66 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Der im Geräteauftrag beobachtete Sonntagssollwert (Register 3040, 1023 auf 255) wurde im Simulator per FC06 geschrieben und der gesamte Tag zurückgelesen. Bei einem simulierten Schreibfehler wird nur der tatsächlich abweichende Registerwert als fehlgeschlagen angezeigt.
+- Bei einem simulierten FC16-Fehler 0x0B oder 0x01 wurde nach Rücklesen des unveränderten Tagesblocks eine gültige Einzelregisterfolge ausgeführt. Eine bereits übernommene FC16-Änderung wurde nicht wiederholt. Ein fehlgeschlagener Einzelzugriff führte zum Abbruch weiterer Änderungen.
+- Der vollständige Chrome-Browsertest einschließlich Zeitprogrammeditor und der Firmwareanzeige 3.08–3.11 in Deutsch und Englisch bestand.
+- Die Auftragsliste zeigt nach mehr als 50 Geräteaufträgen die neuesten 50 in zeitlich absteigender Reihenfolge. Aufklappen, Scrollen, Leeren und der Zugriff auf frühere Schreibbelege wurden geprüft.
+- Die lokal gebauten Docker-Images für AMD64 und ARM64 mit Versionsanzeige 1.0.9 wurden einschließlich Anmeldung, Zugriffsschutz, 10-Sekunden-Zeitlimit, Firmwareanzeige, Zeitprogrammänderung, 50 Geräteaufträgen und Healthcheck im Simulator geprüft. Der Anwender hat die Funktion des bereitgestellten AMD64-Images bestätigt. Das identische AMD64-Archiv wird im Release verwendet.
+
 ## Release v1.0.8 · 20. Dezember 2026
 
 - Alle 64 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.

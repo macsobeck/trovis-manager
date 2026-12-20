@@ -11,6 +11,7 @@ from app import Handler, HttpServer, SESSION_IDLE_TIMEOUT, SESSION_LIFETIME, Ses
 from controllers import CONTROLLER_ID, RESTART_COMMAND, SPECIAL_FUNCTIONS
 from modbus import RTU_OVER_TCP, ModbusConnectionError
 from service import DEFAULT, Service
+from schedule_rules import validate_schedule
 from simulator import Simulator
 from test_transport import RtuSimulator
 
@@ -626,6 +627,87 @@ class WorkflowTests(unittest.TestCase):
                 )
                 self.assertEqual(self.app.sim.writes, 4)
 
+    def test_schedule_single_changed_register_and_failed_readback(self):
+        self.execute("/api/read")
+        key = "week.hk1.sun"
+        start = self.app.configuration.groups[key][0]["address"]
+        old = [0, 64512, 65535, 65535, 65535, 1023]
+        desired = [0, 64512, 65535, 65535, 65535, 255]
+        respond = self.app.sim._respond
+        for fail in (False, True):
+            with self.subTest(fail=fail):
+                self.app.sim._data["holding"].update(zip(range(start, start + 6), old))
+                writes = []
+
+                def controller(pdu):
+                    if pdu[0] in (6, 16):
+                        writes.append(pdu)
+                        if pdu[0] == 16 or fail:
+                            return bytes((pdu[0] | 0x80, 11))
+                    return respond(pdu)
+
+                with patch.object(self.app.sim, "_respond", side_effect=controller):
+                    job = self.execute("/api/write", {
+                        "requestId": f"sunday-single-{fail}",
+                        "changes": [dict(id=key, old=old, value=desired)],
+                    })
+                self.assertEqual(len(writes), 1)
+                self.assertEqual(writes[0], bytes([6]) + (start + 5).to_bytes(2, "big") + (255).to_bytes(2, "big"))
+                self.assertEqual(job["status"], "partial" if fail else "done", job)
+                self.assertEqual([row["state"] for row in job["results"]], ["verified"] * 5 + ["failed" if fail else "verified"])
+                self.assertEqual(job["results"][-1]["value"], old[-1] if fail else desired[-1])
+                if fail:
+                    self.assertIn("FC06", job["results"][-1]["error"])
+                    self.assertIn("0x0B", job["results"][-1]["error"])
+                self.assertTrue(all("error" not in row for row in job["results"][:5]))
+
+    def test_schedule_fc16_gateway_error_safe_single_register_fallback(self):
+        self.execute("/api/read")
+        key = "week.hk1.sun"
+        start = self.app.configuration.groups[key][0]["address"]
+        old = [0, 1, 0, 1, 0, 1]
+        desired = [1, 0, 0, 1, 0, 1]
+        respond = self.app.sim._respond
+        for mode in ("unapplied", "applied", "fallback-failure", "illegal-function"):
+            with self.subTest(mode=mode):
+                registers = self.app.sim._data["holding"]
+                registers.update(zip(range(start, start + 6), old))
+                writes = []
+                intermediate = []
+
+                def controller(pdu):
+                    if pdu[0] == 16:
+                        writes.append((16, int.from_bytes(pdu[1:3], "big")))
+                        if mode == "applied":
+                            respond(pdu)
+                        return bytes((0x90, 1 if mode == "illegal-function" else 11))
+                    if pdu[0] == 6:
+                        address = int.from_bytes(pdu[1:3], "big")
+                        writes.append((6, address))
+                        if mode == "fallback-failure" and address == start:
+                            return bytes((0x86, 11))
+                        response = respond(pdu)
+                        intermediate.append([registers[start + i] for i in range(6)])
+                        return response
+                    return respond(pdu)
+
+                with patch.object(self.app.sim, "_respond", side_effect=controller):
+                    job = self.execute("/api/write", {
+                        "requestId": f"sunday-fallback-{mode}",
+                        "changes": [dict(id=key, old=old, value=desired)],
+                    })
+                expected_writes = [(16, start)]
+                if mode != "applied":
+                    # Remove the old interval first. Adding the new one first would create four.
+                    expected_writes.extend([(6, start + 1), (6, start)])
+                self.assertEqual(writes, expected_writes)
+                self.assertTrue(all(validate_schedule(key, words) for words in intermediate))
+                expected = desired if mode != "fallback-failure" else [0, 0, 0, 1, 0, 1]
+                self.assertEqual([registers[start + i] for i in range(6)], expected)
+                self.assertEqual(job["status"], "partial" if mode == "fallback-failure" else "done", job)
+                if mode == "fallback-failure":
+                    self.assertEqual([row["state"] for row in job["results"]], ["failed"] + ["verified"] * 5)
+
     def test_extra_configuration_rejects_malformed_dates_and_unknown_logger_sources(
         self,
     ):
@@ -651,9 +733,9 @@ class WorkflowTests(unittest.TestCase):
         self.execute("/api/read")
         payload = dict(requestId="kept-receipt", changes=[self.change()])
         write = self.execute("/api/write", payload)
-        fresh = [self.execute("/api/read")["id"] for _ in range(12)]
+        fresh = [self.execute("/api/read")["id"] for _ in range(52)]
         self.assertEqual(
-            [j["id"] for j in self.api("/api/state")[1]["jobs"]], fresh[-10:][::-1]
+            [j["id"] for j in self.api("/api/state")[1]["jobs"]], fresh[-50:][::-1]
         )
         self.assertEqual(
             self.api("/api/jobs/clear", {})[1]["error"], "JOB_CLEAR_CONFIRMATION"
@@ -820,7 +902,7 @@ class WorkflowTests(unittest.TestCase):
     def test_firmware_series_acceptance(self):
         for controller, first, last, series in (
             ("5573-214", 210, 219, "2.10–2.19"),
-            ("5573-1-311", 308, 319, "3.08–3.19"),
+            ("5573-1-311", 308, 319, "3.08–3.11"),
         ):
             self.api("/api/profile", dict(DEFAULT, controller=controller, pollSeconds=0))
             self.assertEqual(self.execute("/api/read")["status"], "done")

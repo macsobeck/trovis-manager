@@ -20,7 +20,8 @@ CONTROLLERS = {
     DEFAULT_CONTROLLER: {
         "model": "5573-1",
         "firmware": "3.11",
-        "firmwareSeries": "3.08–3.19",
+        # Documented support range displayed in the UI. Identity acceptance uses profile.json.
+        "firmwareSeries": "3.08–3.11",
         "firmwareRaw": 311,
         "nativeFirmwares": (308, 309, 310, 311),
         "system": "2.1",

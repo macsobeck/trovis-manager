@@ -9,7 +9,7 @@ const dictionaries = {
   records: ['Konfiguration', 'Configuration'],
   maintenance: ['Wartung', 'Maintenance'],
   connection: ['Verbindung', 'Connection'],
-  profileLine: ['FW 3.08–3.19 / Anlage 2.1', 'FW 3.08–3.19 / System 2.1'],
+  profileLine: ['FW 3.08–3.11 / Anlage 2.1', 'FW 3.08–3.11 / System 2.1'],
   systemLabel: ['Anlage', 'System'],
   controllerProfile: ['Reglerprofil', 'Controller profile'],
   readAll: ['Auslesen starten', 'Start reading'],
