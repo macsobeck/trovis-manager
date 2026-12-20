@@ -6,10 +6,10 @@ From the project root, run the following command using Python 3.9 or later.
 python3 packaging/windows/build.py
 ```
 
-On Windows, use `py -3` in place of `python3`. The output is `TROVIS-Web-v1.0.7-Windows-x64.zip` in the current directory. The first run downloads the official CPython 3.14.11 embedded AMD64 runtime, the corresponding python.org SPDX manifest and the tagged CPython third-party notices. Their pinned HTTPS URLs and SHA-256 digests are recorded in `build.py`. With a populated cache the build works offline.
+On Windows, use `py -3` in place of `python3`. The output is `TROVIS-Web-v1.0.8-Windows-x64.zip` in the current directory. The first run downloads the official CPython 3.14.11 embedded AMD64 runtime, the corresponding python.org SPDX manifest and the tagged CPython third-party notices. Their pinned HTTPS URLs and SHA-256 digests are recorded in `build.py`. With a populated cache the build works offline.
 
 ```sh
-python3 packaging/windows/build.py --cache windows-build-cache --offline --output TROVIS-Web-v1.0.7-Windows-x64.zip
+python3 packaging/windows/build.py --cache windows-build-cache --offline --output TROVIS-Web-v1.0.8-Windows-x64.zip
 ```
 
 The archive includes the icon-bearing native starter `TROVIS MANAGER.exe`, which opens the bundled `Start.cmd` using the Windows Shell. The prebuilt `Launcher.exe` is included with its C source and icon resource in this directory. To regenerate it with MinGW-w64, run the following commands from `packaging/windows`.

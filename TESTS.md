@@ -1,12 +1,13 @@
 # Testprotokoll
 
-## Entwicklungsstand · FW 3.08, 3.09 und 3.10
+## Release v1.0.8 · 20. Dezember 2026
 
 - Alle 64 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
 - Im Simulator wurden die Firmwarewerte 308–319 und 210–219 durch Auslesen und Schreiben mit Rückleseprüfung getestet. Abweichende Modell-, Anlagen- und Firmwarekennungen wurden abgewiesen.
 - Für FW 3.08, 3.09 und 3.10 wurden Konfigurationssicherungen mit 501 Werten sowie die Wiederherstellung im Simulator geprüft.
 - Synthetische TROVIS-VIEW-Dateien der drei Firmwarestände wurden archiviert, bytegenau heruntergeladen und zur Wiederherstellung geprüft. Bei abweichender Reglerfirmware blieben Schreibzugriffe gesperrt.
 - Der vollständige Chrome-Browsertest einschließlich aktualisierter Profilauswahl bestand.
+- Beide lokal gebauten Docker-Architekturen (AMD64 und ARM64) bestanden die Anmeldung, Zugriffsschutz, Auslesen im Simulator, Prüfung des Firmwarebereichs und des Standard-Zeitlimits von 10 Sekunden sowie den Healthcheck.
 - Die Registerkompatibilität am physischen Regler und reale TROVIS-VIEW-Dateien der zusätzlichen Firmwarestände stehen zur Prüfung aus.
 
 ## Release v1.0.7 · 18. Dezember 2026

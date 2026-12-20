@@ -819,7 +819,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_firmware_series_acceptance(self):
         for controller, first, last, series in (
-            ("5573-214", 210, 219, "2.1x"),
+            ("5573-214", 210, 219, "2.10–2.19"),
             ("5573-1-311", 308, 319, "3.08–3.19"),
         ):
             self.api("/api/profile", dict(DEFAULT, controller=controller, pollSeconds=0))

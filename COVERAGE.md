@@ -1,8 +1,8 @@
-# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.7
+# Parameter und Konfigurationssicherung · TROVIS MANAGER v1.0.8
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
-## TROVIS 5573-1 · Firmware 3.11 · Anlage 2.1
+## TROVIS 5573-1 · Firmware 3.08–3.19 (Referenz 3.11) · Anlage 2.1
 
 | Bereich | Gesicherte Modbus-Werte | Wiederherstellung in der App |
 |---|---:|---|
@@ -18,7 +18,7 @@ Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeit
 
 Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vorschau geändert worden, muss der Vergleich wiederholt werden. Die App speichert eine Sicherung des aktuellen Stands, verifiziert die geschriebenen Werte und prüft das Ergebnis abschließend über den Konfigurationskatalog. Tagesprogramme werden in einem einzigen FC16-Auftrag gesetzt. Die lokale Auftragsliste zeigt die Sicherung vor der Wiederherstellung sowie bestätigte, fehlgeschlagene und übersprungene Einträge.
 
-## TROVIS 5573 · Firmware 2.14 · Anlage 2.1
+## TROVIS 5573 · Firmware 2.10–2.19 (Referenz 2.14) · Anlage 2.1
 
 Der Katalog enthält 467 Modbus-Werte. Davon sind 207 einzelne Katalogwerte und 260 Wörter der Wochen- und Kalenderprogramme. Für Anlage 2.1 stehen 149 einzelne Einstellungen, 21 Tagesprogramme und beide Kalender zum direkten Bearbeiten zur Verfügung. Die direkte Sicherung und Wiederherstellung wurden für FW 2.14 am Simulator geprüft.
 

@@ -32,7 +32,7 @@ CONTROLLERS = {
     "5573-214": {
         "model": "5573",
         "firmware": "2.14",
-        "firmwareSeries": "2.1x",
+        "firmwareSeries": "2.10–2.19",
         "firmwareRaw": 214,
         "nativeFirmwares": (214,),
         "system": "2.1",

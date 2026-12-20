@@ -122,7 +122,7 @@ def build(entries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path("windows-build-cache"))
-    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.0.7-Windows-x64.zip"))
+    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.0.8-Windows-x64.zip"))
     parser.add_argument("--offline", action="store_true", help="Use verified local inputs only")
     args = parser.parse_args()
     data = build(collect(get_inputs(args.cache, args.offline)))
