@@ -4,7 +4,7 @@
 
 **[TROVIS MANAGER – Projektwebsite](https://macsobeck.github.io/trovis-manager/)**
 
-TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.08–3.19** und **TROVIS 5573 mit Firmware 2.10–2.19**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist in Deutsch und Englisch verfügbar. TROVIS MANAGER wird als Desktop-Anwendung für macOS, Windows und Linux sowie als **Docker-Image für ARM64 und AMD64 mit Benutzername- und Passwortschutz** bereitgestellt.
+TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.08–3.11** und **TROVIS 5573 mit Firmware 2.10–2.19**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist in Deutsch und Englisch verfügbar. TROVIS MANAGER wird als Desktop-Anwendung für macOS, Windows und Linux sowie als **Docker-Image für ARM64 und AMD64 mit Benutzername- und Passwortschutz** bereitgestellt.
 
 Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
@@ -12,7 +12,7 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 > **Neu in 1.0.8**
 >
-> - Erweiterter Firmwarebereich 3.08–3.19 für den TROVIS 5573-1, einschließlich FW 3.08, 3.09 und 3.10 mit im Simulator geprüfter Parametrierung, Konfigurationssicherung und Wiederherstellung.
+> - Erweiterter Firmwarebereich 3.08–3.11 für den TROVIS 5573-1, einschließlich FW 3.08, 3.09 und 3.10 mit im Simulator geprüfter Parametrierung, Konfigurationssicherung und Wiederherstellung.
 > - Das voreingestellte Verbindungszeitlimit beträgt jetzt 10 Sekunden.
 > - Aktualisierte Desktop-Pakete und Docker-Images für ARM64 und AMD64 mit Benutzer-Authentifizierung.
 >
@@ -108,7 +108,7 @@ Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFIL
 
 ### Welche Heizungsregler werden unterstützt?
 
-TROVIS 5573-1 mit Firmware 3.08–3.19 und TROVIS 5573 mit Firmware 2.10–2.19, jeweils mit Anlagenkennziffer 2.1. Die Registerkataloge basieren auf den Firmwareversionen 3.11 und 2.14. Für 3.08, 3.09 und 3.10 wurden die Hersteller-Parameterzuordnungen mit dem 3.11-Katalog verglichen und die bestehende Funktionalität im Simulator geprüft. Der interne Simulator unterstützt beide Profile.
+TROVIS 5573-1 mit Firmware 3.08–3.11 und TROVIS 5573 mit Firmware 2.10–2.19, jeweils mit Anlagenkennziffer 2.1. Die Registerkataloge basieren auf den Firmwareversionen 3.11 und 2.14. Für 3.08, 3.09 und 3.10 wurden die Hersteller-Parameterzuordnungen mit dem 3.11-Katalog verglichen und die bestehende Funktionalität im Simulator geprüft. Der interne Simulator unterstützt beide Profile.
 
 ### Wie passe ich die Übersicht und die Diagramme an?
 

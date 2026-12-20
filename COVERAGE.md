@@ -2,7 +2,7 @@
 
 Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seiner Modbus-Kennwörter geprüft. Sicherungen gelten für das jeweilige Reglerprofil.
 
-## TROVIS 5573-1 · Firmware 3.08–3.19 (Referenz 3.11) · Anlage 2.1
+## TROVIS 5573-1 · Firmware 3.08–3.11 (Referenz 3.11) · Anlage 2.1
 
 | Bereich | Gesicherte Modbus-Werte | Wiederherstellung in der App |
 |---|---:|---|
