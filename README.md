@@ -4,7 +4,7 @@ English | [Deutsch](README.de.md)
 
 **[TROVIS MANAGER project website](https://macsobeck.github.io/trovis-manager/)**
 
-TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.1x** and **TROVIS 5573 with firmware 2.1x**, both with system code **2.1**. The browser-based interface is available in English and German. TROVIS MANAGER is distributed as desktop applications for macOS, Windows and Linux and as an **authenticated Docker image for ARM64 and AMD64 with username and password protection**.
+TROVIS MANAGER is a substitute for the MS Windows application TROVIS-VIEW. It is a local, open-source application (GPLv3) for monitoring and configuring SAMSON TROVIS heating and district heating controllers via Modbus. It supports **SAMSON TROVIS 5573-1 with firmware 3.08, 3.09 and 3.1x** and **TROVIS 5573 with firmware 2.1x**, both with system code **2.1**. The browser-based interface is available in English and German. TROVIS MANAGER is distributed as desktop applications for macOS, Windows and Linux and as an **authenticated Docker image for ARM64 and AMD64 with username and password protection**.
 
 [Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
@@ -88,7 +88,7 @@ To build the Linux package from source, run `python3 packaging/linux/build.py --
 
 ### Connecting to a controller
 
-Under **Connection**, select the correct **Controller profile**. **Modbus TCP - Proxy** uses the proxy host and its Modbus client port. **Modbus RTU over TCP · Direct** uses the host and TCP port of a transparent TCP-to-RS485 adapter. The adapter and controller must use matching serial settings. Enter the controller unit ID and timeout in both modes. The polling interval can be set to 0 for manual operation, or to 5–86,400 seconds. **Start reading** reads the controller identity, the 13 default data points and any additionally selected device readings.
+Under **Connection**, select the correct **Controller profile**. **Modbus TCP - Proxy** uses the proxy host and its Modbus client port. **Modbus RTU over TCP · Direct** uses the host and TCP port of a transparent TCP-to-RS485 adapter. The adapter and controller must use matching serial settings. Enter the controller unit ID and timeout in both modes. The default timeout is 10 seconds. The polling interval can be set to 0 for manual operation, or to 5–86,400 seconds. **Start reading** reads the controller identity, the 13 default data points and any additionally selected device readings.
 
 Direct mode transfers RTU frames with CRC checks. Following a connection failure, a subsequent read attempt reopens the TCP connection when necessary. Writes still use current-value checks and readback verification. Measurement history and selected readings are stored per connection, including the transport mode. See the [Modbus Serial Line Specification](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13).
 
@@ -106,7 +106,7 @@ See the [controller profile](PROFILE.md) and [configuration coverage](COVERAGE.m
 
 ### Which heating controllers are supported?
 
-TROVIS 5573-1 with firmware 3.10–3.19 and TROVIS 5573 with firmware 2.10–2.19, both with system code 2.1. The register catalogs are based on firmware 3.11 and 2.14. Other versions in these ranges are accepted when connecting, with register compatibility still to be verified on hardware. The internal simulator supports both profiles.
+TROVIS 5573-1 with firmware 3.08–3.19 and TROVIS 5573 with firmware 2.10–2.19, both with system code 2.1. The register catalogs are based on firmware 3.11 and 2.14. For 3.08, 3.09 and 3.10, the manufacturer parameter assignments were compared with the 3.11 catalog and the existing functionality was tested in the simulator. Hardware verification of the additional firmware versions remains outstanding. The internal simulator supports both profiles.
 
 ### How do I customize the overview and charts?
 

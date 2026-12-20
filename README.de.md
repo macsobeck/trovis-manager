@@ -4,7 +4,7 @@
 
 **[TROVIS MANAGER – Projektwebsite](https://macsobeck.github.io/trovis-manager/)**
 
-TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.1x** und **TROVIS 5573 mit Firmware 2.1x**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist in Deutsch und Englisch verfügbar. TROVIS MANAGER wird als Desktop-Anwendung für macOS, Windows und Linux sowie als **Docker-Image für ARM64 und AMD64 mit Benutzername- und Passwortschutz** bereitgestellt.
+TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lokale Open-Source-Software (GPLv3) dient zum Auslesen, Überwachen und Konfigurieren von SAMSON-Heizungs- und Fernheizungsreglern über Modbus. Unterstützt werden **SAMSON TROVIS 5573-1 mit Firmware 3.08, 3.09 und 3.1x** und **TROVIS 5573 mit Firmware 2.1x**, jeweils mit Anlagenkennziffer **2.1**. Die browserbasierte Bedienoberfläche ist in Deutsch und Englisch verfügbar. TROVIS MANAGER wird als Desktop-Anwendung für macOS, Windows und Linux sowie als **Docker-Image für ARM64 und AMD64 mit Benutzername- und Passwortschutz** bereitgestellt.
 
 [TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
@@ -88,7 +88,7 @@ Das Linux-Paket lässt sich mit `python3 packaging/linux/build.py --output TROVI
 
 ### Mit dem Regler verbinden
 
-Unter **Verbindung** das passende **Reglerprofil** wählen. **Modbus TCP - Proxy** verwendet Host und Modbus-Clientport des TROVIS-Proxys. **Modbus RTU over TCP · Direkt** verwendet Host und TCP-Port eines transparenten TCP-zu-RS485-Adapters. Adapter und Regler müssen dieselben seriellen Einstellungen verwenden. Bei beiden Modi die Geräteadresse des Reglers und das konfigurierte Zeitlimit eintragen. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Auslesen starten** werden die Identitätswörter, die 13 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
+Unter **Verbindung** das passende **Reglerprofil** wählen. **Modbus TCP - Proxy** verwendet Host und Modbus-Clientport des TROVIS-Proxys. **Modbus RTU over TCP · Direkt** verwendet Host und TCP-Port eines transparenten TCP-zu-RS485-Adapters. Adapter und Regler müssen dieselben seriellen Einstellungen verwenden. Bei beiden Modi die Geräteadresse des Reglers und das konfigurierte Zeitlimit eintragen. Das voreingestellte Zeitlimit beträgt 10 Sekunden. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Auslesen starten** werden die Identitätswörter, die 13 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
 
 Der Direktmodus überträgt RTU-Rahmen mit CRC. Nach einem Verbindungsfehler öffnet ein erneuter Leseversuch die TCP-Verbindung bei Bedarf neu. Schreibvorgänge verwenden weiterhin die Prüfung des bisherigen Werts und das Rücklesen. Messverlauf und gespeicherte Geräteauswahl sind pro Verbindung einschließlich des Transportmodus hinterlegt. Siehe die [Modbus Serial Line Specification](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13).
 
@@ -106,7 +106,7 @@ Registerbelege, Schreibrechte und Profilgrenzen stehen im [Geräteprofil](PROFIL
 
 ### Welche Heizungsregler werden unterstützt?
 
-TROVIS 5573-1 mit Firmware 3.10–3.19 und TROVIS 5573 mit Firmware 2.10–2.19, jeweils mit Anlagenkennziffer 2.1. Die Registerkataloge basieren auf den Firmwareversionen 3.11 und 2.14. Weitere Versionen dieser Reihen werden beim Verbindungsaufbau zugelassen, ihre Registerkompatibilität muss noch am realen Regler geprüft werden. Der interne Simulator unterstützt beide Profile.
+TROVIS 5573-1 mit Firmware 3.08–3.19 und TROVIS 5573 mit Firmware 2.10–2.19, jeweils mit Anlagenkennziffer 2.1. Die Registerkataloge basieren auf den Firmwareversionen 3.11 und 2.14. Für 3.08, 3.09 und 3.10 wurden die Hersteller-Parameterzuordnungen mit dem 3.11-Katalog verglichen und die bestehende Funktionalität im Simulator geprüft. Die Hardwareprüfung der zusätzlichen Firmwareversionen steht aus. Der interne Simulator unterstützt beide Profile.
 
 ### Wie passe ich die Übersicht und die Diagramme an?
 

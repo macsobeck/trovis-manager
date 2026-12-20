@@ -20,8 +20,9 @@ CONTROLLERS = {
     DEFAULT_CONTROLLER: {
         "model": "5573-1",
         "firmware": "3.11",
-        "firmwareSeries": "3.1x",
+        "firmwareSeries": "3.08–3.19",
         "firmwareRaw": 311,
+        "nativeFirmwares": (308, 309, 310, 311),
         "system": "2.1",
         "systemRaw": 21,
         "database": "5573_1",
@@ -33,6 +34,7 @@ CONTROLLERS = {
         "firmware": "2.14",
         "firmwareSeries": "2.1x",
         "firmwareRaw": 214,
+        "nativeFirmwares": (214,),
         "system": "2.1",
         "systemRaw": 21,
         "database": "5573",

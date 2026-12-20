@@ -168,26 +168,32 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
 
     def test_backup_uses_detected_firmware(self):
-        self.app.sim._data["holding"][2] = 312
-        job = self.job("/api/config/backup", {})
-        self.assertEqual(job["status"], "done")
-        backup = self.file(job["id"])
-        self.assertEqual(backup["identity"]["firmware"], 312)
-        self.set_raw("rk1.room.day", 215)
-        key, preview = self.preview(file=backup)
-        self.assertTrue(preview["canRestore"])
+        for firmware in (308, 309, 310, 312):
+            with self.subTest(firmware=firmware):
+                self.app.sim._data["holding"][2] = firmware
+                job = self.job("/api/config/backup", {})
+                self.assertEqual(job["status"], "done", job)
+                backup = self.file(job["id"])
+                self.assertEqual(backup["identity"]["firmware"], firmware)
+                self.assertEqual(len(backup["values"]), 501)
+                self.set_raw("rk1.room.day", 215)
+                key, preview = self.preview(file=backup)
+                self.assertTrue(preview["canRestore"])
 
-        self.app.sim._data["holding"][2] = 313
-        job = self.job("/api/config/restore", self.restore(key))
-        self.assertEqual(job["error"], "CONFIG_PREVIEW_STALE")
-        self.assertEqual(self.raw("rk1.room.day"), 215)
-        job = self.job("/api/config/preview", dict(expectedProfile=self.profile, file=backup))
-        self.assertEqual(job["error"], "CONFIG_FILE_PROFILE")
+                self.app.sim._data["holding"][2] = 311
+                job = self.job("/api/config/restore", self.restore(key))
+                self.assertEqual(job["error"], "CONFIG_PREVIEW_STALE")
+                self.assertEqual(self.raw("rk1.room.day"), 215)
+                job = self.job(
+                    "/api/config/preview", dict(expectedProfile=self.profile, file=backup)
+                )
+                self.assertEqual(job["error"], "CONFIG_FILE_PROFILE")
 
-        self.app.sim._data["holding"][2] = 312
-        key, _ = self.preview(file=backup)
-        self.assertEqual(self.job("/api/config/restore", self.restore(key))["status"], "done")
-        self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
+                self.app.sim._data["holding"][2] = firmware
+                key, _ = self.preview(file=backup)
+                job = self.job("/api/config/restore", self.restore(key))
+                self.assertEqual(job["status"], "done", job)
+                self.assertEqual(self.raw("rk1.room.day"), backup["values"]["rk1.room.day"])
 
     def test_reset_confirmation_scopes_and_restart(self):
         self.app.initialize_demo_history()
@@ -424,6 +430,59 @@ class ConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(plan["schedules"][0]["value"], [[345, 1350]])
         self.assertEqual(self.app.sim.writes, 0)
+
+    def test_native_archives_match_actual_firmware(self):
+        site = self.api("/api/native-config")["site"]
+        for firmware in (308, 309, 310):
+            with self.subTest(firmware=firmware):
+                self.app.sim._data["holding"][2] = firmware
+                self.set_raw("rk1.room.day", 200)
+                content = original(str(firmware))
+                archived = self.api("/api/native-config?site=" + site, content, 201)
+                self.assertTrue(archived["metadata"]["matchesProfile"])
+                self.assertEqual(archived["metadata"]["firmware"], str(firmware))
+                native_id = archived["id"]
+                self.assertEqual(
+                    self.request("/api/native-config/" + native_id + "/file")[2],
+                    content,
+                )
+
+                self.app.sim._data["holding"][2] = 311
+                writes = self.app.sim.writes
+                job = self.job(
+                    "/api/config/preview",
+                    dict(expectedProfile=self.profile, nativeId=native_id),
+                )
+                self.assertEqual(job["error"], "NATIVE_PROFILE_MISMATCH")
+                self.assertEqual(self.app.sim.writes, writes)
+
+                self.app.sim._data["holding"][2] = firmware
+                key, preview = self.preview(nativeId=native_id)
+                self.assertTrue(preview["canRestore"], preview)
+                self.assertTrue(
+                    any(change["id"] == "rk1.room.day" for change in preview["changes"])
+                )
+                self.app.sim._data["holding"][2] = 311
+                job = self.job("/api/config/restore", self.restore(key, skipBlocked=True))
+                self.assertEqual(job["error"], "CONFIG_PREVIEW_STALE")
+                self.assertEqual(self.app.sim.writes, writes)
+
+                self.app.sim._data["holding"][2] = firmware
+                key, _ = self.preview(nativeId=native_id)
+                job = self.job("/api/config/restore", self.restore(key, skipBlocked=True))
+                self.assertEqual(job["status"], "done", job)
+                self.assertEqual(self.raw("rk1.room.day"), 195)
+
+        unverified = self.api("/api/native-config?site=" + site, original("312"), 201)
+        self.assertFalse(unverified["metadata"]["matchesProfile"])
+        self.assertEqual(
+            self.api(
+                "/api/config/preview",
+                dict(expectedProfile=self.profile, nativeId=unverified["id"]),
+                400,
+            )["error"],
+            "NATIVE_PROFILE_MISMATCH",
+        )
 
     def test_dynamic_limits_block_incompatible_hot_water_setpoint(self):
         doc = self.file()

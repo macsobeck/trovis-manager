@@ -820,7 +820,7 @@ class WorkflowTests(unittest.TestCase):
     def test_firmware_series_acceptance(self):
         for controller, first, last, series in (
             ("5573-214", 210, 219, "2.1x"),
-            ("5573-1-311", 310, 319, "3.1x"),
+            ("5573-1-311", 308, 319, "3.08–3.19"),
         ):
             self.api("/api/profile", dict(DEFAULT, controller=controller, pollSeconds=0))
             self.assertEqual(self.execute("/api/read")["status"], "done")
@@ -833,8 +833,16 @@ class WorkflowTests(unittest.TestCase):
                     self.assertTrue(state["connected"])
                     self.assertEqual(state["controller"]["firmware"], f"{firmware // 100}.{firmware % 100:02d}")
                     self.assertEqual(state["controller"]["firmwareSeries"], series)
-            job = self.execute("/api/write", dict(requestId=controller, changes=[self.change()]))
-            self.assertEqual(job["status"], "done")
+                    change = self.change()
+                    job = self.execute(
+                        "/api/write",
+                        dict(requestId=f"{controller}-{firmware}", changes=[change]),
+                    )
+                    self.assertEqual(job["status"], "done", job)
+                    self.assertEqual(
+                        self.api("/api/state")[1]["values"][change["id"]]["v"],
+                        change["value"],
+                    )
             for firmware in (first - 1, last + 1):
                 with self.subTest(controller=controller, rejected=firmware):
                     self.app.sim._data["holding"][2] = firmware
@@ -846,7 +854,7 @@ class WorkflowTests(unittest.TestCase):
     def test_profile_mismatch_blocks_writes(self):
         self.execute("/api/read")
         for model, system, firmware in (
-            (5573, 21, 309),
+            (5573, 21, 307),
             (5573, 20, 311),
             (5578, 21, 311),
         ):

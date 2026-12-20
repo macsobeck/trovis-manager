@@ -42,7 +42,7 @@ DEFAULT = dict(
     host="localhost",
     port=7112,
     unit=247,
-    timeout=2.0,
+    timeout=10.0,
     pollSeconds=60,
     controller=DEFAULT_CONTROLLER,
 )
@@ -873,10 +873,8 @@ class Service:
                 if "nativeId" in payload:
                     from native_config import mapped_native
 
-                    changes = {
-                        "native": mapped_native(self, payload["nativeId"]),
-                        "firmware": self.controller["firmwareRaw"],
-                    }
+                    native = mapped_native(self, payload["nativeId"])
+                    changes = {"native": native, "firmware": native["firmware"]}
                 else:
                     doc = payload.get("file")
                     values, dashboard = self.configuration.validate(doc)

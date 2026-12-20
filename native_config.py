@@ -129,7 +129,7 @@ def parse_original(blob):
 def matches_original(meta, controller):
     return (
         meta["database"] == controller["database"]
-        and meta["firmware"] == str(controller["firmwareRaw"])
+        and meta["firmware"] in map(str, controller["nativeFirmwares"])
         and meta["systemRaw"] == str(controller["systemRaw"])
     )
 
@@ -229,7 +229,10 @@ def mapped_native(service, key):
     meta, rows = parse_original(record[0])
     if not matches_original(meta, service.controller) or meta["consistent"] is not True:
         raise ValueError("NATIVE_PROFILE_MISMATCH")
-    return mapped_values(meta, rows, service.configuration.points.values())
+    return dict(
+        firmware=int(meta["firmware"]),
+        **mapped_values(meta, rows, service.configuration.points.values()),
+    )
 
 
 def archive_table(db):

@@ -1,5 +1,5 @@
 TROVIS MANAGER v1.0.7 · Windows 10 / 11 x64
-5573-1 · FW 3.1x und / and 5573 · FW 2.1x · Anlage / system 2.1
+5573-1 · FW 3.08–3.19 und / and 5573 · FW 2.1x · Anlage / system 2.1
 
 Deutsch
 

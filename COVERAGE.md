@@ -12,6 +12,8 @@ Der Regler wird vor jeder Sicherung, Vorschau und Wiederherstellung anhand seine
 | Feiertage, Ferien und zugehörige Kreiszuordnung | 50 | 20 Feiertage und zehn Ferienzeiträume |
 | **Summe** | **501** | **356 direkt beschreibbare Registerwerte**, vorbehaltlich Schreibfreigabe des Reglers und gültiger Abhängigkeiten |
 
+FW 3.08, 3.09 und 3.10 verwenden denselben Katalog. Die 232 mit Hersteller-IDs verknüpften Katalogpunkte besitzen in den jeweiligen TROVIS-VIEW-Gerätetabellen dieselben Zuordnungen und Zugriffskennzeichnungen wie die 3.11-Variante. Auslesen, Parametrierung, Sicherung und Wiederherstellung wurden für diese Versionen im Simulator geprüft. Die Hardwareprüfung steht aus.
+
 Die JSON-Datei enthält die Werte vor der Skalierung, die Registerbelegung, Zeitstempel, Modellkennung, Anlagenkennziffer und Firmware. Der Abschnitt `dashboard` enthält die ausgewählten Gerätewerte, die Anordnung der Kopfzeilenwerte, Kurvenfarben und Linienmuster für die Verbindung. Diese Einstellungen sind Teil der Prüfsumme und werden in der Vorschau berücksichtigt. Bei fehlenden Werten protokolliert die App jedes nicht gelesene Feld. Ältere JSON-Sicherungen mit kompatiblen Felddefinitionen können auch nach einer Katalogerweiterung als Vorschau geöffnet werden.
 
 Vor dem Schreiben liest die App die Konfiguration erneut. Sind Werte seit der Vorschau geändert worden, muss der Vergleich wiederholt werden. Die App speichert eine Sicherung des aktuellen Stands, verifiziert die geschriebenen Werte und prüft das Ergebnis abschließend über den Konfigurationskatalog. Tagesprogramme werden in einem einzigen FC16-Auftrag gesetzt. Die lokale Auftragsliste zeigt die Sicherung vor der Wiederherstellung sowie bestätigte, fehlgeschlagene und übersprungene Einträge.
@@ -32,7 +34,7 @@ Vor dem Schreiben prüft die App gekoppelte Grenzwerte und bei aktiver Fußboden
 
 ## Betriebsarten, Stationsadresse und Neustart
 
-Die Vorgaben für Rk1 und Trinkwasser verwenden HR40106 und HR40112. Auto gibt die Regelung über CL89 beziehungsweise CL95 an den Regler zurück. Die App prüft die Betriebsart nach der Änderung. Bei FW 3.11 liest sie den wirksamen Modus über HR40074 und HR40077. Betriebsmodi und Neustart sind Bedienaufträge außerhalb des wiederherstellbaren Parametersatzes. [GLT- und Auto-Verhalten](https://github.com/Tom-Bom-badil/samson_trovis_557x/discussions/87)
+Die Vorgaben für Rk1 und Trinkwasser verwenden HR40106 und HR40112. Auto gibt die Regelung über CL89 beziehungsweise CL95 an den Regler zurück. Die App prüft die Betriebsart nach der Änderung. Beim 5573-1-Profil liest sie den wirksamen Modus über HR40074 und HR40077. Betriebsmodi und Neustart sind Bedienaufträge außerhalb des wiederherstellbaren Parametersatzes. [GLT- und Auto-Verhalten](https://github.com/Tom-Bom-badil/samson_trovis_557x/discussions/87)
 
 HR40143 ist im SAMSON-Modbus-Registerplan als lesbar ausgewiesen. Nach einer Änderung in PA6 → P01 prüft die App die neue Adresse zusammen mit Modell, Anlagenkennziffer, Firmware und Regler-ID. Bei erfolgreicher Prüfung übernimmt sie die Adresse und behält die lokale Historie derselben Verbindung.
 

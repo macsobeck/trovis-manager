@@ -419,7 +419,7 @@ async function main() {
 
     await page.locator("[data-nav=connection]").click();
     assert.equal(await page.locator("#connection #controllerMaintenance, #connection #maintenanceLocalData").count(), 0);
-    assert.equal(await page.locator('#controller option[value="5573-1-311"]').textContent(), "5573-1 · FW 3.1x");
+    assert.equal(await page.locator('#controller option[value="5573-1-311"]').textContent(), "5573-1 · FW 3.08–3.19");
     assert.equal(await page.locator('#controller option[value="5573-214"]').textContent(), "5573 · FW 2.1x");
     const connectionMode = page.locator("#mode");
     assert.equal(await connectionMode.locator('[value="rtu_over_tcp"]').textContent(), "Modbus RTU over TCP · Direkt");
