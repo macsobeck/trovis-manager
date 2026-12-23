@@ -15,7 +15,8 @@ FILES = (
     "README.md", "README.de.md", "PROFILE.md", "COVERAGE.md", "TESTS.md", "LICENSE",
     "read_twice.py", "packaging/docker/build.py", "packaging/docker/healthcheck.py",
     "static/app.css", "static/app.js", "static/index.html", "static/login.html", "static/login.js", "static/logo.png", "static/native-config.js",
-    "docs/images/overview-en.png", "docs/images/overview-de.png",
+    "docs/images/overview-de.png", "docs/images/overview-en.png",
+    "docs/images/parameters-de.png", "docs/images/parameters-en.png",
     "docs/images/connection-en.png", "docs/images/connection-de.png",
 )
 

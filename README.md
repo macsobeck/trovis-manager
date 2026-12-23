@@ -36,9 +36,15 @@ For the supported controller profiles, TROVIS MANAGER offers a cross-platform al
 
 ### Plant overview
 
-![TROVIS MANAGER dashboard with selectable SAMSON TROVIS controller readings and temperature history charts](docs/images/overview-en.png)
+![TROVIS MANAGER dashboard with live readings, temperature history, fine grid lines and chart tooltip](docs/images/overview-en.png)
 
-*Overview with curve styles, register references, device readings and the collapsible device jobs panel. The screenshot uses the internal simulator.*
+*Overview of a live TROVIS 5573-1 installation using Modbus TCP, with a 48-hour measurement history, fine grid lines, chart tooltip, device readings and collapsible device jobs panel.*
+
+### Controller parameters
+
+![TROVIS MANAGER parameter view with function blocks and associated heating circuit Rk1 input fields](docs/images/parameters-en.png)
+
+*Heating circuit Rk1 with collapsible function blocks, associated parameters, register references and input fields.*
 
 ### Controller connection
 

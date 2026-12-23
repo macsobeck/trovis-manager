@@ -36,9 +36,15 @@ Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformüberg
 
 ### Anlagenübersicht
 
-![TROVIS MANAGER Anlagenübersicht mit auswählbaren SAMSON-TROVIS-Reglerwerten und Temperaturverläufen](docs/images/overview-de.png)
+![TROVIS MANAGER Anlagenübersicht mit Live-Messwerten, Temperaturverläufen, Rasterlinien und Kurven-Tooltip](docs/images/overview-de.png)
 
-*Übersicht mit Kurvenstilen, Registerreferenzen, Gerätewerten und aufklappbaren Geräteaufträgen. Der Screenshot verwendet den internen Simulator.*
+*Anlagenübersicht einer realen TROVIS-5573-1-Anlage über Modbus TCP mit 48-Stunden-Messverlauf, Kurven-Tooltip, Gerätewerten und aufklappbaren Geräteaufträgen.*
+
+### Reglerparameter
+
+![TROVIS MANAGER Parameteransicht mit Funktionsblöcken und zugehörigen Eingabefeldern des Heizkreises Rk1](docs/images/parameters-de.png)
+
+*Heizkreis Rk1 mit aufklappbaren Funktionsblöcken, zugehörigen Parametern, Registerreferenzen und Eingabefeldern.*
 
 ### Reglerverbindung
 
