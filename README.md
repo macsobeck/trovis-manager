@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.0.9
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.1
 
 English | [Deutsch](README.de.md)
 
@@ -10,13 +10,13 @@ Use of TROVIS MANAGER is at your own discretion.
 
 [Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **What’s new in 1.0.9**
+> **What’s new in 1.1**
 >
-> - Improved weekly schedule writes. Single-register changes use FC06, with a verified single-register fallback for eligible FC16 failures involving multiple registers.
-> - The scrollable device job list now displays the 50 latest jobs.
-> - Consistent firmware support information in the application and configuration view for TROVIS 5573-1, FW 3.08–3.11.
+> - Redesigned parameter and configuration tree with collapsible function blocks and parameter groups arranged similarly to TROVIS-VIEW.
+> - Function block settings and heating curve parameters appear dynamically according to the selected configuration, including pending changes before confirmation.
+> - Added meter bus configuration (CO6 F10) for WMZ1–WMZ6 on TROVIS 5573-1, including meter addresses, meter types, readout modes and tariff switching.
 >
-> See the [release test results](TESTS.md#release-v109--20-dezember-2026) for details.
+> See the [version 1.1 test results](TESTS.md#version-11--23-dezember-2026) for details.
 
 ## Key features
 
@@ -61,9 +61,9 @@ The macOS package and Linux app icon open a dedicated window. On macOS, **Window
 
 ## Docker distribution
 
-From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.0.9`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
+From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
 
-1. For a build from source, extract the source archive or clone the repository. For a prepared image, run `docker pull macsobeck/trovis-manager:1.0.9` or import `TROVIS-MANAGER-v1.0.9.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.0.9.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
+1. For a build from source, extract the source archive or clone the repository. For a prepared image, run `docker pull macsobeck/trovis-manager:1.1` or import `TROVIS-MANAGER-v1.1.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.1.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
 2. Set your own strong password in `.env` under `TROVIS_PASSWORD` and protect the file with `chmod 600 .env`. Compose passes the credentials through environment variables for compatibility with NAS installations. The service also supports `TROVIS_PASSWORD_FILE` for installations using a password file.
 3. The Compose file runs the container as UID/GID `1000:1000`. Ensure this user can read and write the mounted project directory and its existing database, or adjust the `user:` entry to the appropriate local UID/GID. When migrating from the previous named volume, copy the existing database to the mounted directory with the service stopped.
 4. Run `docker compose up -d --build` for a source build or `docker compose up -d` for an imported image. Open the configured address and enter the username and password on the bilingual TROVIS MANAGER sign-in page.
@@ -120,11 +120,11 @@ Under **Overview → Curve styles**, choose a color and line pattern for each pl
 
 ### How do I read and edit controller parameters?
 
-**Parameters → Read controller parameters** loads the system 2.1 parameter tree. Each reading shows the date and time of the last read next to its register number. Under **Configuration**, the function blocks CO1, CO4, CO5, CO6 and CO8 group their corresponding supported registers into collapsible sections. For example, CO1 F12 contains the heating circuit controller parameters, and CO4 F14 contains the thermal disinfection settings. The parameter branches retain the other settings. On wide displays the parameters appear in two columns. **Writable parameters only** filters to available editors.
+**Parameters → Read controller parameters** loads the system 2.1 parameter tree. Each reading shows the date and time of the last read next to its register number. Under **Configuration**, the function blocks CO1, CO4, CO5, CO6 and CO8 group their corresponding supported registers into collapsible sections. Selecting **On** immediately displays the associated parameters. Selecting **Off** hides inactive settings, while pending parameter edits remain visible for review. CO1 F12 switches between the two-point and three-point controller parameters, and CO1 F11 controls the visibility of the four-point heating curve in the heating circuit parameter branch. On TROVIS 5573-1, CO6 F10 displays the settings for WMZ1–WMZ6, including the combined WMZ1 readout mode and tariff switching selection. Changes are sent to the controller after review and confirmation. On wide displays the parameters appear in two columns. **Writable parameters only** filters to available editors.
 
 Under **Time programs**, edit the daily schedules for heating circuit Rk1, the domestic hot water circuit and the circulation pump. Each day can contain up to three periods in 15-minute increments. **Stage change** adds the entries to the shared write review.
 
-The **Heating circuit Rk1** and **Domestic hot water circuit** branches provide **Auto**, **Standby**, **Day** and **Night**. **Auto** returns control to the controller. Under **Configuration → Domestic hot water circuit → CO4 F14**, enable or disable thermal disinfection and select its weekday, start, end, temperature and holding time.
+Under **Sensors → Operation**, choose **Auto**, **Standby**, **Day** and **Night** for heating and domestic hot water. **Auto** returns control to the controller. Under **Configuration → Domestic hot water circuit → CO4 F14**, enable or disable thermal disinfection and select its weekday, start, end, temperature and holding time.
 
 ### How do I edit public holidays and vacation periods?
 

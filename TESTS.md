@@ -1,10 +1,11 @@
 # Testprotokoll
 
-## Entwicklungsstand · Funktionsblock- und Parametergruppierung
+## Version 1.1 · 23. Dezember 2026
 
-- Alle 66 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
-- Der Chrome-Browsertest prüfte die Zuordnung der unterstützten Register zu den Funktionsblöcken CO1, CO4, CO5, CO6 und CO8, die Reihenfolge der allgemeinen Heizkreis- und Trinkwasserparameter sowie die Sensorengruppen. Für beide Profile erschien jedes vorhandene Parameterfeld genau einmal. Auch die Filterung auf schreibbare Parameter, aufklappbare Gruppen, der Sprachwechsel und Schreibzugriffe mit Rücklesen wurden geprüft.
-- Die zweispaltigen Funktionsgruppen und die einspaltige Ansicht bei 390 Pixeln Breite wurden im Browser visuell geprüft. Die Sensorengruppen verwenden auf breiten Fenstern den zweispaltigen Wertebereich.
+- Alle 67 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Der Chrome-Browsertest prüfte den aktualisierten Parameterbaum beider Reglerprofile, die Zuordnung zu den Funktionsblöcken, die Reihenfolge der Heizkreis- und Trinkwasserparameter und das dynamische Ein- und Ausblenden anhand der Reglerwerte und vorgemerkten Dropdown-Änderungen. Filterung, Sprachwechsel, zweispaltige Darstellung, einspaltige Ansicht bei 390 Pixeln und Versionsanzeige 1.1 wurden ebenfalls geprüft.
+- Die neu ergänzten 18 Zählerbusregister wurden im Simulator gelesen. Die Aktivierung von CO6 F10 und die Änderung von Zählerbusadresse, Typenschlüssel und kombiniertem Auslesemodus mit Tarifumschaltung wurden einschließlich Rücklesen und Ablehnung eines ungültigen Werts geprüft. Die Konfigurationssicherung des 5573-1 umfasst 519 Registerwerte.
+- Die Modbus-Zuordnung der neu ergänzten Zählerbusparameter wurde mit der Hersteller-Registerliste und den TROVIS-VIEW-Gerätetabellen für FW 3.08–3.11 abgeglichen. Der Zugriff auf diese Register am physischen Regler steht zur Prüfung aus.
 
 ## Release v1.0.9 · 20. Dezember 2026
 

@@ -1,4 +1,4 @@
-TROVIS MANAGER v1.0.9 · Windows 10 / 11 x64
+TROVIS MANAGER v1.1 · Windows 10 / 11 x64
 5573-1 · FW 3.08–3.11 und / and 5573 · FW 2.10–2.19 · Anlage / system 2.1
 
 Deutsch

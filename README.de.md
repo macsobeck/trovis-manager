@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.0.9
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1
 
 [English](README.md) | Deutsch
 
@@ -10,13 +10,13 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 [TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **Neu in 1.0.9**
+> **Neu in 1.1**
 >
-> - Verbesserte Schreibzugriffe auf Wochenprogramme. Einzelregisteränderungen werden per FC06 übertragen, bei geeigneten FC16-Fehlern steht für Mehrregisteränderungen ein geprüfter Einzelregisterzugriff zur Verfügung.
-> - Die scrollbare Geräteauftragsliste zeigt jetzt die letzten 50 Aufträge.
-> - Einheitliche Firmwareangaben für TROVIS 5573-1 mit FW 3.08–3.11 in der Anwendung und Konfigurationsansicht.
+> - Überarbeiteter Parameter- und Konfigurationsbaum mit aufklappbaren Funktionsblöcken und einer an TROVIS-VIEW orientierten Gruppierung.
+> - Dynamische Anzeige der zugehörigen Funktionsblock- und Heizkennlinienparameter abhängig von der gewählten Konfiguration. Vorgemerkte Änderungen werden bereits vor der Bestätigung berücksichtigt.
+> - Erweiterte Zählerbuskonfiguration (CO6 F10) für WMZ1–WMZ6 beim TROVIS 5573-1 einschließlich Zählerbusadressen, Typenschlüsseln, Auslesemodi und Tarifumschaltung.
 >
-> Einzelheiten stehen im [Testprotokoll zum Release](TESTS.md#release-v109--20-dezember-2026).
+> Einzelheiten stehen im [Testprotokoll zu Version 1.1](TESTS.md#version-11--23-dezember-2026).
 
 ## Hauptvorteile
 
@@ -61,9 +61,9 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.0.9`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.0.9` ausführen oder `TROVIS-MANAGER-v1.0.9.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.0.9.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.1` ausführen oder `TROVIS-MANAGER-v1.1.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
 2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
 3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
 4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
@@ -120,11 +120,11 @@ Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein L
 
 ### Wie lese und bearbeite ich Reglerparameter?
 
-**Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. Bei jedem gelesenen Wert stehen Datum und Uhrzeit der letzten Abfrage neben der Registernummer. Unter **Konfiguration** bündeln die Funktionsblöcke CO1, CO4, CO5, CO6 und CO8 die zugehörigen unterstützten Register in aufklappbaren Abschnitten. So enthält etwa CO1 F12 die Regelparameter des Heizkreises und CO4 F14 die Einstellungen der thermischen Desinfektion. In den Parameterzweigen stehen die übrigen Einstellungen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+**Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. Bei jedem gelesenen Wert stehen Datum und Uhrzeit der letzten Abfrage neben der Registernummer. Unter **Konfiguration** bündeln die Funktionsblöcke CO1, CO4, CO5, CO6 und CO8 die zugehörigen unterstützten Register in aufklappbaren Abschnitten. Bei Auswahl von **Ein** werden die zugehörigen Parameter sofort eingeblendet. Bei **Aus** werden inaktive Einstellungen ausgeblendet. Bereits vorgemerkte Parameteränderungen bleiben zur Prüfung sichtbar. CO1 F12 schaltet zwischen den Parametern der Zwei- und Dreipunktregelung um, CO1 F11 steuert die Anzeige der 4-Punkte-Kennlinie im Parameterzweig des Heizkreises. Beim TROVIS 5573-1 zeigt CO6 F10 die Einstellungen für WMZ1–WMZ6 einschließlich der gemeinsamen Auswahl für Auslesemodus und Tarifumschaltung von WMZ1 an. Die Änderungen werden nach Prüfung und Bestätigung an den Regler übertragen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
 
 Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15-Minuten-Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
 
-In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Konfiguration → Trinkwasserkreis → CO4 F14** lässt sich die thermische Desinfektion ein- oder ausschalten. Wochentag, Start, Ende, Temperatur und Haltezeit sind dort ebenfalls einstellbar.
+Unter **Sensoren → Betrieb** stehen für Heizung und Trinkwasser **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Konfiguration → Trinkwasserkreis → CO4 F14** lässt sich die thermische Desinfektion ein- oder ausschalten. Wochentag, Start, Ende, Temperatur und Haltezeit sind dort ebenfalls einstellbar.
 
 ### Wie bearbeite ich Feiertage und Ferien?
 
