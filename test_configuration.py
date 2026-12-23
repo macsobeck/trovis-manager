@@ -175,7 +175,7 @@ class ConfigurationTests(unittest.TestCase):
                 self.assertEqual(job["status"], "done", job)
                 backup = self.file(job["id"])
                 self.assertEqual(backup["identity"]["firmware"], firmware)
-                self.assertEqual(len(backup["values"]), 501)
+                self.assertEqual(len(backup["values"]), 519)
                 self.set_raw("rk1.room.day", 215)
                 key, preview = self.preview(file=backup)
                 self.assertTrue(preview["canRestore"])
@@ -313,7 +313,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_roundtrip_scalars_and_day_with_lost_confirmation(self):
         doc = self.file()
         changed_style = self.curve_style("sensor.vf1", {"pattern": "dotted"})
-        self.assertEqual(len(doc["values"]), 501)
+        self.assertEqual(len(doc["values"]), 519)
         self.assertEqual(doc["missing"], {})
         pc = "rk1.room.day"
         hour = "week.hk1.mon.1"

@@ -1289,7 +1289,8 @@ const parameterBlockMembers = {
     'co6.f01': [],
     'co6.f02': [],
     'co6.f07': [],
-    'co6.f10': [],
+    'co6.f10': Array.from({length:6}, (_, i) =>
+      ['address', 'type', 'mode'].map(field => `meter.wmz${i + 1}.${field}`)).flat(),
     'co6.f11': ['meter.flow-limit', 'meter.heating-flow-limit', 'meter.dhw-flow-limit', 'meter.flow-correction'],
     'co6.f12': ['meter.dhw-power-limit', 'meter.power-correction'],
     'co6.f13': [],
@@ -1414,7 +1415,11 @@ function parameterEditor(p) {
     const old = drafts.get(p.id)?.old ?? state.parameterValues?.[p.id]?.v ?? state.values[p.id]?.v;
     if (!input.value && !input.validity.badInput) drafts.delete(p.id);
     else drafts.set(p.id, {old, text: input.value, invalid: !input.validity.valid});
-    updateCount();
+    if (/^co\d+\.f\d+$/.test(p.id)) {
+      const focused = document.activeElement === input;
+      renderParams();
+      if (focused && !input.isConnected) byId('params').querySelector(`select[data-id="${p.id}"]`)?.focus({preventScroll:true});
+    } else updateCount();
   });
   return input;
 }
@@ -1556,15 +1561,49 @@ function parameterSection(node, groups, blocks, onlyWritable, root = false) {
   return section;
 }
 
-// Heating circuit visibility follows the read-back function blocks, not pending edits.
+// Use a valid selected target immediately; readings remain the write baseline.
+function functionBlockValue(id, values) {
+  const draft = drafts.get(id);
+  if (draft && !draft.invalid && ['0', '1'].includes(draft.text)) return Number(draft.text);
+  return values[id]?.v;
+}
+
+// A disabled function hides its members. F12 chooses between two types of regulation.
+// Keep unknown switches visible (e.g. unavailable CO6 switches in the 2.14 catalog).
+function inactiveBlockParameters(values) {
+  const hidden = new Set();
+  for (const definitions of Object.values(parameterBlockMembers)) {
+    for (const [id, members] of Object.entries(definitions)) {
+      if (!id.startsWith('co')) continue;
+      if (id === 'co5.f05-f06') {
+        if (functionBlockValue('co5.f05', values) === 0 && functionBlockValue('co5.f06', values) === 0) {
+          hidden.add('outdoor.adjustment-delay');
+        }
+        continue;
+      }
+      const enabled = functionBlockValue(id, values);
+      if (id === 'co1.f12' || id === 'co4.f12') {
+        if (enabled === 0 || enabled === 1) {
+          const group = id === 'co1.f12' ? 'rk1' : 'dhw';
+          const inactive = enabled === 1 ? ['hysteresis', 'min-on', 'min-off'] : ['kp', 'tn', 'tv', 'ty'];
+          inactive.forEach(key => hidden.add(`${group}.controller.${key}`));
+        }
+      } else if (enabled === 0) {
+        members.forEach(member => hidden.add(member));
+      }
+    }
+  }
+  return hidden;
+}
+
 // See SAMSON EB 5573-1, sections 16.2.1–16.2.2, 16.4.4 and 16.4.11.
 function heatingParameterVisible(id, values) {
-  const outdoor = values['co1.f02']?.v;
-  const returnSensor = values['co1.f03']?.v;
-  const fourPoint = values['co1.f11']?.v;
+  const outdoor = functionBlockValue('co1.f02', values);
+  const returnSensor = functionBlockValue('co1.f03', values);
+  const fourPoint = functionBlockValue('co1.f11', values);
   const fixed = outdoor === 0;
   const useFourPoint = outdoor === 1 && fourPoint === 1;
-  const cooling = values['co1.f04']?.v === 1;
+  const cooling = functionBlockValue('co1.f04', values) === 1;
   if (id.startsWith('rk1.fixed.')) return outdoor !== 1;
   if (id.startsWith('rk1.four-point.')) {
     if (fixed || fourPoint === 0) return false;
@@ -1577,9 +1616,9 @@ function heatingParameterVisible(id, values) {
   if (id === 'rk1.return.maximum') return returnSensor !== 0 && (!useFourPoint || cooling);
   if (id.startsWith('rk1.outdoor.')) return !fixed;
   if (id.startsWith('rk1.room.')) {
-    return !fixed && (!useFourPoint || values['co1.f07']?.v !== 0 || values['co1.f09']?.v !== 0);
+    return !fixed && (!useFourPoint || functionBlockValue('co1.f07', values) !== 0 || functionBlockValue('co1.f09', values) !== 0);
   }
-  if (id === 'rk1.binary.request') return values['co1.f17']?.v !== 0;
+  if (id === 'rk1.binary.request') return functionBlockValue('co1.f17', values) !== 0;
   return true;
 }
 
@@ -1591,8 +1630,10 @@ function renderParams() {
   // Plant 2.1 has no separate primary heat exchanger control circuit.
   if (state.controller.system === '2.1') hidden.add('rk1.primary.boost');
   const values = state.parameterValues || {};
+  const inactive = inactiveBlockParameters(values);
   const points = new Map((state.parameterPoints || [])
-    .filter(p => !hidden.has(p.id) && (p.group !== 'rk1' || drafts.has(p.id) || heatingParameterVisible(p.id, values)))
+    .filter(p => !hidden.has(p.id) && (drafts.has(p.id) ||
+      (!inactive.has(p.id) && (p.group !== 'rk1' || heatingParameterVisible(p.id, values)))))
     .map(p => [p.id, p]));
   const onlyWritable = byId('onlyWritable').checked;
   const signature = JSON.stringify([language, profileKey, onlyWritable, [...points.keys()]]);

@@ -512,7 +512,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_controller_parameters_read_write_and_dependent_limits(self):
         path = "/api/state?parameters=1"
-        views = [("5573-1-311", 387, 205), ("5573-214", 354, 174)]
+        views = [("5573-1-311", 405, 223), ("5573-214", 354, 174)]
         for controller, fields, writable in views:
             with self.subTest(controller=controller):
                 self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
@@ -565,6 +565,25 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(
                         (status, rejected["error"]), (400, "PARAMETER_NOT_WRITABLE")
                     )
+
+    def test_meter_bus_parameters(self):
+        self.execute("/api/parameters/read")
+        values = self.api("/api/state?parameters=1")[1]["parameterValues"]
+        desired = {"co6.f10": 1, "meter.wmz1.address": 42,
+                   "meter.wmz1.type": 3, "meter.wmz1.mode": 129}
+        job = self.execute("/api/write", {
+            "requestId": "meter-bus",
+            "changes": [dict(id=key, old=values[key]["v"], value=value)
+                        for key, value in desired.items()],
+        })
+        self.assertEqual([r["state"] for r in job["results"]], ["verified"] * len(desired))
+        current = self.api("/api/state?parameters=1")[1]["parameterValues"]
+        self.assertEqual({key: current[key]["v"] for key in desired}, desired)
+        status, error = self.api("/api/write", {
+            "requestId": "meter-bus-invalid-tariff",
+            "changes": [dict(id="meter.wmz1.mode", old=129, value=128)],
+        })
+        self.assertEqual((status, error["error"]), (400, "VALUE_OUT_OF_RANGE"))
 
     def test_plant_21_function_blocks_and_atomic_program_writes(self):
         state_url = "/api/state?parameters=1"

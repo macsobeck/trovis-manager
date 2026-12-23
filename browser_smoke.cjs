@@ -197,12 +197,12 @@ async function main() {
     assert.ok(saved.dashboard.devicePoints.includes("system.alarm"));
     assert.deepEqual(saved.dashboard.topDevicePoints, customTop);
     await page.locator("[data-nav=parameters]").click();
-    const checkedPoints = ["co1.f01", "rk1.controller.ty", "week.hk1.mon"];
+    const checkedPoints = ["co1.f01", "rk1.controller.hysteresis", "week.hk1.mon"];
     const parameterTime = id => page.locator(`#params .paramrow[data-id="${id}"] .parameter-read-time`);
     await parameterTime(checkedPoints[0]).waitFor({state: "attached"});
     assert.equal(await parameterTime(checkedPoints[0]).getAttribute("datetime"), null);
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
-    assert.equal(parameters.done, 387);
+    assert.equal(parameters.done, 405);
     await expectSubmissionNotice();
     const extras = await get("/api/state?parameters=1");
     for (const id of checkedPoints) {
@@ -211,8 +211,8 @@ async function main() {
       assert.match(await parameterTime(id).evaluate(node => node.previousElementSibling.textContent), /^(CL|HR)\d+/);
       assert.equal(await parameterTime(id).evaluate(node => node.hidden), false);
     }
-    assert.ok(extras.parameterValues["co1.f01"].ts < extras.parameterValues["rk1.controller.ty"].ts);
-    assert.equal(extras.parameterPoints.filter(p => p.write).length, 205);
+    assert.ok(extras.parameterValues["co1.f01"].ts < extras.parameterValues["rk1.controller.hysteresis"].ts);
+    assert.equal(extras.parameterPoints.filter(p => p.write).length, 223);
     assert.deepEqual(await page.locator('#params > details').evaluateAll(rows => rows.map(row => row.dataset.group)),
       ['configuration','parameters','programs','sensors','identification','roomDisplay','logging']);
     assert.deepEqual(await page.locator('#params [data-group="programs"] > .parameter-branches > details')
@@ -225,8 +225,8 @@ async function main() {
     const hiddenForStandardHeating = p => expertIds.includes(p.id) ||
       ['rk1.primary.boost', 'rk1.binary.request', 'rk1.fixed.day', 'rk1.fixed.night'].includes(p.id) ||
       p.id.startsWith('rk1.four-point.');
-    const displayedParameters = extras.parameterPoints.filter(p => p.id !== 'co1.f15' && !hiddenForStandardHeating(p));
-    assert.deepEqual((await parameterRows('#params')).sort(), displayedParameters.map(p => p.id).sort());
+    const meterIds = Array.from({length:6}, (_, i) =>
+      ['address','type','mode'].map(field => `meter.wmz${i + 1}.${field}`)).flat();
     const expectedBlocks = {
       'co1.f03': ['co1.f03','rk1.return.limit-factor'],
       'co1.f05': ['co1.f05','rk1.floor-drying.56','rk1.floor-drying.59','rk1.floor-drying.60','rk1.floor-drying.61','rk1.floor-drying.62'],
@@ -242,6 +242,7 @@ async function main() {
       'co5.f04': ['co5.f04','summer.start','summer.start-days','summer.end','summer.end-days','summer.outdoor-limit'],
       'co5.f05-f06': ['co5.f05','co5.f06','outdoor.adjustment-delay'],
       'co5.f09': ['co5.f09','frost.limit'],
+      'co6.f10': ['co6.f10', ...meterIds],
       'co6.f11': ['co6.f11','meter.flow-limit','meter.heating-flow-limit','meter.dhw-flow-limit','meter.flow-correction'],
       'co6.f12': ['co6.f12','meter.dhw-power-limit','meter.power-correction'],
       'co8.f01': ['co8.f01'],
@@ -249,7 +250,38 @@ async function main() {
       'sensor-measurements': ['sensor.af1','sensor.sf1','sensor.sf2','sensor.rf2','sensor.ruef1','sensor.ruef2','sensor.rf1','sensor.vf1','sensor.vf2','sensor.vf3','sensor.vf4','sensor.fg1','sensor.fg2'],
       'sensor-operation': ['heating.up1','hotwater.zp','hotwater.slp','rk1.operating-mode','dhw.operating-mode']
     };
-    for (const [id, ids] of Object.entries(expectedBlocks)) assert.deepEqual(await blockRows(id), ids, id);
+    const inactiveInBothProfiles = new Set([
+      ...['co1.f05','co1.f09','co1.f13','co4.f03','co4.f06','co4.f08','co4.f13','co4.f14']
+        .flatMap(id => expectedBlocks[id].slice(1)),
+      ...['rk1','dhw'].flatMap(group => ['kp','tn','tv','ty'].map(field => `${group}.controller.${field}`))
+    ]);
+    const inactiveModern = new Set([...inactiveInBothProfiles,
+      ...['co5.f04','co6.f10','co6.f11','co6.f12'].flatMap(id => expectedBlocks[id].slice(1)),
+      'outdoor.adjustment-delay'
+    ]);
+    const displayedParameters = extras.parameterPoints.filter(p => p.id !== 'co1.f15' &&
+      !hiddenForStandardHeating(p) && !inactiveModern.has(p.id));
+    assert.deepEqual((await parameterRows('#params')).sort(), displayedParameters.map(p => p.id).sort());
+    for (const [id, ids] of Object.entries(expectedBlocks)) {
+      assert.deepEqual(await blockRows(id), ids.filter(key => !inactiveModern.has(key)), id);
+    }
+    const modbusGroup = page.locator('#params [data-group="modbus"]');
+    await modbusGroup.locator(':scope > summary').click();
+    const busSwitch = modbusGroup.locator('select[data-id="co6.f10"]');
+    await busSwitch.selectOption('1');
+    assert.deepEqual(await blockRows('co6.f10'), expectedBlocks['co6.f10']);
+    assert.equal((await get('/api/state?parameters=1')).parameterValues['co6.f10'].v, 0);
+    const meterMode = modbusGroup.locator('select[data-id="meter.wmz1.mode"]');
+    assert.equal(await meterMode.locator('option[value="129"]').count(), 1);
+    await busSwitch.selectOption('0');
+    assert.deepEqual(await blockRows('co6.f10'), ['co6.f10']);
+    await busSwitch.selectOption('');
+    const flowLimitSwitch = modbusGroup.locator('select[data-id="co6.f11"]');
+    await flowLimitSwitch.selectOption('1');
+    assert.deepEqual(await blockRows('co6.f11'), expectedBlocks['co6.f11']);
+    await flowLimitSwitch.selectOption('');
+    assert.deepEqual(await blockRows('co6.f11'), ['co6.f11']);
+    await modbusGroup.locator(':scope > summary').click();
     const normalHeatingRows = ['rk1.curve.slope','rk1.curve.level','rk1.flow.minimum','rk1.flow.maximum',
       'rk1.outdoor.start.day','rk1.return.slope','rk1.return.level','rk1.return.base','rk1.return.maximum',
       'rk1.room.day','rk1.outdoor.stop.day','rk1.room.night','rk1.outdoor.stop.night'];
@@ -329,6 +361,8 @@ async function main() {
     await page.locator("#language").selectOption("en");
     await runtimeBlock.locator(':scope > summary').click();
     assert.equal(await runtimeBlock.evaluate(node => node.open), true);
+    await runtimeBlock.locator('select[data-id="co1.f12"]').selectOption('1');
+    assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12'].filter(id => !['rk1.controller.hysteresis','rk1.controller.min-on','rk1.controller.min-off'].includes(id)));
     if (process.env.PARAMETERS_SCREENSHOT) {
       await page.waitForFunction(() => !document.querySelector("#readParameters").disabled &&
         !document.querySelector('input[data-id="rk1.controller.ty"]').disabled);
@@ -355,7 +389,7 @@ async function main() {
     const write = await submit("#send", "/api/write");
     await page.reload();
     const result = await finished(write);
-    assert.equal(result.results[0].value, target, JSON.stringify(result));
+    assert.equal(result.results.find(row => row.id === "rk1.room.day").value, target, JSON.stringify(result));
     assert.equal(result.results.find(row => row.id === runtime).value, newRuntime);
     for (const id of Object.keys(newSwitches)) {
       assert.equal(result.results.find(row => row.id === id).value, newSwitches[id]);
@@ -533,9 +567,9 @@ async function main() {
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
     const legacyParameters = await get("/api/state?parameters=1");
-    assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.filter(p => !hiddenForStandardHeating(p)).map(p => p.id).sort());
+    assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.filter(p => !hiddenForStandardHeating(p) && !inactiveInBothProfiles.has(p.id)).map(p => p.id).sort());
     assert.deepEqual(await blockRows('rk1'), normalHeatingRows);
-    assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12']);
+    assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12'].filter(id => !inactiveInBothProfiles.has(id)));
     assert.deepEqual(await blockRows('co5.f04'), expectedBlocks['co5.f04'].slice(1));
     assert.deepEqual(await blockRows('co6.f11'), expectedBlocks['co6.f11'].slice(1));
     assert.equal(await page.locator('#params [data-group="co8.f01"]').count(), 0);
