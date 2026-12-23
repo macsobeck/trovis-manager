@@ -552,6 +552,7 @@ function route() {
     if (a.dataset.nav === page) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  if (page !== 'overview') hideChartHover();
   if (state && page === 'overview') {
     drawChart();
     if (Date.now() - lastHistory > 15000) loadHistory();
@@ -1052,6 +1053,27 @@ function drawPlot(canvas, group, {rows, start, now, maxGap}) {
   const right = width - 12, top = 11, bottom = height - 23;
   const x = time => left + (time - start) / (now - start) * (right - left);
   const y = value => bottom - (value - axis.min) / (axis.max - axis.min) * (bottom - top);
+  const ticks = width < 450 ? 3 : 5;
+  // Subdivide each labeled time interval and each numeric value interval.
+  const columns = (ticks - 1) * 3;
+  ctx.strokeStyle = '#e6eae3';
+  if (group.unit !== 'switch') {
+    for (let index = 1; index < axis.ticks.length; index++) {
+      const row = Math.round(y((axis.ticks[index - 1] + axis.ticks[index]) / 2)) + .5;
+      ctx.beginPath();
+      ctx.moveTo(left, row);
+      ctx.lineTo(right, row);
+      ctx.stroke();
+    }
+  }
+  for (let index = 1; index < columns; index++) {
+    const column = Math.round(left + (right - left) * index / columns) + .5;
+    ctx.strokeStyle = index % 3 === 0 ? '#dce1d9' : '#e6eae3';
+    ctx.beginPath();
+    ctx.moveTo(column, top);
+    ctx.lineTo(column, bottom);
+    ctx.stroke();
+  }
   ctx.textAlign = 'right';
   ctx.strokeStyle = '#dce1d9';
   for (const value of axis.ticks) {
@@ -1063,7 +1085,6 @@ function drawPlot(canvas, group, {rows, start, now, maxGap}) {
     ctx.stroke();
   }
 
-  const ticks = width < 450 ? 3 : 5;
   for (let index = 0; index < ticks; index++) {
     const time = start + (now - start) * index / (ticks - 1);
     ctx.textAlign = index === 0 ? 'left' : index === ticks - 1 ? 'right' : 'center';
@@ -1121,7 +1142,118 @@ function drawPlot(canvas, group, {rows, start, now, maxGap}) {
       ctx.fill();
     }
   }
+  return {canvas, group, rows, start, now, maxGap, left, right, top, bottom, x, y};
 }
+
+const chartPanel = byId('chart').closest('.trend');
+const chartHover = byId('chartHover');
+const chartTooltip = byId('chartTooltip');
+let chartPlots = [], chartPointer = null;
+
+function hideChartHover() {
+  chartPointer = null;
+  chartHover.hidden = true;
+}
+
+// Snap to a recorded reading. Across a disconnected section, only points
+// immediately adjacent to the pointer are eligible; never interpolate missing data.
+function nearestPlotSample(plot, pointerX) {
+  const time = plot.start + (pointerX - plot.left) / (plot.right - plot.left) * (plot.now - plot.start);
+  let nearest = null, distance = Infinity, connected = false, previous = null;
+  for (const row of plot.rows) {
+    if (plot.group.points.some(point => Number.isFinite(row.values[point.id]))) {
+      const delta = Math.abs(plot.x(row.ts) - pointerX);
+      if (delta < distance) {
+        nearest = row;
+        distance = delta;
+      }
+    }
+    if (previous && previous.ts <= time && time <= row.ts && row.ts - previous.ts <= plot.maxGap) {
+      connected = plot.group.points.some(point => Number.isFinite(previous.values[point.id]) &&
+        Number.isFinite(row.values[point.id]));
+    }
+    previous = row;
+  }
+  return distance <= 6 || connected ? nearest : null;
+}
+
+function renderChartHover() {
+  if (!chartPointer || page !== 'overview' || interfaceClosed) {
+    chartHover.hidden = true;
+    return;
+  }
+  const active = chartPlots.find(plot => {
+    const rect = plot.canvas.getBoundingClientRect();
+    const x = chartPointer.x - rect.left, y = chartPointer.y - rect.top;
+    return plot.left <= x && x <= plot.right && plot.top <= y && y <= plot.bottom;
+  });
+  if (!active) {
+    chartHover.hidden = true;
+    return;
+  }
+  const rect = active.canvas.getBoundingClientRect();
+  const reading = nearestPlotSample(active, chartPointer.x - rect.left);
+  if (!reading) {
+    chartHover.hidden = true;
+    return;
+  }
+
+  const marks = [];
+  const entries = [];
+  chartHover.hidden = false;
+  const origin = chartHover.getBoundingClientRect();
+  for (const plot of chartPlots) {
+    const bounds = plot.canvas.getBoundingClientRect();
+    const x = bounds.left - origin.left + Math.min(plot.right, Math.max(plot.left, plot.x(reading.ts)));
+    const top = bounds.top - origin.top;
+    const line = el('div', 'chart-hover-line');
+    line.style.left = `${x}px`;
+    line.style.top = `${top + plot.top}px`;
+    line.style.height = `${plot.bottom - plot.top}px`;
+    marks.push(line);
+    for (const point of plot.group.points) {
+      const value = reading.values[point.id];
+      const {color, pattern} = styleForSeries(point.id);
+      const entry = el('div', 'chart-tooltip-row');
+      entry.dataset.series = point.id;
+      const swatch = el('span', 'swatch');
+      swatch.setAttribute('aria-hidden', 'true');
+      paintCurveSwatch(swatch, color, pattern);
+      const name = shortSeriesNames[point.id]?.[language === 'en' ? 1 : 0] || label(point);
+      entry.append(swatch, el('span', 'chart-tooltip-label', name),
+        el('span', 'chart-tooltip-value', Number.isFinite(value) ? display(point, value) : '—'));
+      entries.push(entry);
+      if (Number.isFinite(value)) {
+        const marker = el('div', 'chart-hover-marker');
+        marker.style.color = color;
+        marker.style.left = `${x}px`;
+        marker.style.top = `${top + plot.y(value)}px`;
+        marks.push(marker);
+      }
+    }
+  }
+  byId('chartHoverMarks').replaceChildren(...marks);
+  byId('chartTooltipTime').textContent = dateTime(reading.ts);
+  byId('chartTooltipValues').replaceChildren(...entries);
+  const anchor = rect.left - origin.left + active.x(reading.ts);
+  const minLeft = rect.left - origin.left + 4;
+  const maxLeft = rect.right - origin.left - chartTooltip.offsetWidth - 4;
+  const left = anchor + 14 + chartTooltip.offsetWidth <= rect.right - origin.left
+    ? anchor + 14 : anchor - chartTooltip.offsetWidth - 14;
+  chartTooltip.style.left = `${Math.max(minLeft, Math.min(maxLeft, left))}px`;
+  const preferredTop = rect.top - origin.top + active.top + 6;
+  const maxTop = window.innerHeight - origin.top - chartTooltip.offsetHeight - 8;
+  chartTooltip.style.top = `${Math.max(4, 56 - origin.top, Math.min(preferredTop, maxTop))}px`;
+}
+
+chartPanel.addEventListener('pointermove', event => {
+  if (event.pointerType === 'touch') return;
+  chartPointer = {x: event.clientX, y: event.clientY};
+  renderChartHover();
+});
+chartPanel.addEventListener('pointerleave', hideChartHover);
+chartPanel.addEventListener('pointercancel', hideChartHover);
+window.addEventListener('scroll', hideChartHover, {passive: true});
 
 function plotLabel(group) {
   if (group.unit === 'switch') return label(group.points[0]);
@@ -1164,7 +1296,7 @@ function drawChart() {
   canvas.dataset.unit = main?.unit ?? '';
   canvas.setAttribute('aria-label', main ? title + ' · ' + plotLabel(main) : title);
   canvas.parentElement.classList.toggle('compact-plot', main?.unit === 'switch');
-  drawPlot(canvas, main, plotWindow);
+  chartPlots = [drawPlot(canvas, main, plotWindow)].filter(Boolean);
 
   const additional = extra.map(group => {
     const section = el('section', 'additional-plot');
@@ -1177,7 +1309,11 @@ function drawChart() {
     return {section, graph, group};
   });
   byId('additionalPlots').replaceChildren(...additional.map(plot => plot.section));
-  for (const {graph, group} of additional) drawPlot(graph, group, plotWindow);
+  for (const {graph, group} of additional) {
+    const plot = drawPlot(graph, group, plotWindow);
+    if (plot) chartPlots.push(plot);
+  }
+  renderChartHover();
 }
 
 const parameterGroupNames = {
@@ -3095,6 +3231,7 @@ byId('confirmReset').onclick = async () => {
 
 const closeDialog = byId('closeDialog');
 function closeInterface(stopped) {
+  hideChartHover();
   interfaceClosed = true;
   stateEpoch++;
   historyEpoch++;

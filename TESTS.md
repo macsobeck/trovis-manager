@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Version 1.1.1 · 23. Dezember 2026
+
+- Alle 67 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Der Chrome-Browsertest prüfte das Tooltip mit Zeitstempel und Werten der sichtbaren Kurven, das Ein- und Ausblenden von Messreihen, zusätzliche Pumpendiagramme, Messlücken, Raster-Zwischenlinien und die Versionsanzeige 1.1.1.
+- Die tatsächliche Darstellung des Tooltips mit den farbigen Markierungen wurde im Simulator geprüft, einschließlich einer Bildschirmbreite von 390 Pixeln und der Positionierung am rechten Diagrammrand.
+
 ## Version 1.1 · 23. Dezember 2026
 
 - Alle 67 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.

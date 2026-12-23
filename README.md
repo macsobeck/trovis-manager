@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.1
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.1.1
 
 English | [Deutsch](README.de.md)
 
@@ -10,13 +10,12 @@ Use of TROVIS MANAGER is at your own discretion.
 
 [Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **What’s new in 1.1**
+> **What’s new in 1.1.1**
 >
-> - Redesigned parameter and configuration tree with collapsible function blocks and parameter groups arranged similarly to TROVIS-VIEW.
-> - Function block settings and heating curve parameters appear dynamically according to the selected configuration, including pending changes before confirmation.
-> - Added meter bus configuration (CO6 F10) for WMZ1–WMZ6 on TROVIS 5573-1, including meter addresses, meter types, readout modes and tariff switching.
+> - Hover over the chart to see the timestamp and recorded values of the visible curves, with color-coded markers and a vertical guide.
+> - Fine horizontal and vertical grid lines adapt to the selected time window and value scale.
 >
-> See the [version 1.1 test results](TESTS.md#version-11--23-dezember-2026) for details.
+> See the [version 1.1.1 test results](TESTS.md#version-111--23-dezember-2026) for details.
 
 ## Key features
 
@@ -61,9 +60,9 @@ The macOS package and Linux app icon open a dedicated window. On macOS, **Window
 
 ## Docker distribution
 
-From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
+From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
 
-1. For a build from source, extract the source archive or clone the repository. For a prepared image, run `docker pull macsobeck/trovis-manager:1.1` or import `TROVIS-MANAGER-v1.1.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.1.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
+1. For a build from source, extract the source archive or clone the repository. For a prepared image, run `docker pull macsobeck/trovis-manager:1.1.1` or import `TROVIS-MANAGER-v1.1.1.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.1.1.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
 2. Set your own strong password in `.env` under `TROVIS_PASSWORD` and protect the file with `chmod 600 .env`. Compose passes the credentials through environment variables for compatibility with NAS installations. The service also supports `TROVIS_PASSWORD_FILE` for installations using a password file.
 3. The Compose file runs the container as UID/GID `1000:1000`. Ensure this user can read and write the mounted project directory and its existing database, or adjust the `user:` entry to the appropriate local UID/GID. When migrating from the previous named volume, copy the existing database to the mounted directory with the service stopped.
 4. Run `docker compose up -d --build` for a source build or `docker compose up -d` for an imported image. Open the configured address and enter the username and password on the bilingual TROVIS MANAGER sign-in page.
@@ -116,7 +115,7 @@ Under **Overview → Device readings → Choose**, select which readings are dis
 
 The overview normally includes outdoor, flow, return, room and cylinder temperatures, setpoints, pump outputs and a collective alarm. The chart provides 6-, 24- and 48-hour windows. Use the legend to activate selected measured values, setpoints and pump outputs. Different units have their own scales, and pumps appear as On/Off tracks. New series begin when data collection starts. Temperatures below −60 °C or above 160 °C create gaps in the history.
 
-Under **Overview → Curve styles**, choose a color and line pattern for each plotted series. **Default** restores the standard style of the chosen series. The settings are stored for the current connection.
+Under **Overview → Curve styles**, choose a color and line pattern for each plotted series. **Default** restores the standard style of the chosen series. The settings are stored for the current connection. The chart displays fine grid lines adapted to the axis scales. Hovering over the plot shows the time and recorded values of the visible curves at the nearest measurement point.
 
 ### How do I read and edit controller parameters?
 

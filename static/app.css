@@ -727,6 +727,72 @@ h3 {
   .plot-controls { width: 100%; justify-content: space-between }
 }
 
+.trend {
+  position: relative
+}
+
+.chart-hover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none
+}
+
+.chart-hover-line {
+  position: absolute;
+  border-left: 1px dashed #82948c
+}
+
+.chart-hover-marker {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
+  transform: translate(-50%, -50%)
+}
+
+.chart-tooltip {
+  position: absolute;
+  width: max-content;
+  min-width: min(220px, calc(100% - 8px));
+  max-width: min(320px, calc(100% - 8px));
+  padding: 10px 12px;
+  border: 1px solid #b7c1b6;
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 4px 13px #203d352a;
+  font-size: 12px
+}
+
+.chart-tooltip-time {
+  margin-bottom: 5px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #e4e9e1;
+  font-weight: 650;
+  color: #354b41
+}
+
+.chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) max-content;
+  align-items: center;
+  min-height: 23px;
+  gap: 6px
+}
+
+.chart-tooltip-label {
+  overflow-wrap: anywhere
+}
+
+.chart-tooltip-value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap
+}
+
 .plot {
   position: relative;
   margin-top: 6px;

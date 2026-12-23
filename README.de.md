@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1.1
 
 [English](README.md) | Deutsch
 
@@ -10,13 +10,12 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 [TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **Neu in 1.1**
+> **Neu in 1.1.1**
 >
-> - Überarbeiteter Parameter- und Konfigurationsbaum mit aufklappbaren Funktionsblöcken und einer an TROVIS-VIEW orientierten Gruppierung.
-> - Dynamische Anzeige der zugehörigen Funktionsblock- und Heizkennlinienparameter abhängig von der gewählten Konfiguration. Vorgemerkte Änderungen werden bereits vor der Bestätigung berücksichtigt.
-> - Erweiterte Zählerbuskonfiguration (CO6 F10) für WMZ1–WMZ6 beim TROVIS 5573-1 einschließlich Zählerbusadressen, Typenschlüsseln, Auslesemodi und Tarifumschaltung.
+> - Beim Überfahren des Diagramms erscheinen Zeitstempel und gespeicherte Werte der sichtbaren Kurven mit farbigen Markierungen und einer vertikalen Hilfslinie.
+> - Feine horizontale und vertikale Rasterlinien passen sich dem gewählten Zeitfenster und der Werteskalierung an.
 >
-> Einzelheiten stehen im [Testprotokoll zu Version 1.1](TESTS.md#version-11--23-dezember-2026).
+> Einzelheiten stehen im [Testprotokoll zu Version 1.1.1](TESTS.md#version-111--23-dezember-2026).
 
 ## Hauptvorteile
 
@@ -61,9 +60,9 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.1` ausführen oder `TROVIS-MANAGER-v1.1.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.1.1` ausführen oder `TROVIS-MANAGER-v1.1.1.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.1.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
 2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
 3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
 4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
@@ -116,7 +115,7 @@ Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte
 
 Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
 
-Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert.
+Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert. Feine Rasterlinien passen sich der Achsenskalierung an. Beim Überfahren des Diagramms mit dem Mauszeiger erscheinen Zeitpunkt und gespeicherte Werte der sichtbaren Kurven am nächstgelegenen Messpunkt.
 
 ### Wie lese und bearbeite ich Reglerparameter?
 

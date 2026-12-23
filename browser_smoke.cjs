@@ -91,6 +91,65 @@ async function main() {
     const colorInput = page.locator("#customCurveColor");
     const flowSwatch = page.locator('#legend [data-series="sensor.vf1"] .swatch');
     const chart = page.locator("#chart");
+    const tooltip = page.locator("#chartTooltip");
+    const tooltipIds = () => tooltip.locator('.chart-tooltip-row').evaluateAll(rows => rows.map(row => row.dataset.series));
+    async function hoverPlot(index = 0) {
+      const position = await page.evaluate(index => {
+        const plot = chartPlots[index];
+        const rect = plot.canvas.getBoundingClientRect();
+        const row = plot.rows.find(sample => plot.x(sample.ts) > plot.left + (plot.right - plot.left) * .45 &&
+          plot.x(sample.ts) < plot.left + (plot.right - plot.left) * .75 &&
+          plot.group.points.some(point => Number.isFinite(sample.values[point.id])));
+        const sample = row || [...plot.rows].reverse().find(sample =>
+          plot.group.points.some(point => Number.isFinite(sample.values[point.id])));
+        return {
+          x: Math.min(rect.left + plot.right - 1, Math.max(rect.left + plot.left + 1, rect.left + plot.x(sample.ts))),
+          y: rect.top + (plot.top + plot.bottom) / 2
+        };
+      }, index);
+      await page.mouse.move(position.x, position.y);
+      await tooltip.waitFor({state:"visible"});
+    }
+    await page.waitForFunction(() => chartPlots[0]?.rows.length > 10);
+    await hoverPlot();
+    assert.deepEqual(await tooltipIds(), ['sensor.vf1','heating.flow.target','sensor.ruef1']);
+    const hoverData = await page.evaluate(() => {
+      const plot = chartPlots[0];
+      const reading = nearestPlotSample(plot, chartPointer.x - plot.canvas.getBoundingClientRect().left);
+      return {time:dateTime(reading.ts), values:plot.group.points.map(point => display(point, reading.values[point.id]))};
+    });
+    assert.equal(await page.locator('#chartTooltipTime').textContent(), hoverData.time);
+    assert.deepEqual(await tooltip.locator('.chart-tooltip-value').allTextContents(), hoverData.values);
+    assert.equal(await page.locator('#chartHoverMarks .chart-hover-marker').count(), 3);
+    await page.locator('#legend [data-series="sensor.ruef1"]').click();
+    await hoverPlot();
+    assert.deepEqual(await tooltipIds(), ['sensor.vf1','heating.flow.target']);
+    await page.locator('#legend [data-series="sensor.ruef1"]').click();
+    await page.mouse.move(3, 3);
+    assert.equal(await tooltip.isVisible(), false);
+    const gapSamples = await page.evaluate(() => {
+      const rows = [{ts:10,values:{sample:40}}, {ts:20,values:{sample:42}}, {ts:40,values:{sample:null}}, {ts:80,values:{sample:35}}];
+      const plot = {rows, group:{points:[{id:'sample'}]}, start:0, now:100, left:0, right:100, maxGap:15, x:time=>time};
+      return [nearestPlotSample(plot, 16)?.ts, nearestPlotSample(plot, 50), nearestPlotSample(plot, 79)?.ts];
+    });
+    assert.deepEqual(gapSamples, [20, null, 80]);
+    const gridPixels = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'position:fixed;left:-1000px;width:840px;height:200px';
+      document.body.append(canvas);
+      const group = {unit:'°C',points:[{id:'sensor.vf1'}],low:20,high:60};
+      const plot = drawPlot(canvas,group,{rows:[],start:0,now:86400,maxGap:150});
+      const ctx = canvas.getContext('2d');
+      const dpr = devicePixelRatio || 1;
+      const axis = plotAxis(group);
+      const vertical = Math.round(plot.left+(plot.right-plot.left)/12);
+      const horizontal = Math.round(plot.y((axis.ticks[0]+axis.ticks[1])/2));
+      const pixel = (x,y) => Array.from(ctx.getImageData(Math.floor(x*dpr),Math.floor(y*dpr),1,1).data);
+      const result = [pixel(vertical,plot.top+3),pixel(plot.left+3,horizontal)];
+      canvas.remove();
+      return result;
+    });
+    assert.deepEqual(gridPixels, [[230,234,227,255],[230,234,227,255]]);
     const canvasState = () => chart.evaluate(canvas => canvas.toDataURL());
     const defaultChart = await canvasState();
     await page.getByRole("button", {name: "Purple", exact: true}).click();
@@ -336,7 +395,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1.1 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -473,6 +532,9 @@ async function main() {
     assert.equal(await pumpSeries.getAttribute("aria-pressed"), "false");
     await pumpSeries.click();
     await page.locator('#additionalPlots canvas[data-unit="switch"]').waitFor({state: "visible"});
+    await hoverPlot(1);
+    assert.ok((await tooltipIds()).includes('heating.up1'));
+    assert.match(await tooltip.locator('[data-series="heating.up1"] .chart-tooltip-value').textContent(), /^(On|Off|—)$/);
     await pumpSeries.click();
     assert.equal(await page.locator('#additionalPlots canvas[data-unit="switch"]').count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
