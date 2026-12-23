@@ -120,11 +120,11 @@ Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein L
 
 ### Wie lese und bearbeite ich Reglerparameter?
 
-**Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. Bei jedem gelesenen Wert stehen Datum und Uhrzeit der letzten Abfrage neben der Registernummer. **Konfiguration → Heizkreis Rk1** enthält die Funktionsblöcke einschließlich CO1‑F01, CO1‑F02 und CO1‑F03. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
+**Parameter → Reglerwerte auslesen** lädt die Werte für den Parameterbaum der Anlage 2.1. Bei jedem gelesenen Wert stehen Datum und Uhrzeit der letzten Abfrage neben der Registernummer. Unter **Konfiguration** bündeln die Funktionsblöcke CO1, CO4, CO5, CO6 und CO8 die zugehörigen unterstützten Register in aufklappbaren Abschnitten. So enthält etwa CO1 F12 die Regelparameter des Heizkreises und CO4 F14 die Einstellungen der thermischen Desinfektion. In den Parameterzweigen stehen die übrigen Einstellungen. Auf breiten Fenstern erscheinen die Werte zweispaltig. **Nur schreibbare Parameter** filtert auf verfügbare Editoren.
 
 Unter **Zeitprogramme** sind die Tagesprogramme von Heizkreis Rk1, Trinkwasserkreis und Zirkulationspumpe bearbeitbar. Pro Tag sind bis zu drei Nutzungszeiten in 15-Minuten-Schritten möglich. **Änderung vormerken** übernimmt die Eingaben in die gemeinsame Schreibvorschau.
 
-In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Trinkwasserkreis** sind Wochentag, Start, Ende, Temperatur und Haltezeit der thermischen Desinfektion einstellbar. Der Funktionsblock **CO4 F14** schaltet die Desinfektion ein oder aus.
+In den Zweigen **Heizkreis Rk1** und **Trinkwasserkreis** stehen **Auto**, **Standby**, **Day** und **Night** zur Auswahl. **Auto** gibt die Betriebsart an den Regler zurück. Unter **Konfiguration → Trinkwasserkreis → CO4 F14** lässt sich die thermische Desinfektion ein- oder ausschalten. Wochentag, Start, Ende, Temperatur und Haltezeit sind dort ebenfalls einstellbar.
 
 ### Wie bearbeite ich Feiertage und Ferien?
 

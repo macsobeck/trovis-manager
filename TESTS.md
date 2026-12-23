@@ -1,5 +1,11 @@
 # Testprotokoll
 
+## Entwicklungsstand · Funktionsblock- und Parametergruppierung
+
+- Alle 66 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.
+- Der Chrome-Browsertest prüfte die Zuordnung der unterstützten Register zu den Funktionsblöcken CO1, CO4, CO5, CO6 und CO8, die Reihenfolge der allgemeinen Heizkreis- und Trinkwasserparameter sowie die Sensorengruppen. Für beide Profile erschien jedes vorhandene Parameterfeld genau einmal. Auch die Filterung auf schreibbare Parameter, aufklappbare Gruppen, der Sprachwechsel und Schreibzugriffe mit Rücklesen wurden geprüft.
+- Die zweispaltigen Funktionsgruppen und die einspaltige Ansicht bei 390 Pixeln Breite wurden im Browser visuell geprüft. Die Sensorengruppen verwenden auf breiten Fenstern den zweispaltigen Wertebereich.
+
 ## Release v1.0.9 · 20. Dezember 2026
 
 - Alle 66 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden.

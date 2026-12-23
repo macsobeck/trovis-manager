@@ -1217,6 +1217,116 @@ const parameterTree = [
   {id:'sensors'}, {id:'identification'}, {id:'roomDisplay', note:'roomDisplayInfo'}, {id:'logging'}
 ];
 
+// Display-only assignments for the pictured TROVIS-VIEW function blocks.
+// IDs remain bound to their existing catalog definitions and write checks.
+const parameterBlockMembers = {
+  'config-rk1': {
+    'co1.f01': [],
+    'co1.f02': [],
+    'co1.f03': ['rk1.return.limit-factor'],
+    'co1.f04': [],
+    'co1.f05': ['rk1.floor-drying.56', 'rk1.floor-drying.59', 'rk1.floor-drying.60',
+      'rk1.floor-drying.61', 'rk1.floor-drying.62'],
+    'co1.f07': [],
+    'co1.f08': [],
+    'co1.f09': ['rk1.short-adaptation.cycle', 'rk1.short-adaptation.kp'],
+    'co1.f11': [],
+    'co1.f12': ['rk1.controller.kp', 'rk1.controller.tn', 'rk1.controller.tv',
+      'rk1.controller.ty', 'rk1.controller.hysteresis', 'rk1.controller.min-on', 'rk1.controller.min-off'],
+    'co1.f13': ['rk1.controller.error-limit'],
+    'co1.f14': [],
+    'co1.f16': [],
+    'co1.f17': [],
+    'co1.f18': [],
+    'co1.f20': [],
+    'co1.f21': [],
+    'co1.f22': []
+  },
+  'config-dhw': {
+    'co4.f01': [],
+    'co4.f02': [],
+    'co4.f03': ['dhw.return.limit-factor'],
+    'co4.f04': [],
+    'co4.f05': [],
+    'co4.f06': ['dhw.parallel.timeout', 'dhw.parallel.temperature'],
+    'co4.f07': [],
+    'co4.f08': ['dhw.priority.delay', 'dhw.priority.gain'],
+    'co4.f09': [],
+    'co4.f10': [],
+    'co4.f11': [],
+    'co4.f12': ['dhw.controller.hysteresis', 'dhw.controller.min-on', 'dhw.controller.min-off',
+      'dhw.controller.kp', 'dhw.controller.tn', 'dhw.controller.tv', 'dhw.controller.ty'],
+    'co4.f13': ['dhw.controller.error-limit'],
+    'co4.f14': ['dhw.disinfection.weekday', 'dhw.disinfection.temperature',
+      'dhw.disinfection.start', 'dhw.disinfection.end', 'dhw.disinfection.hold'],
+    'co4.f15': [],
+    'co4.f16': [],
+    'co4.f19': [],
+    'co4.f20': [],
+    'co4.f21': []
+  },
+  'config-across': {
+    'co5.f01': [],
+    'co5.f02': [],
+    'co5.f04': ['summer.start', 'summer.start-days', 'summer.end', 'summer.end-days', 'summer.outdoor-limit'],
+    // The Modbus catalog has one delay value for the two outdoor compensation functions.
+    'co5.f05-f06': ['co5.f05', 'co5.f06', 'outdoor.adjustment-delay'],
+    'co5.f08': [],
+    'co5.f09': ['frost.limit'],
+    'co5.f10': [],
+    'co5.f12': [],
+    'co5.f14': [],
+    'co5.f15': [],
+    'co5.f16': [],
+    'co5.f19': [],
+    'co5.f21': [],
+    'co5.f22': [],
+    'co5.f23': [],
+    'co5.f24': [],
+    'co5.f25': []
+  },
+  modbus: {
+    'co6.f01': [],
+    'co6.f02': [],
+    'co6.f07': [],
+    'co6.f10': [],
+    'co6.f11': ['meter.flow-limit', 'meter.heating-flow-limit', 'meter.dhw-flow-limit', 'meter.flow-correction'],
+    'co6.f12': ['meter.dhw-power-limit', 'meter.power-correction'],
+    'co6.f13': [],
+    'co6.f14': [],
+    'co6.f20': []
+  },
+  fault: {
+    'co8.f01': [],
+    'co8.f02': []
+  },
+  sensors: {
+    'sensor-measurements': ['sensor.af1', 'sensor.sf1', 'sensor.sf2', 'sensor.rf2',
+      'sensor.ruef1', 'sensor.ruef2', 'sensor.rf1', 'sensor.vf1',
+      'sensor.vf2', 'sensor.vf3', 'sensor.vf4', 'sensor.fg1', 'sensor.fg2'],
+    'sensor-operation': ['heating.up1', 'hotwater.zp', 'hotwater.slp']
+  }
+};
+
+// Titles for shared blocks and blocks whose parameters also exist in the 2.14 catalog.
+const parameterBlockTitles = {
+  'co5.f04': ['CO5 F04 · Sommerbetrieb', 'CO5 F04 · Summer mode'],
+  'co5.f05-f06': ['CO5 F05/F06 · Verzögerte Außentemperaturanpassung', 'CO5 F05/F06 · Delayed outdoor temperature compensation'],
+  'co5.f09': ['CO5 F09 · Frostschutzprogramm', 'CO5 F09 · Frost protection'],
+  'co6.f11': ['CO6 F11 · Durchflussbegrenzung HK1', 'CO6 F11 · Flow limiting HC1'],
+  'co6.f12': ['CO6 F12 · Leistungsbegrenzung HK1', 'CO6 F12 · Power limiting HC1'],
+  'sensor-measurements': ['Sensormesswerte', 'Sensor readings'],
+  'sensor-operation': ['Betrieb', 'Operation']
+};
+
+const parameterPreferredOrder = {
+  rk1: ['rk1.curve.slope', 'rk1.curve.level', 'rk1.flow.minimum', 'rk1.flow.maximum',
+    'rk1.outdoor.start.day', 'rk1.return.slope', 'rk1.return.level', 'rk1.return.base',
+    'rk1.return.maximum', 'rk1.room.day', 'rk1.outdoor.stop.day', 'rk1.room.night', 'rk1.outdoor.stop.night'],
+  dhw: ['dhw.setpoint.minimum', 'dhw.setpoint.maximum', 'dhw.hysteresis', 'dhw.charging-boost',
+    'dhw.return.maximum', 'dhw.pump-lag', 'hotwater.target', 'dhw.setpoint.night']
+};
+
 const groupName = key => parameterGroupNames[key][language === 'en' ? 1 : 0];
 const parameterChoices = p => p?.choices || state?.parameterChoices?.[p?.choiceList];
 const programNames = {'schedule.hk1':'rk1', 'schedule.dhw':'dhw', 'schedule.zp':'zp'};
@@ -1308,12 +1418,12 @@ function parameterEditor(p) {
   return input;
 }
 
-function parameterRow(p, editable) {
+function parameterRow(p, editable, nameText = label(p)) {
   const row = el('div', editable ? 'paramrow' : 'paramrow readonly');
   if (editable && parameterChoices(p)) row.classList.add('with-choices');
   if (complexPoint(p)) row.classList.add('schedule-row');
   row.dataset.id = p.id;
-  const name = el('div', 'paramname', label(p));
+  const name = el('div', 'paramname', nameText);
   const reference = p.reference || readingRegister(p);
   const meta = el('div', 'meta parameter-meta');
   if (reference) meta.append(el('span', 'parameter-register', reference));
@@ -1365,10 +1475,57 @@ function showParameterValue(row, p, current) {
   setEditorState(row.querySelector('input, select, button'), p, current);
 }
 
-function parameterSection(node, groups, onlyWritable, root = false) {
+function buildParameterGroups(points, onlyWritable) {
+  const groups = new Map(), blocks = new Map(), assigned = new Set();
+  const visible = p => p && (!onlyWritable || p.write || p.action);
+  for (const [section, definitions] of Object.entries(parameterBlockMembers)) {
+    const items = [];
+    for (const [id, memberIds] of Object.entries(definitions)) {
+      const entries = [id, ...memberIds].map(key => points.get(key)).filter(visible);
+      if (!entries.length) continue;
+      const anchor = points.get(id);
+      const title = parameterBlockTitles[id]?.[language === 'en' ? 1 : 0] || label(anchor);
+      items.push({id, title, entries, switchId: anchor?.id});
+      entries.forEach(p => assigned.add(p.id));
+    }
+    if (items.length) blocks.set(section, items);
+  }
+  for (const p of points.values()) {
+    if (!visible(p) || assigned.has(p.id)) continue;
+    if (!groups.has(p.group)) groups.set(p.group, []);
+    groups.get(p.group).push(p);
+  }
+  for (const [group, order] of Object.entries(parameterPreferredOrder)) {
+    const entries = groups.get(group);
+    if (!entries) continue;
+    const ranked = new Map(order.map((id, index) => [id, index]));
+    entries.sort((a, b) => (ranked.get(a.id) ?? order.length) - (ranked.get(b.id) ?? order.length));
+  }
+  return {groups, blocks};
+}
+
+function parameterBlock(block) {
+  const section = el('details', 'paramgroup parameter-block');
+  section.dataset.group = block.id;
+  section.open = parameterGroupOpen.get(block.id) ?? true;
+  section.ontoggle = () => {
+    if (section.isConnected) parameterGroupOpen.set(block.id, section.open);
+  };
+  section.append(el('summary', '', block.title));
+  const grid = el('div', 'paramgrid');
+  for (const p of block.entries) {
+    const name = p.id === block.switchId ? p.id.split('.').pop().toUpperCase() : label(p);
+    grid.append(parameterRow(p, Boolean(p.write || p.action), name));
+  }
+  section.append(grid);
+  return section;
+}
+
+function parameterSection(node, groups, blocks, onlyWritable, root = false) {
   const entries = (node.groups || [node.id]).flatMap(group => groups.get(group) || []);
-  const children = (node.children || []).map(child => parameterSection(child, groups, onlyWritable)).filter(Boolean);
-  if (onlyWritable && !entries.length && !children.length) return null;
+  const bundles = blocks.get(node.id) || [];
+  const children = (node.children || []).map(child => parameterSection(child, groups, blocks, onlyWritable)).filter(Boolean);
+  if (onlyWritable && !entries.length && !bundles.length && !children.length) return null;
   const section = el('details', root ? 'paramgroup root-group' : 'paramgroup');
   section.dataset.group = node.id;
   section.open = parameterGroupOpen.get(node.id) ?? ['configuration','parameters','programs','across'].includes(node.id);
@@ -1377,11 +1534,17 @@ function parameterSection(node, groups, onlyWritable, root = false) {
   };
   section.append(el('summary', '', groupName(node.title || node.id)));
   if (node.note) section.append(el('p', 'parameter-note', t(node.note)));
+  if (bundles.length) {
+    const container = el('div', 'parameter-blocks');
+    container.classList.toggle('few-blocks', bundles.length <= 2);
+    container.append(...bundles.map(parameterBlock));
+    section.append(container);
+  }
   if (entries.length) {
     const grid = el('div', 'paramgrid');
     grid.append(...entries.map(p => parameterRow(p, Boolean(p.write || p.action))));
     section.append(grid);
-  } else if (!children.length && !node.note) {
+  } else if (!bundles.length && !children.length && !node.note) {
     section.append(el('p', 'parameter-note', t('noData')));
   }
   if (children.length) {
@@ -1409,15 +1572,14 @@ function renderParams() {
     for (const group of all('#params details[data-group]')) {
       parameterGroupOpen.set(group.dataset.group, group.open);
     }
-    const groups = new Map();
-    for (const p of points.values()) {
-      if (onlyWritable && !(p.write || p.action)) continue;
-      if (!groups.has(p.group)) groups.set(p.group, []);
-      groups.get(p.group).push(p);
+    const layoutPoints = new Map(points);
+    if (![...points.values()].some(p => p.group === 'sensors')) {
+      for (const p of state.points.filter(p => !p.write)) {
+        if (!layoutPoints.has(p.id)) layoutPoints.set(p.id, {...p, group: 'sensors'});
+      }
     }
-    const sensors = state.points.filter(p => !p.write);
-    if (!onlyWritable && !groups.has('sensors')) groups.set('sensors', sensors);
-    const sections = parameterTree.map(node => parameterSection(node, groups, onlyWritable, true)).filter(Boolean);
+    const {groups, blocks} = buildParameterGroups(layoutPoints, onlyWritable);
+    const sections = parameterTree.map(node => parameterSection(node, groups, blocks, onlyWritable, true)).filter(Boolean);
     if (points.size && !sections.length) sections.push(el('p', 'muted', t('noWritable')));
     byId('params').replaceChildren(...sections);
     paramKey = signature;

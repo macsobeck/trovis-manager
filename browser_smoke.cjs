@@ -218,6 +218,39 @@ async function main() {
     assert.deepEqual(await page.locator('#params [data-group="programs"] > .parameter-branches > details')
       .evaluateAll(rows => rows.map(row => row.dataset.group)), ['schedule.hk1','schedule.dhw','schedule.zp']);
     assert.equal(await page.locator('#params [data-group="rk2"]').count(), 0);
+    const parameterRows = selector => page.locator(selector + ' .paramrow').evaluateAll(rows => rows.map(row => row.dataset.id));
+    const blockRows = id => parameterRows(`#params [data-group="${id}"]`);
+    // Every existing parameter remains present exactly once after the presentation regrouping.
+    assert.deepEqual((await parameterRows('#params')).sort(), extras.parameterPoints.map(p => p.id).sort());
+    const expectedBlocks = {
+      'co1.f03': ['co1.f03','rk1.return.limit-factor'],
+      'co1.f05': ['co1.f05','rk1.floor-drying.56','rk1.floor-drying.59','rk1.floor-drying.60','rk1.floor-drying.61','rk1.floor-drying.62'],
+      'co1.f09': ['co1.f09','rk1.short-adaptation.cycle','rk1.short-adaptation.kp'],
+      'co1.f12': ['co1.f12','rk1.controller.kp','rk1.controller.tn','rk1.controller.tv','rk1.controller.ty','rk1.controller.hysteresis','rk1.controller.min-on','rk1.controller.min-off'],
+      'co1.f13': ['co1.f13','rk1.controller.error-limit'],
+      'co4.f03': ['co4.f03','dhw.return.limit-factor'],
+      'co4.f06': ['co4.f06','dhw.parallel.timeout','dhw.parallel.temperature'],
+      'co4.f08': ['co4.f08','dhw.priority.delay','dhw.priority.gain'],
+      'co4.f12': ['co4.f12','dhw.controller.hysteresis','dhw.controller.min-on','dhw.controller.min-off','dhw.controller.kp','dhw.controller.tn','dhw.controller.tv','dhw.controller.ty'],
+      'co4.f13': ['co4.f13','dhw.controller.error-limit'],
+      'co4.f14': ['co4.f14','dhw.disinfection.weekday','dhw.disinfection.temperature','dhw.disinfection.start','dhw.disinfection.end','dhw.disinfection.hold'],
+      'co5.f04': ['co5.f04','summer.start','summer.start-days','summer.end','summer.end-days','summer.outdoor-limit'],
+      'co5.f05-f06': ['co5.f05','co5.f06','outdoor.adjustment-delay'],
+      'co5.f09': ['co5.f09','frost.limit'],
+      'co6.f11': ['co6.f11','meter.flow-limit','meter.heating-flow-limit','meter.dhw-flow-limit','meter.flow-correction'],
+      'co6.f12': ['co6.f12','meter.dhw-power-limit','meter.power-correction'],
+      'co8.f01': ['co8.f01'],
+      'co8.f02': ['co8.f02'],
+      'sensor-measurements': ['sensor.af1','sensor.sf1','sensor.sf2','sensor.rf2','sensor.ruef1','sensor.ruef2','sensor.rf1','sensor.vf1','sensor.vf2','sensor.vf3','sensor.vf4','sensor.fg1','sensor.fg2'],
+      'sensor-operation': ['heating.up1','hotwater.zp','hotwater.slp']
+    };
+    for (const [id, ids] of Object.entries(expectedBlocks)) assert.deepEqual(await blockRows(id), ids, id);
+    assert.deepEqual((await blockRows('rk1')).slice(0, 13), ['rk1.curve.slope','rk1.curve.level','rk1.flow.minimum','rk1.flow.maximum','rk1.outdoor.start.day','rk1.return.slope','rk1.return.level','rk1.return.base','rk1.return.maximum','rk1.room.day','rk1.outdoor.stop.day','rk1.room.night','rk1.outdoor.stop.night']);
+    assert.deepEqual((await blockRows('dhw')).slice(0, 8), ['dhw.setpoint.minimum','dhw.setpoint.maximum','dhw.hysteresis','dhw.charging-boost','dhw.return.maximum','dhw.pump-lag','hotwater.target','dhw.setpoint.night']);
+    assert.equal(await page.locator('#params [data-group="config-rk1"] > .paramgrid .paramrow[data-id="co1.f15"]').count(), 1);
+    assert.equal(await page.locator('#params [data-group="config-across"] > .paramgrid .paramrow[data-id="monitoring.deviation"]').count(), 1);
+    assert.equal(await page.locator('#params [data-group="rk1"] > .paramgrid .paramrow[data-id="rk1.four-point.outdoor.1"]').count(), 1);
+    assert.equal(await page.locator('#params [data-group="sensors"] > .paramgrid .paramrow[data-id="system.alarm"]').count(), 1);
     if (process.env.TREE_SCREENSHOT) {
       await page.waitForFunction(() => !document.querySelector("#readParameters").disabled);
       await page.locator("#language").selectOption("de");
@@ -241,11 +274,23 @@ async function main() {
     await page.locator("#controllerValues > summary").click();
     await page.locator("#onlyWritable").check();
     assert.equal(await page.locator("#params .paramrow.readonly").count(), 0);
+    assert.deepEqual((await parameterRows('#params')).sort(), extras.parameterPoints.filter(p => p.write || p.action).map(p => p.id).sort());
     await page.locator("#onlyWritable").uncheck();
     await page.setViewportSize({width:390, height:844});
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize({width:1280, height:900});
+    const configRk1 = page.locator('#params [data-group="config-rk1"]');
+    await configRk1.locator(':scope > summary').click();
+    const runtimeBlock = page.locator('#params [data-group="co1.f12"]');
+    await runtimeBlock.locator(':scope > summary').click();
+    assert.equal(await runtimeBlock.evaluate(node => node.open), false);
+    await page.locator("#language").selectOption("de");
+    assert.match(await runtimeBlock.locator(':scope > summary').textContent(), /Regelungsart/);
+    assert.equal(await runtimeBlock.evaluate(node => node.open), false);
+    await page.locator("#language").selectOption("en");
+    await runtimeBlock.locator(':scope > summary').click();
+    assert.equal(await runtimeBlock.evaluate(node => node.open), true);
     if (process.env.PARAMETERS_SCREENSHOT) {
       await page.waitForFunction(() => !document.querySelector("#readParameters").disabled &&
         !document.querySelector('input[data-id="rk1.controller.ty"]').disabled);
@@ -258,7 +303,6 @@ async function main() {
     }
     await page.locator("input[data-id='rk1.room.day']").fill(String(target));
     await page.locator(`input[data-id='${runtime}']`).fill(String(newRuntime));
-    await page.locator('#params [data-group="config-rk1"] > summary').click();
     const newSwitches = {};
     for (const id of ['co1.f01', 'co1.f02', 'co1.f03']) {
       newSwitches[id] = 1 - extras.parameterValues[id].v;
@@ -450,6 +494,12 @@ async function main() {
     assert.equal((await state()).controller.firmware, "2.14");
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
+    const legacyParameters = await get("/api/state?parameters=1");
+    assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.map(p => p.id).sort());
+    assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12']);
+    assert.deepEqual(await blockRows('co5.f04'), expectedBlocks['co5.f04'].slice(1));
+    assert.deepEqual(await blockRows('co6.f11'), expectedBlocks['co6.f11'].slice(1));
+    assert.equal(await page.locator('#params [data-group="co8.f01"]').count(), 0);
     await page.locator("[data-nav=overview]").click();
     await page.waitForFunction(() => document.querySelector(".overview-profile [data-t=profileLine]").textContent.includes("FW 2.14"));
     await page.locator("#otherValues .device-picker").click();

@@ -960,6 +960,44 @@ h3 {
   margin: 0 8px
 }
 
+/* Keep the function block and all associated register rows together. */
+.parameter-blocks {
+  column-count: 2;
+  column-gap: 12px;
+  padding: 4px 8px;
+}
+
+.parameter-blocks.few-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.parameter-block {
+  display: inline-block;
+  vertical-align: top;
+  width: 100%;
+  break-inside: avoid;
+  margin-block: 4px 8px;
+}
+
+.parameter-block .paramgrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The two sensor categories are stacked, with the existing wide-screen row grid. */
+.paramgroup[data-group="sensors"] > .parameter-blocks {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+@media (min-width: 851px) {
+  .paramgroup[data-group="sensors"] .parameter-block .paramgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .parameter-note {
   margin: 6px 8px;
   font-size: 12px;
@@ -1247,8 +1285,31 @@ dialog::backdrop {
 }
 
 @media(max-width:850px) {
+  .parameter-blocks {
+    column-count: 1;
+  }
+
+  .parameter-blocks.few-blocks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
   .paramgrid {
     grid-template-columns: minmax(0, 1fr)
+  }
+}
+
+@media (max-width: 500px) {
+  .parameter-blocks {
+    padding-inline: 4px;
+  }
+
+  .parameter-block .paramrow:not(.readonly) {
+    grid-template-columns: minmax(0, 1fr) minmax(88px, .7fr);
+  }
+
+  .parameter-block .paramrow:not(.readonly) .paramname {
+    grid-column: 1 / -1;
   }
 }
 

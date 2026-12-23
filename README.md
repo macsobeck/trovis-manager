@@ -120,11 +120,11 @@ Under **Overview → Curve styles**, choose a color and line pattern for each pl
 
 ### How do I read and edit controller parameters?
 
-**Parameters → Read controller parameters** loads the system 2.1 parameter tree. Each reading shows the date and time of the last read next to its register number. **Configuration → Heating circuit Rk1** contains the function blocks, including CO1‑F01, CO1‑F02 and CO1‑F03. On wide displays the parameters appear in two columns. **Writable parameters only** filters to available editors.
+**Parameters → Read controller parameters** loads the system 2.1 parameter tree. Each reading shows the date and time of the last read next to its register number. Under **Configuration**, the function blocks CO1, CO4, CO5, CO6 and CO8 group their corresponding supported registers into collapsible sections. For example, CO1 F12 contains the heating circuit controller parameters, and CO4 F14 contains the thermal disinfection settings. The parameter branches retain the other settings. On wide displays the parameters appear in two columns. **Writable parameters only** filters to available editors.
 
 Under **Time programs**, edit the daily schedules for heating circuit Rk1, the domestic hot water circuit and the circulation pump. Each day can contain up to three periods in 15-minute increments. **Stage change** adds the entries to the shared write review.
 
-The **Heating circuit Rk1** and **Domestic hot water circuit** branches provide **Auto**, **Standby**, **Day** and **Night**. **Auto** returns control to the controller. In the domestic hot water branch, select the weekday, start, end, temperature and holding time of thermal disinfection. Function block **CO4 F14** enables or disables disinfection.
+The **Heating circuit Rk1** and **Domestic hot water circuit** branches provide **Auto**, **Standby**, **Day** and **Night**. **Auto** returns control to the controller. Under **Configuration → Domestic hot water circuit → CO4 F14**, enable or disable thermal disinfection and select its weekday, start, end, temperature and holding time.
 
 ### How do I edit public holidays and vacation periods?
 
