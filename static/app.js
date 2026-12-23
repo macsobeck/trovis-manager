@@ -1304,7 +1304,8 @@ const parameterBlockMembers = {
     'sensor-measurements': ['sensor.af1', 'sensor.sf1', 'sensor.sf2', 'sensor.rf2',
       'sensor.ruef1', 'sensor.ruef2', 'sensor.rf1', 'sensor.vf1',
       'sensor.vf2', 'sensor.vf3', 'sensor.vf4', 'sensor.fg1', 'sensor.fg2'],
-    'sensor-operation': ['heating.up1', 'hotwater.zp', 'hotwater.slp']
+    'sensor-operation': ['heating.up1', 'hotwater.zp', 'hotwater.slp',
+      'rk1.operating-mode', 'dhw.operating-mode']
   }
 };
 
@@ -1555,12 +1556,46 @@ function parameterSection(node, groups, blocks, onlyWritable, root = false) {
   return section;
 }
 
+// Heating circuit visibility follows the read-back function blocks, not pending edits.
+// See SAMSON EB 5573-1, sections 16.2.1–16.2.2, 16.4.4 and 16.4.11.
+function heatingParameterVisible(id, values) {
+  const outdoor = values['co1.f02']?.v;
+  const returnSensor = values['co1.f03']?.v;
+  const fourPoint = values['co1.f11']?.v;
+  const fixed = outdoor === 0;
+  const useFourPoint = outdoor === 1 && fourPoint === 1;
+  const cooling = values['co1.f04']?.v === 1;
+  if (id.startsWith('rk1.fixed.')) return outdoor !== 1;
+  if (id.startsWith('rk1.four-point.')) {
+    if (fixed || fourPoint === 0) return false;
+    return !id.startsWith('rk1.four-point.return.') || (returnSensor !== 0 && !cooling);
+  }
+  if (id.startsWith('rk1.curve.')) return !fixed && !useFourPoint;
+  if (['rk1.return.slope', 'rk1.return.level', 'rk1.return.base'].includes(id)) {
+    return returnSensor !== 0 && !fixed && !useFourPoint;
+  }
+  if (id === 'rk1.return.maximum') return returnSensor !== 0 && (!useFourPoint || cooling);
+  if (id.startsWith('rk1.outdoor.')) return !fixed;
+  if (id.startsWith('rk1.room.')) {
+    return !fixed && (!useFourPoint || values['co1.f07']?.v !== 0 || values['co1.f09']?.v !== 0);
+  }
+  if (id === 'rk1.binary.request') return values['co1.f17']?.v !== 0;
+  return true;
+}
+
 function renderParams() {
   if (!state) return;
-  const points = new Map((state.parameterPoints || []).map(p => [p.id, p]));
+  // PA9 P01/P02 are expert parameters; CO1 F15 is hidden in the 5573-1 modules.
+  const hidden = new Set(['monitoring.deviation', 'monitoring.window']);
+  if (state.controller.model === '5573-1') hidden.add('co1.f15');
+  // Plant 2.1 has no separate primary heat exchanger control circuit.
+  if (state.controller.system === '2.1') hidden.add('rk1.primary.boost');
   const values = state.parameterValues || {};
+  const points = new Map((state.parameterPoints || [])
+    .filter(p => !hidden.has(p.id) && (p.group !== 'rk1' || drafts.has(p.id) || heatingParameterVisible(p.id, values)))
+    .map(p => [p.id, p]));
   const onlyWritable = byId('onlyWritable').checked;
-  const signature = JSON.stringify([language, profileKey, onlyWritable, points.size]);
+  const signature = JSON.stringify([language, profileKey, onlyWritable, [...points.keys()]]);
   const status = byId('parameterStatus');
   const active = state.jobs.find(j => j.type === 'parameters-read' && activeJob(j));
   const loaded = Object.keys(values).some(id => !point(id));

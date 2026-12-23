@@ -220,8 +220,13 @@ async function main() {
     assert.equal(await page.locator('#params [data-group="rk2"]').count(), 0);
     const parameterRows = selector => page.locator(selector + ' .paramrow').evaluateAll(rows => rows.map(row => row.dataset.id));
     const blockRows = id => parameterRows(`#params [data-group="${id}"]`);
-    // Every existing parameter remains present exactly once after the presentation regrouping.
-    assert.deepEqual((await parameterRows('#params')).sort(), extras.parameterPoints.map(p => p.id).sort());
+    // The catalog retains hidden registers, including the PA9 expert parameters.
+    const expertIds = ['monitoring.deviation', 'monitoring.window'];
+    const hiddenForStandardHeating = p => expertIds.includes(p.id) ||
+      ['rk1.primary.boost', 'rk1.binary.request', 'rk1.fixed.day', 'rk1.fixed.night'].includes(p.id) ||
+      p.id.startsWith('rk1.four-point.');
+    const displayedParameters = extras.parameterPoints.filter(p => p.id !== 'co1.f15' && !hiddenForStandardHeating(p));
+    assert.deepEqual((await parameterRows('#params')).sort(), displayedParameters.map(p => p.id).sort());
     const expectedBlocks = {
       'co1.f03': ['co1.f03','rk1.return.limit-factor'],
       'co1.f05': ['co1.f05','rk1.floor-drying.56','rk1.floor-drying.59','rk1.floor-drying.60','rk1.floor-drying.61','rk1.floor-drying.62'],
@@ -242,14 +247,47 @@ async function main() {
       'co8.f01': ['co8.f01'],
       'co8.f02': ['co8.f02'],
       'sensor-measurements': ['sensor.af1','sensor.sf1','sensor.sf2','sensor.rf2','sensor.ruef1','sensor.ruef2','sensor.rf1','sensor.vf1','sensor.vf2','sensor.vf3','sensor.vf4','sensor.fg1','sensor.fg2'],
-      'sensor-operation': ['heating.up1','hotwater.zp','hotwater.slp']
+      'sensor-operation': ['heating.up1','hotwater.zp','hotwater.slp','rk1.operating-mode','dhw.operating-mode']
     };
     for (const [id, ids] of Object.entries(expectedBlocks)) assert.deepEqual(await blockRows(id), ids, id);
-    assert.deepEqual((await blockRows('rk1')).slice(0, 13), ['rk1.curve.slope','rk1.curve.level','rk1.flow.minimum','rk1.flow.maximum','rk1.outdoor.start.day','rk1.return.slope','rk1.return.level','rk1.return.base','rk1.return.maximum','rk1.room.day','rk1.outdoor.stop.day','rk1.room.night','rk1.outdoor.stop.night']);
+    const normalHeatingRows = ['rk1.curve.slope','rk1.curve.level','rk1.flow.minimum','rk1.flow.maximum',
+      'rk1.outdoor.start.day','rk1.return.slope','rk1.return.level','rk1.return.base','rk1.return.maximum',
+      'rk1.room.day','rk1.outdoor.stop.day','rk1.room.night','rk1.outdoor.stop.night'];
+    assert.deepEqual(await blockRows('rk1'), normalHeatingRows);
     assert.deepEqual((await blockRows('dhw')).slice(0, 8), ['dhw.setpoint.minimum','dhw.setpoint.maximum','dhw.hysteresis','dhw.charging-boost','dhw.return.maximum','dhw.pump-lag','hotwater.target','dhw.setpoint.night']);
-    assert.equal(await page.locator('#params [data-group="config-rk1"] > .paramgrid .paramrow[data-id="co1.f15"]').count(), 1);
-    assert.equal(await page.locator('#params [data-group="config-across"] > .paramgrid .paramrow[data-id="monitoring.deviation"]').count(), 1);
-    assert.equal(await page.locator('#params [data-group="rk1"] > .paramgrid .paramrow[data-id="rk1.four-point.outdoor.1"]').count(), 1);
+    for (const id of ['co1.f15', ...expertIds]) {
+      assert.equal(await page.locator(`#params .paramrow[data-id="${id}"]`).count(), 0, id);
+    }
+    // Exercise read-back visibility for other heating configurations without changing the simulator.
+    const heatingViews = await page.evaluate(() => {
+      const saved = state.parameterValues;
+      function rows(overrides) {
+        state.parameterValues = {...saved};
+        for (const [id, value] of Object.entries(overrides)) {
+          state.parameterValues[id] = {...saved[id], v:value};
+        }
+        renderParams();
+        return all('#params [data-group="rk1"] .paramrow').map(row => row.dataset.id);
+      }
+      try {
+        return {
+          fourPoint: rows({'co1.f11':1}),
+          fixed: rows({'co1.f02':0, 'co1.f03':0}),
+          demand: rows({'co1.f17':1}),
+          noReturn: rows({'co1.f03':0})
+        };
+      } finally {
+        state.parameterValues = saved;
+        renderParams();
+      }
+    });
+    assert.equal(heatingViews.fourPoint.filter(id => id.startsWith('rk1.four-point.')).length, 16);
+    assert.ok(!heatingViews.fourPoint.includes('rk1.curve.slope'));
+    assert.ok(!heatingViews.fourPoint.includes('rk1.return.maximum'));
+    assert.deepEqual(heatingViews.fixed, ['rk1.flow.minimum','rk1.flow.maximum','rk1.fixed.day','rk1.fixed.night']);
+    assert.deepEqual(heatingViews.demand, [...normalHeatingRows, 'rk1.binary.request']);
+    assert.deepEqual(heatingViews.noReturn, normalHeatingRows.filter(id => !id.startsWith('rk1.return.')));
+    assert.deepEqual(await blockRows('rk1'), normalHeatingRows);
     assert.equal(await page.locator('#params [data-group="sensors"] > .paramgrid .paramrow[data-id="system.alarm"]').count(), 1);
     if (process.env.TREE_SCREENSHOT) {
       await page.waitForFunction(() => !document.querySelector("#readParameters").disabled);
@@ -274,7 +312,7 @@ async function main() {
     await page.locator("#controllerValues > summary").click();
     await page.locator("#onlyWritable").check();
     assert.equal(await page.locator("#params .paramrow.readonly").count(), 0);
-    assert.deepEqual((await parameterRows('#params')).sort(), extras.parameterPoints.filter(p => p.write || p.action).map(p => p.id).sort());
+    assert.deepEqual((await parameterRows('#params')).sort(), displayedParameters.filter(p => p.write || p.action).map(p => p.id).sort());
     await page.locator("#onlyWritable").uncheck();
     await page.setViewportSize({width:390, height:844});
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 1);
@@ -495,7 +533,8 @@ async function main() {
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
     const legacyParameters = await get("/api/state?parameters=1");
-    assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.map(p => p.id).sort());
+    assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.filter(p => !hiddenForStandardHeating(p)).map(p => p.id).sort());
+    assert.deepEqual(await blockRows('rk1'), normalHeatingRows);
     assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12']);
     assert.deepEqual(await blockRows('co5.f04'), expectedBlocks['co5.f04'].slice(1));
     assert.deepEqual(await blockRows('co6.f11'), expectedBlocks['co6.f11'].slice(1));
