@@ -31,7 +31,7 @@ APP = (
     "controllers.py", "profile_214.json", "config_catalog_214.json", "native_config.py",
     "static/native-config.js", "static/logo.png", "COVERAGE.md", "README.md", "README.de.md",
     "TESTS.md", "LICENSE",
-    "docs/images/overview-de.png", "docs/images/overview-en.png",
+    "docs/images/overview-de-tooltip.png", "docs/images/overview-en.png",
     "docs/images/parameters-de.png", "docs/images/parameters-en.png",
     "docs/images/connection-en.png", "docs/images/connection-de.png",
 )

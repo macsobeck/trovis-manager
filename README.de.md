@@ -36,7 +36,7 @@ Für die unterstützten Reglerprofile bietet TROVIS MANAGER eine plattformüberg
 
 ### Anlagenübersicht
 
-![TROVIS MANAGER Anlagenübersicht mit Live-Messwerten, Temperaturverläufen, Rasterlinien und Kurven-Tooltip](docs/images/overview-de.png)
+![TROVIS MANAGER Anlagenübersicht mit Live-Messwerten, Temperaturverläufen, Rasterlinien und Kurven-Tooltip](docs/images/overview-de-tooltip.png)
 
 *Anlagenübersicht einer realen TROVIS-5573-1-Anlage über Modbus TCP mit 48-Stunden-Messverlauf, Kurven-Tooltip, Gerätewerten und aufklappbaren Geräteaufträgen.*
 
