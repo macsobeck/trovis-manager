@@ -14,7 +14,7 @@ APP_FILES = (
     "configuration.py", "config_catalog.json", "config_catalog_214.json",
     "schedule_rules.py", "native_config.py", "README.md", "README.de.md", "COVERAGE.md",
     "PROFILE.md", "TESTS.md", "LICENSE",
-    "docs/images/overview-de-tooltip.png", "docs/images/overview-en.png",
+    "docs/images/overview-de-v1.1.2.png", "docs/images/overview-en-v1.1.2.png",
     "docs/images/parameters-de.png", "docs/images/parameters-en.png",
     "docs/images/connection-en.png", "docs/images/connection-de.png",
     "static/app.css", "static/app.js", "static/index.html", "static/login.html", "static/login.js", "static/logo.png",

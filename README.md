@@ -37,9 +37,9 @@ For the supported controller profiles, TROVIS MANAGER offers a cross-platform al
 
 ### Plant overview
 
-![TROVIS MANAGER dashboard with live readings, temperature history, fine grid lines and chart tooltip](docs/images/overview-en.png)
+![TROVIS MANAGER temperature and pump charts with the device readings panel collapsed](docs/images/overview-en-v1.1.2.png)
 
-*Overview of a live TROVIS 5573-1 installation using Modbus TCP, with a 48-hour measurement history, fine grid lines, chart tooltip, device readings and collapsible device jobs panel.*
+*Live TROVIS 5573-1 installation with six hours of readings, separate pump charts and the device readings panel collapsed.*
 
 ### Controller parameters
 
