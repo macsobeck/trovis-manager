@@ -94,9 +94,16 @@
         <details id="otherValues" class="panel disclosure" open>
           <summary><h2 data-t="deviceValues"></h2></summary>
           <button type="button" class="device-picker" data-t="chooseDeviceValuesShort" disabled></button>
+          <button type="button" id="foldDeviceReadings" aria-controls="otherValues" aria-expanded="true">
+            <span class="readings-chevron" aria-hidden="true"></span>
+          </button>
           <button type="button" class="device-review" data-t="review" disabled hidden></button>
           <div id="readings" class="readinglist"></div>
         </details>
+        <button type="button" id="unfoldDeviceReadings" aria-controls="otherValues" aria-expanded="false" hidden>
+          <span class="readings-chevron" aria-hidden="true"></span>
+          <span data-t="deviceValues"></span>
+        </button>
       </div>
       <div class="panel jobs-panel">
         <details id="jobsPanel" class="disclosure">

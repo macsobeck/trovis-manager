@@ -93,6 +93,13 @@ async function main() {
     const flowSwatch = page.locator('#legend [data-series="sensor.vf1"] .swatch');
     const chart = page.locator("#chart");
     const tooltip = page.locator("#chartTooltip");
+    const chartsWidth = (await chart.boundingBox()).width;
+    await page.getByRole("button", {name: "Collapse device readings to the right"}).click();
+    await page.locator("#otherValues").waitFor({state: "hidden"});
+    assert.ok((await chart.boundingBox()).width > chartsWidth + 250);
+    await page.getByRole("button", {name: "Show device readings"}).click();
+    await page.locator("#otherValues").waitFor({state: "visible"});
+    assert.equal((await chart.boundingBox()).width, chartsWidth);
     const tooltipIds = () => tooltip.locator('.chart-tooltip-row').evaluateAll(rows => rows.map(row => row.dataset.series));
     async function hoverPlot(index = 0) {
       const position = await page.evaluate(index => {

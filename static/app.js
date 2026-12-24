@@ -53,6 +53,8 @@ const dictionaries = {
   calendarInactive: ['Deaktiviert', 'Disabled'],
   chooseDeviceValues: ['Gerätewerte auswählen', 'Choose device readings'],
   chooseDeviceValuesShort: ['Auswählen', 'Choose'],
+  foldDeviceReadings: ['Gerätewerte nach rechts einklappen', 'Collapse device readings to the right'],
+  unfoldDeviceReadings: ['Gerätewerte wieder anzeigen', 'Show device readings'],
   topDeviceValues: ['Werte oberhalb des Diagramms', 'Readings above the chart'],
   topDevicePosition: ['Position', 'Position'],
   topReadings: ['Kopfzeilenwerte', 'headline readings'],
@@ -583,6 +585,11 @@ function translate() {
   for (const button of all('.device-picker')) {
     button.setAttribute('aria-label', t('chooseDeviceValues'));
     button.title = t('chooseDeviceValues');
+  }
+  for (const id of ['foldDeviceReadings', 'unfoldDeviceReadings']) {
+    const button = byId(id);
+    button.title = t(id);
+    button.setAttribute('aria-label', button.title);
   }
   sendToWindow('language');
   paramKey = '';
@@ -1268,6 +1275,20 @@ document.addEventListener('pointerdown', event => {
   if (chartPointer && !chartPlots.some(plot => plot.canvas === event.target)) hideChartHover();
 });
 window.addEventListener('scroll', hideChartHover, {passive: true});
+
+function setDeviceReadingsFolded(folded) {
+  const fold = byId('foldDeviceReadings');
+  const unfold = byId('unfoldDeviceReadings');
+  chartPanel.parentElement.classList.toggle('readings-folded', folded);
+  unfold.hidden = !folded;
+  for (const button of [fold, unfold]) button.setAttribute('aria-expanded', String(!folded));
+  (folded ? unfold : fold).focus({preventScroll: true});
+  hideChartHover();
+  drawChart();
+}
+
+byId('foldDeviceReadings').onclick = () => setDeviceReadingsFolded(true);
+byId('unfoldDeviceReadings').onclick = () => setDeviceReadingsFolded(false);
 
 function plotLabel(group) {
   if (group.points.length === 1) return label(group.points[0]);

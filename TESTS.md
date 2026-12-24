@@ -3,7 +3,7 @@
 ## Version 1.1.2 · 24. Dezember 2026
 
 - 26 gezielte Python-Tests prüften das Auslesen der Gerätewerte in beiden Profilen, die Umrechnung und das Schreiben von HR40118 am Simulator sowie die Modbus-Transporte einschließlich beider Proxy-Integrationen.
-- Der gezielte Chrome-Test prüfte die Version, die Standardanzeige von HR40107, die Wertebox mit Maus und emulierter Tablet-Toucheingabe, die lokalisierte Kp-Überschrift und den Hinweis bei CO1 F02.
+- Der gezielte Chrome-Test prüfte die Version, die Standardanzeige von HR40107, die Wertebox mit Maus und emulierter Tablet-Toucheingabe, die lokalisierte Kp-Überschrift und den Hinweis bei CO1 F02. Das Ein- und Ausklappen der Gerätewerte wurde mit Haupt- und Zusatzdiagramm, Tastaturfokus, Sprachwechsel sowie schmalem und breitem Browserfenster geprüft.
 - Das lokale Docker-Image für Linux AMD64 meldete Version 1.1.2. Authentifizierung, Healthcheck, das Auslesen von 14 Gerätewerten und 406 Reglerparametern sowie das TAR-Archiv wurden geprüft.
 
 ## Version 1.1.1 · 23. Dezember 2026

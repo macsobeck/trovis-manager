@@ -12,6 +12,7 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 > **Neu in 1.1.2**
 >
+> - Die Gerätewerte lassen sich nach rechts einklappen, damit die Diagramme mehr Platz haben.
 > - Auf Touchscreens zeigt ein Tipp ins Diagramm die Wertebox am gewählten Messzeitpunkt.
 > - Zusatzdiagramme mit einer sichtbaren Kurve tragen den Kurvennamen als Überschrift. Die Kp-Werte heißen einheitlich Verstärkungsfaktor Kp.
 > - Stellwert Rk1 (HR40107) in Prozent gehört zur Standardauswahl der Gerätewerte.
@@ -117,7 +118,7 @@ TROVIS 5573-1 mit Firmware 3.08–3.11 und TROVIS 5573 mit Firmware 2.10–2.19,
 
 ### Wie passe ich die Übersicht und die Diagramme an?
 
-Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten. Der Stellwert Rk1 (HR40107) ist standardmäßig als Gerätewert ausgewählt und wird in Prozent aufgezeichnet.
+Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten. Der Stellwert Rk1 (HR40107) ist standardmäßig als Gerätewert ausgewählt und wird in Prozent aufgezeichnet. Mit dem Pfeil neben **Auswählen** klappst du die Gerätewerte nach rechts ein. Über die verbleibende Leiste **Gerätewerte** öffnest du sie wieder.
 
 Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
 

@@ -12,6 +12,7 @@ Use of TROVIS MANAGER is at your own discretion.
 
 > **What’s new in 1.1.2**
 >
+> - Collapse the device readings panel to the right to give the charts more room.
 > - Tap a chart on touchscreens to display readings at the selected time.
 > - A secondary chart with one visible series uses the series name as its title. The German labels consistently use Verstärkungsfaktor Kp.
 > - The HC1 control output (HR40107) is displayed in percent and selected by default.
@@ -117,7 +118,7 @@ TROVIS 5573-1 with firmware 3.08–3.11 and TROVIS 5573 with firmware 2.10–2.1
 
 ### How do I customize the overview and charts?
 
-Under **Overview → Device readings → Choose**, select which readings are displayed. Under **Readings above the chart**, choose and arrange four selected readings. The selection and order are stored for the connection. Each value displays its register reference, and writable parameters can be edited directly. The HC1 control output (HR40107) is selected by default and recorded as a percentage.
+Under **Overview → Device readings → Choose**, select which readings are displayed. Under **Readings above the chart**, choose and arrange four selected readings. The selection and order are stored for the connection. Each value displays its register reference, and writable parameters can be edited directly. The HC1 control output (HR40107) is selected by default and recorded as a percentage. Use the arrow next to **Choose** to collapse the readings panel. Select the **Device readings** rail to open it again.
 
 The overview normally includes outdoor, flow, return, room and cylinder temperatures, setpoints, pump outputs and a collective alarm. The chart provides 6-, 24- and 48-hour windows. Use the legend to activate selected measured values, setpoints and pump outputs. Different units have their own scales, and pumps appear as On/Off tracks. New series begin when data collection starts. Temperatures below −60 °C or above 160 °C create gaps in the history.
 

@@ -413,6 +413,14 @@ h3 {
   min-width: 0
 }
 
+.overview-grid.readings-folded {
+  grid-template-columns: minmax(0, 1fr) 43px
+}
+
+.overview-grid.readings-folded #otherValues {
+  display: none
+}
+
 #otherValues {
   position: relative
 }
@@ -421,7 +429,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 3px 100px 9px 0;
+  padding: 3px 134px 9px 0;
   list-style: none
 }
 
@@ -446,10 +454,61 @@ h3 {
 #otherValues .device-picker {
   position: absolute;
   top: 7px;
-  right: 12px;
+  right: 46px;
   min-height: 26px;
   padding: 3px 7px;
   font-size: 11.5px
+}
+
+#foldDeviceReadings {
+  position: absolute;
+  top: 7px;
+  right: 12px;
+  width: 28px;
+  min-height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #e8eee8;
+  border-color: #b7c5b9
+}
+
+#unfoldDeviceReadings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: 43px;
+  min-height: 138px;
+  padding: 12px 0 11px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--deep);
+  border-color: var(--line);
+  font-size: 12px;
+  font-weight: 680
+}
+
+#unfoldDeviceReadings [data-t] {
+  writing-mode: vertical-rl
+}
+
+#foldDeviceReadings:hover,
+#unfoldDeviceReadings:hover {
+  background: #e0eadf
+}
+
+.readings-chevron {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.65px 1.65px 0;
+  transform: rotate(-45deg)
+}
+
+#unfoldDeviceReadings .readings-chevron {
+  transform: rotate(135deg)
 }
 
 .device-review {
@@ -530,7 +589,26 @@ h3 {
 }
 
 @media (max-width: 760px) {
-  .overview-grid { grid-template-columns: minmax(0, 1fr) }
+  .overview-grid,
+  .overview-grid.readings-folded {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  #unfoldDeviceReadings {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 12px
+  }
+
+  #unfoldDeviceReadings [data-t] {
+    writing-mode: horizontal-tb
+  }
+
+  #unfoldDeviceReadings .readings-chevron {
+    transform: translateY(-2px) rotate(45deg)
+  }
 }
 
 @media (max-width: 560px) {
@@ -1348,6 +1426,10 @@ dialog::backdrop {
   .legend button,
   #otherValues .device-picker,
   .metric .icon-edit { min-height: 30px }
+
+  #foldDeviceReadings { width: 34px; min-height: 30px }
+  #otherValues .device-picker { right: 52px }
+  #otherValues summary { padding-right: 140px }
 }
 
 @media(max-width:850px) {
