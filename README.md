@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.1.1
+# TROVIS MANAGER – Modbus software for SAMSON TROVIS 5573 and 5573-1 · v1.1.2
 
 English | [Deutsch](README.de.md)
 
@@ -10,12 +10,12 @@ Use of TROVIS MANAGER is at your own discretion.
 
 [Download TROVIS MANAGER for macOS, Windows, Linux or Docker](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **What’s new in 1.1.1**
+> **What’s new in 1.1.2**
 >
-> - Hover over the chart to see the timestamp and recorded values of the visible curves, with color-coded markers and a vertical guide.
-> - Fine horizontal and vertical grid lines adapt to the selected time window and value scale.
->
-> See the [version 1.1.1 test results](TESTS.md#version-111--23-dezember-2026) for details.
+> - Tap a chart on touchscreens to display readings at the selected time.
+> - A secondary chart with one visible series uses the series name as its title. The German labels consistently use Verstärkungsfaktor Kp.
+> - The HC1 control output (HR40107) is displayed in percent and selected by default.
+> - Delayed outdoor temperature compensation (HR40118) uses 0.2–6.0 K/h in 0.1 K/h steps on firmware 3.08–3.11. The CO1 F02 description explains weather compensation.
 
 ## Key features
 
@@ -66,9 +66,9 @@ The macOS package and Linux app icon open a dedicated window. On macOS, **Window
 
 ## Docker distribution
 
-From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
+From version 1.0.7, TROVIS MANAGER is also available as the standalone multi-platform Docker image [`macsobeck/trovis-manager:1.1.2`](https://hub.docker.com/r/macsobeck/trovis-manager) for ARM64 and AMD64. Access to the web interface **requires a username and password**. It uses the same web interface and stores measurement history, configurations and backups in `monitor.sqlite3` in the Compose project directory, which is mounted as `/data`.
 
-1. For a build from source, extract the source archive or clone the repository. For a prepared image, run `docker pull macsobeck/trovis-manager:1.1.1` or import `TROVIS-MANAGER-v1.1.1.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.1.1.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
+1. For a build from source, extract the source archive or clone the repository. For a published image, run `docker pull macsobeck/trovis-manager:1.1.2` or import `TROVIS-MANAGER-v1.1.2.tar` (AMD64) with Docker's image import function or `docker load -i TROVIS-MANAGER-v1.1.2.tar`. Place `compose.yaml` and `.env.example` in the project directory, remove `build: .` for the prepared image, and ensure that its `image:` tag matches the image tag. Copy `.env.example` to `.env`. Set `TROVIS_PUBLIC_URL` to the actual browser URL (e.g. `http://192.168.1.10:8791`). `TROVIS_USER` sets the login name.
 2. Set your own strong password in `.env` under `TROVIS_PASSWORD` and protect the file with `chmod 600 .env`. Compose passes the credentials through environment variables for compatibility with NAS installations. The service also supports `TROVIS_PASSWORD_FILE` for installations using a password file.
 3. The Compose file runs the container as UID/GID `1000:1000`. Ensure this user can read and write the mounted project directory and its existing database, or adjust the `user:` entry to the appropriate local UID/GID. When migrating from the previous named volume, copy the existing database to the mounted directory with the service stopped.
 4. Run `docker compose up -d --build` for a source build or `docker compose up -d` for an imported image. Open the configured address and enter the username and password on the bilingual TROVIS MANAGER sign-in page.
@@ -95,7 +95,7 @@ To build the Linux package from source, run `python3 packaging/linux/build.py --
 
 ### Connecting to a controller
 
-Under **Connection**, select the correct **Controller profile**. **Modbus TCP - Proxy** uses the proxy host and its Modbus client port. **Modbus RTU over TCP · Direct** uses the host and TCP port of a transparent TCP-to-RS485 adapter. The adapter and controller must use matching serial settings. Enter the controller unit ID and timeout in both modes. The default timeout is 10 seconds. The polling interval can be set to 0 for manual operation, or to 5–86,400 seconds. **Start reading** reads the controller identity, the 13 default data points and any additionally selected device readings.
+Under **Connection**, select the correct **Controller profile**. **Modbus TCP - Proxy** uses the proxy host and its Modbus client port. **Modbus RTU over TCP · Direct** uses the host and TCP port of a transparent TCP-to-RS485 adapter. The adapter and controller must use matching serial settings. Enter the controller unit ID and timeout in both modes. The default timeout is 10 seconds. The polling interval can be set to 0 for manual operation, or to 5–86,400 seconds. **Start reading** reads the controller identity, the 14 default data points and any additionally selected device readings.
 
 Direct mode transfers RTU frames with CRC checks. Following a connection failure, a subsequent read attempt reopens the TCP connection when necessary. Writes still use current-value checks and readback verification. Measurement history and selected readings are stored per connection, including the transport mode. See the [Modbus Serial Line Specification](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13).
 
@@ -117,11 +117,11 @@ TROVIS 5573-1 with firmware 3.08–3.11 and TROVIS 5573 with firmware 2.10–2.1
 
 ### How do I customize the overview and charts?
 
-Under **Overview → Device readings → Choose**, select which readings are displayed. Under **Readings above the chart**, choose and arrange four selected readings. The selection and order are stored for the connection. Each value displays its register reference, and writable parameters can be edited directly.
+Under **Overview → Device readings → Choose**, select which readings are displayed. Under **Readings above the chart**, choose and arrange four selected readings. The selection and order are stored for the connection. Each value displays its register reference, and writable parameters can be edited directly. The HC1 control output (HR40107) is selected by default and recorded as a percentage.
 
 The overview normally includes outdoor, flow, return, room and cylinder temperatures, setpoints, pump outputs and a collective alarm. The chart provides 6-, 24- and 48-hour windows. Use the legend to activate selected measured values, setpoints and pump outputs. Different units have their own scales, and pumps appear as On/Off tracks. New series begin when data collection starts. Temperatures below −60 °C or above 160 °C create gaps in the history.
 
-Under **Overview → Curve styles**, choose a color and line pattern for each plotted series. **Default** restores the standard style of the chosen series. The settings are stored for the current connection. The chart displays fine grid lines adapted to the axis scales. Hovering over the plot shows the time and recorded values of the visible curves at the nearest measurement point.
+Under **Overview → Curve styles**, choose a color and line pattern for each plotted series. **Default** restores the standard style of the chosen series. The settings are stored for the current connection. The chart displays fine grid lines adapted to the axis scales. Hovering over the plot shows the time and recorded values of the visible curves at the nearest measurement point. On touchscreens, tap the plot to show these readings and tap outside it to dismiss them.
 
 ### How do I read and edit controller parameters?
 
@@ -180,7 +180,7 @@ Select the correct connection in the running service, then use the following rea
 python3 read_twice.py --expect-mode proxy
 ```
 
-On Windows, run `py -3 read_twice.py --expect-mode proxy`. For a direct adapter use `--expect-mode rtu_over_tcp`, and for the simulator use `--expect-mode demo`. Expect two different job IDs, each with `status="done"`, 13 of 13 points with the default selection, and fresh device requests for each run. Before the first physical write test, record the initial value, test a setpoint selected by the operator, read it back and restore the initial value. See the [test report](TESTS.md).
+On Windows, run `py -3 read_twice.py --expect-mode proxy`. For a direct adapter use `--expect-mode rtu_over_tcp`, and for the simulator use `--expect-mode demo`. Expect two different job IDs, each with `status="done"`, 14 of 14 points with the default selection, and fresh device requests for each run. Before the first physical write test, record the initial value, test a setpoint selected by the operator, read it back and restore the initial value. See the [test report](TESTS.md).
 
 ## License
 

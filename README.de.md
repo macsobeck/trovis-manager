@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1.1
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1.2
 
 [English](README.md) | Deutsch
 
@@ -10,12 +10,12 @@ Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
 [TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
 
-> **Neu in 1.1.1**
+> **Neu in 1.1.2**
 >
-> - Beim Überfahren des Diagramms erscheinen Zeitstempel und gespeicherte Werte der sichtbaren Kurven mit farbigen Markierungen und einer vertikalen Hilfslinie.
-> - Feine horizontale und vertikale Rasterlinien passen sich dem gewählten Zeitfenster und der Werteskalierung an.
->
-> Einzelheiten stehen im [Testprotokoll zu Version 1.1.1](TESTS.md#version-111--23-dezember-2026).
+> - Auf Touchscreens zeigt ein Tipp ins Diagramm die Wertebox am gewählten Messzeitpunkt.
+> - Zusatzdiagramme mit einer sichtbaren Kurve tragen den Kurvennamen als Überschrift. Die Kp-Werte heißen einheitlich Verstärkungsfaktor Kp.
+> - Stellwert Rk1 (HR40107) in Prozent gehört zur Standardauswahl der Gerätewerte.
+> - Die verzögerte Außentemperaturanpassung (HR40118) verwendet bei FW 3.08–3.11 den Bereich 0,2–6,0 K/h in Schritten von 0,1 K/h. Ein Hinweis bei CO1 F02 erläutert die Witterungsführung.
 
 ## Hauptvorteile
 
@@ -66,9 +66,9 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1.1`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1.2`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein fertiges Image `docker pull macsobeck/trovis-manager:1.1.1` ausführen oder `TROVIS-MANAGER-v1.1.1.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.1.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein veröffentlichtes Image `docker pull macsobeck/trovis-manager:1.1.2` ausführen oder `TROVIS-MANAGER-v1.1.2.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.2.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
 2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
 3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
 4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
@@ -95,7 +95,7 @@ Das Linux-Paket lässt sich mit `python3 packaging/linux/build.py --output TROVI
 
 ### Mit dem Regler verbinden
 
-Unter **Verbindung** das passende **Reglerprofil** wählen. **Modbus TCP - Proxy** verwendet Host und Modbus-Clientport des TROVIS-Proxys. **Modbus RTU over TCP · Direkt** verwendet Host und TCP-Port eines transparenten TCP-zu-RS485-Adapters. Adapter und Regler müssen dieselben seriellen Einstellungen verwenden. Bei beiden Modi die Geräteadresse des Reglers und das konfigurierte Zeitlimit eintragen. Das voreingestellte Zeitlimit beträgt 10 Sekunden. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Auslesen starten** werden die Identitätswörter, die 13 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
+Unter **Verbindung** das passende **Reglerprofil** wählen. **Modbus TCP - Proxy** verwendet Host und Modbus-Clientport des TROVIS-Proxys. **Modbus RTU over TCP · Direkt** verwendet Host und TCP-Port eines transparenten TCP-zu-RS485-Adapters. Adapter und Regler müssen dieselben seriellen Einstellungen verwenden. Bei beiden Modi die Geräteadresse des Reglers und das konfigurierte Zeitlimit eintragen. Das voreingestellte Zeitlimit beträgt 10 Sekunden. Das Abfrageintervall kann auf 0 (manuell) oder 5 bis 86.400 Sekunden gesetzt werden. Mit **Auslesen starten** werden die Identitätswörter, die 14 Standarddatenpunkte und zusätzlich ausgewählte Gerätewerte frisch gelesen.
 
 Der Direktmodus überträgt RTU-Rahmen mit CRC. Nach einem Verbindungsfehler öffnet ein erneuter Leseversuch die TCP-Verbindung bei Bedarf neu. Schreibvorgänge verwenden weiterhin die Prüfung des bisherigen Werts und das Rücklesen. Messverlauf und gespeicherte Geräteauswahl sind pro Verbindung einschließlich des Transportmodus hinterlegt. Siehe die [Modbus Serial Line Specification](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13).
 
@@ -117,11 +117,11 @@ TROVIS 5573-1 mit Firmware 3.08–3.11 und TROVIS 5573 mit Firmware 2.10–2.19,
 
 ### Wie passe ich die Übersicht und die Diagramme an?
 
-Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten.
+Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten. Der Stellwert Rk1 (HR40107) ist standardmäßig als Gerätewert ausgewählt und wird in Prozent aufgezeichnet.
 
 Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
 
-Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert. Feine Rasterlinien passen sich der Achsenskalierung an. Beim Überfahren des Diagramms mit dem Mauszeiger erscheinen Zeitpunkt und gespeicherte Werte der sichtbaren Kurven am nächstgelegenen Messpunkt.
+Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert. Feine Rasterlinien passen sich der Achsenskalierung an. Beim Überfahren des Diagramms mit dem Mauszeiger erscheinen Zeitpunkt und gespeicherte Werte der sichtbaren Kurven am nächstgelegenen Messpunkt. Auf Touchscreens öffnet ein Tipp ins Diagramm die Wertebox. Ein Tipp außerhalb schließt sie.
 
 ### Wie lese und bearbeite ich Reglerparameter?
 
@@ -180,7 +180,7 @@ Im laufenden Dienst die richtige Verbindung wählen. Dann im Quellcodeordner den
 python3 read_twice.py --expect-mode proxy
 ```
 
-Unter Windows lautet der Aufruf `py -3 read_twice.py --expect-mode proxy`. Für den direkten Adapter `--expect-mode rtu_over_tcp` und für den Simulator `--expect-mode demo` verwenden. Erwartet werden zwei verschiedene Auftrags-IDs, jeweils `status="done"`, 13 von 13 Punkten bei Standardauswahl und neue Geräteanfragen in jedem Durchlauf. Vor dem ersten physischen Schreibtest den Ausgangswert notieren, einen vom Betreiber gewählten Sollwert testen, zurücklesen und den Ausgangswert wiederherstellen. Siehe das [Testprotokoll](TESTS.md).
+Unter Windows lautet der Aufruf `py -3 read_twice.py --expect-mode proxy`. Für den direkten Adapter `--expect-mode rtu_over_tcp` und für den Simulator `--expect-mode demo` verwenden. Erwartet werden zwei verschiedene Auftrags-IDs, jeweils `status="done"`, 14 von 14 Punkten bei Standardauswahl und neue Geräteanfragen in jedem Durchlauf. Vor dem ersten physischen Schreibtest den Ausgangswert notieren, einen vom Betreiber gewählten Sollwert testen, zurücklesen und den Ausgangswert wiederherstellen. Siehe das [Testprotokoll](TESTS.md).
 
 ## Lizenz
 

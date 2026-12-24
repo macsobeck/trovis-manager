@@ -64,6 +64,7 @@ const dictionaries = {
   readValueFirst: ['Wert zuerst auslesen', 'Read the value first'],
   INVALID_DEVICE_VALUES: ['Diese Gerätewerte sind im Profil nicht verfügbar.', 'These readings are unavailable for this profile.'],
   controlModeInfo: ['Auto übergibt die Betriebsart an den Regler. Für eine Vorgabe muss der Regler auf Automatik stehen.', 'Auto returns control to the controller. Set the controller to automatic to use a remote override.'],
+  weatherCompensationInfo: ['Ein aktiviert die witterungsgeführte Regelung.', 'On enables weather-compensated control.'],
   calendarHolidayIntro: ['Bis zu 20 Feiertage (Tag und Monat). Dafür gilt das Sonntagsprogramm.', 'Up to 20 dates (day and month). The Sunday program applies on public holidays.'],
   calendarVacationIntro: ['Bis zu zehn Ferienzeiträume mit Beginn, Ende und mindestens einem Regelkreis.', 'Up to ten vacation periods with a start, an end and at least one circuit.'],
   calendarDate: ['Datum (TT.MM.)', 'Date (DD.MM.)'],
@@ -714,7 +715,7 @@ function renderStatus() {
 }
 const measureOrder = new Map([
   'sensor.vf1', 'heating.flow.target', 'sensor.ruef1', 'sensor.af1', 'sensor.rf1', 'sensor.sf1',
-  'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'system.alarm', 'rk1.room.day', 'rk1.room.night'
+  'hotwater.target', 'heating.up1', 'hotwater.slp', 'hotwater.zp', 'heating.control-output', 'system.alarm', 'rk1.room.day', 'rk1.room.night'
 ].map((id, rank) => [id, rank]));
 
 const compareDeviceOrder = (a, b) =>
@@ -1246,17 +1247,30 @@ function renderChartHover() {
   chartTooltip.style.top = `${Math.max(4, 56 - origin.top, Math.min(preferredTop, maxTop))}px`;
 }
 
-chartPanel.addEventListener('pointermove', event => {
-  if (event.pointerType === 'touch') return;
+function showChartHover(event) {
   chartPointer = {x: event.clientX, y: event.clientY};
   renderChartHover();
+}
+
+chartPanel.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch') showChartHover(event);
 });
-chartPanel.addEventListener('pointerleave', hideChartHover);
+chartPanel.addEventListener('pointerup', event => {
+  if (event.pointerType === 'touch' && event.isPrimary && chartPlots.some(plot => plot.canvas === event.target)) {
+    showChartHover(event);
+  }
+});
+chartPanel.addEventListener('pointerleave', event => {
+  if (event.pointerType !== 'touch') hideChartHover();
+});
 chartPanel.addEventListener('pointercancel', hideChartHover);
+document.addEventListener('pointerdown', event => {
+  if (chartPointer && !chartPlots.some(plot => plot.canvas === event.target)) hideChartHover();
+});
 window.addEventListener('scroll', hideChartHover, {passive: true});
 
 function plotLabel(group) {
-  if (group.unit === 'switch') return label(group.points[0]);
+  if (group.points.length === 1) return label(group.points[0]);
   return group.unit || t('unitlessChart');
 }
 
@@ -1441,7 +1455,7 @@ const parameterBlockMembers = {
     'sensor-measurements': ['sensor.af1', 'sensor.sf1', 'sensor.sf2', 'sensor.rf2',
       'sensor.ruef1', 'sensor.ruef2', 'sensor.rf1', 'sensor.vf1',
       'sensor.vf2', 'sensor.vf3', 'sensor.vf4', 'sensor.fg1', 'sensor.fg2'],
-    'sensor-operation': ['heating.up1', 'hotwater.zp', 'hotwater.slp',
+    'sensor-operation': ['heating.control-output', 'heating.up1', 'hotwater.zp', 'hotwater.slp',
       'rk1.operating-mode', 'dhw.operating-mode']
   }
 };
@@ -1575,6 +1589,9 @@ function parameterRow(p, editable, nameText = label(p)) {
   name.append(meta);
   if (p.writeRestriction === 'connection' && !p.action) name.append(el('small', 'meta', t('linkRestriction')));
   if (p.format === 'operating-mode') name.append(el('small', 'meta', t('controlModeInfo')));
+  if (p.id === 'co1.f02' && state.controller.model === '5573-1') {
+    name.append(el('small', 'meta', t('weatherCompensationInfo')));
+  }
   row.append(name, el('div', 'paramvalue'));
   if (editable) row.append(p.action ? deviceEditButton(p) : parameterEditor(p));
   return row;

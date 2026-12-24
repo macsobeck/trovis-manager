@@ -52,7 +52,7 @@ RECENT_JOBS = 50
 DEVICE_DISPLAY_ORDER = (
     "sensor.vf1", "heating.flow.target", "sensor.ruef1", "sensor.af1",
     "sensor.rf1", "sensor.sf1", "hotwater.target", "heating.up1", "hotwater.slp",
-    "hotwater.zp", "system.alarm", "rk1.room.day", "rk1.room.night",
+    "hotwater.zp", "heating.control-output", "system.alarm", "rk1.room.day", "rk1.room.night",
 )
 ACTIVE_JOB_STATES = ("queued", "running")
 PERSISTENT_OPERATIONS = ("write", "config-restore", "controller-restart")

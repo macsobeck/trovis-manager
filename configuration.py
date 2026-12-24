@@ -346,6 +346,16 @@ class ConfigurationStore:
             )
             self.app.db.commit()
 
+    def _matches_field_encoding(self, key, encoding):
+        current = self.fields[key]
+        # Earlier 5573-1 backups recorded an incorrect scale for HR40118.
+        # The Modbus word itself uses the same encoding and is kept as stored.
+        return encoding == current or (
+            key == "outdoor.adjustment-delay"
+            and current == ["holding", 117, "0.1", False]
+            and encoding == ["holding", 117, "1", False]
+        )
+
     def validate(self, doc):
         if (
             not isinstance(doc, dict)
@@ -382,7 +392,7 @@ class ConfigurationStore:
             or not fields
             or not set(fields) <= set(self.fields)
             or digest(fields) != doc.get("catalog")
-            or any(encoding != self.fields[key] for key, encoding in fields.items())
+            or any(not self._matches_field_encoding(key, encoding) for key, encoding in fields.items())
         ):
             raise ValueError("CONFIG_CATALOG_MISMATCH")
         raw, missing = doc.get("values"), doc.get("missing")

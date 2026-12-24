@@ -113,7 +113,7 @@ class WorkflowTests(unittest.TestCase):
 
         for _ in range(2):
             read = self.execute("/api/read")
-            self.assertEqual((read["status"], read["done"]), ("done", 13), read)
+            self.assertEqual((read["status"], read["done"]), ("done", 14), read)
             self.assertEqual(read["metrics"]["retries"], 0)
         self.assertEqual(simulator.connections, 1)
         simulator.fault_next("late")
@@ -287,6 +287,32 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(
                     [p["id"] for p in self.api("/api/state")[1]["devicePoints"]], selection
                 )
+
+    def test_default_control_output_device_reading(self):
+        point_id = "heating.control-output"
+        for controller in ("5573-1-311", "5573-214"):
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                state = self.api("/api/state?deviceOptions=1")[1]
+                point = next(p for p in state["deviceOptions"] if p["id"] == point_id)
+                self.assertEqual((point["reference"], point["address"], point["unit"], point["scale"]),
+                                 ("HR40107", 106, "%", 1))
+                self.assertFalse(point["write"])
+                self.assertIn(point_id, state["defaultDevicePoints"])
+                self.assertIn(point_id, [p["id"] for p in state["devicePoints"]])
+                expected = self.profile_target()
+                self.assertEqual(self.api("/api/device-values", {
+                    "points": [point_id], "expectedProfile": expected,
+                }), (200, {"points": [point_id]}))
+                self.assertEqual(self.execute("/api/read")["status"], "done")
+                for raw in (0, 100):
+                    self.app.sim._data["holding"][106] = raw
+                    self.assertEqual(self.execute("/api/read")["status"], "done")
+                    current = self.api("/api/state")[1]
+                    self.assertEqual(current["devicePoints"][0]["chartUnit"], "%")
+                    self.assertEqual(current["values"][point_id]["v"], raw)
+                    history = self.api("/api/history?hours=6")[1]["samples"][-1]
+                    self.assertEqual(history["values"][point_id], raw)
 
     def test_calendars_and_disinfection_write_and_restore(self):
         for controller in ("5573-1-311", "5573-214"):
@@ -512,7 +538,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_controller_parameters_read_write_and_dependent_limits(self):
         path = "/api/state?parameters=1"
-        views = [("5573-1-311", 405, 223), ("5573-214", 354, 174)]
+        views = [("5573-1-311", 406, 223), ("5573-214", 355, 174)]
         for controller, fields, writable in views:
             with self.subTest(controller=controller):
                 self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
@@ -565,6 +591,32 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(
                         (status, rejected["error"]), (400, "PARAMETER_NOT_WRITABLE")
                     )
+
+    def test_outdoor_adjustment_delay_scales_for_controller_firmware(self):
+        point_id = "outdoor.adjustment-delay"
+        profiles = [
+            ("5573-1-311", 0.1, 0.2, 30, 3.1, 31),
+            ("5573-214", 1, 1, 3, 4, 4),
+        ]
+        for controller, scale, minimum, initial_raw, target, target_raw in profiles:
+            with self.subTest(controller=controller):
+                self.app.configure(dict(DEFAULT, controller=controller, pollSeconds=0))
+                capture = self.execute("/api/parameters/read")
+                self.assertEqual(capture["status"], "done")
+                state = self.api("/api/state?parameters=1")[1]
+                parameter = next(p for p in state["parameterPoints"] if p["id"] == point_id)
+                self.assertEqual(parameter["reference"], "HR40118")
+                self.assertEqual((parameter["scale"], parameter["min"], parameter["max"],
+                                  parameter["step"]), (scale, minimum, 6, scale))
+                self.assertEqual(self.app.sim._data["holding"][117], initial_raw)
+                self.assertEqual(state["parameterValues"][point_id]["v"], 3.0)
+                job = self.execute("/api/write", {
+                    "requestId": f"set-adjustment-delay-{controller}",
+                    "expectedProfile": self.profile_target(),
+                    "changes": [{"id": point_id, "old": 3.0, "value": target}],
+                })
+                self.assertEqual(job["status"], "done", job)
+                self.assertEqual(self.app.sim._data["holding"][117], target_raw)
 
     def test_meter_bus_parameters(self):
         self.execute("/api/parameters/read")
@@ -887,7 +939,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.api("/api/history?hours=24")[1]["samples"], [])
         self.assertEqual(self.api("/api/state")[1]["controller"]["firmware"], "2.14")
         job = self.execute("/api/read")
-        self.assertEqual((job["status"], job["done"]), ("done", 13))
+        self.assertEqual((job["status"], job["done"]), ("done", 14))
         self.app.sim._data["holding"][2] = 311
         job = self.execute("/api/read")
         self.assertEqual(
@@ -916,7 +968,7 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(model=model):
                 registers.update({0: model, 1: 21, 2: 311})
                 job = self.execute("/api/read")
-                self.assertEqual((job["status"], job["done"]), ("done", 13))
+                self.assertEqual((job["status"], job["done"]), ("done", 14))
 
     def test_firmware_series_acceptance(self):
         for controller, first, last, series in (
@@ -929,7 +981,7 @@ class WorkflowTests(unittest.TestCase):
                 with self.subTest(controller=controller, firmware=firmware):
                     self.app.sim._data["holding"][2] = firmware
                     job = self.execute("/api/read")
-                    self.assertEqual((job["status"], job["done"]), ("done", 13))
+                    self.assertEqual((job["status"], job["done"]), ("done", 14))
                     state = self.api("/api/state")[1]
                     self.assertTrue(state["connected"])
                     self.assertEqual(state["controller"]["firmware"], f"{firmware // 100}.{firmware % 100:02d}")

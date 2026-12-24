@@ -68,7 +68,7 @@ async function main() {
     async function read() {
       await page.locator("[data-nav=overview]").click();
       const job = await finished(await submit("#overview .read", "/api/read"));
-      assert.equal(job.done, 13);
+      assert.equal(job.done, 14);
       await expectSubmissionNotice();
       return job;
     }
@@ -80,9 +80,10 @@ async function main() {
     assert.equal(await page.title(), "TROVIS MANAGER · 5573-1");
     assert.equal(await page.locator("[data-nav=records]").textContent(), "Configuration");
     assert.equal(await page.locator("[data-nav=monitoring]").count(), 0);
-    assert.equal(await page.locator("#overview .reading-register").count(), 13);
+    assert.equal(await page.locator("#overview .reading-register").count(), 14);
     assert.equal(await page.locator('#metrics [data-id="sensor.vf1"] .reading-register').textContent(), "HR40013");
     assert.equal(await page.locator('#readings [data-id="system.alarm"] .reading-register').textContent(), "CL1");
+    assert.equal(await page.locator('#readings [data-id="heating.control-output"] .reading-register').textContent(), "HR40107");
     const flow = "sensor.vf1";
     const savedStyle = {color: "#7d36b1", pattern: "dash-dot"};
     const styleToggle = page.locator("#curveStyleToggle");
@@ -127,6 +128,34 @@ async function main() {
     await page.locator('#legend [data-series="sensor.ruef1"]').click();
     await page.mouse.move(3, 3);
     assert.equal(await tooltip.isVisible(), false);
+    const tablet = await browser.newPage({viewport: {width: 1024, height: 768}, hasTouch: true});
+    try {
+      await tablet.goto(url);
+      await tablet.locator("#chart").scrollIntoViewIfNeeded();
+      await tablet.waitForFunction(() => chartPlots[0]?.rows.length > 10);
+      const positions = await tablet.evaluate(() => {
+        const plot = chartPlots[0];
+        const rect = plot.canvas.getBoundingClientRect();
+        const rows = plot.rows.filter(row => plot.group.points.some(point => Number.isFinite(row.values[point.id])));
+        return [.35, .65].map(fraction => ({
+          x: Math.round(rect.left + plot.x(rows[Math.floor(rows.length * fraction)].ts)),
+          y: Math.round(rect.top + (plot.top + plot.bottom) / 2),
+        }));
+      });
+      const touchTooltip = tablet.locator("#chartTooltip");
+      await tablet.touchscreen.tap(positions[0].x, positions[0].y);
+      await touchTooltip.waitFor({state: "visible"});
+      const touchTime = tablet.locator("#chartTooltipTime");
+      const firstTime = await touchTime.textContent();
+      assert.equal(await touchTooltip.locator(".chart-tooltip-row").count(), 3);
+      await tablet.touchscreen.tap(positions[1].x, positions[1].y);
+      assert.notEqual(await touchTime.textContent(), firstTime);
+      assert.equal(await touchTooltip.isVisible(), true);
+      await tablet.locator("#chartTitle").tap();
+      await touchTooltip.waitFor({state: "hidden"});
+    } finally {
+      await tablet.close();
+    }
     const gapSamples = await page.evaluate(() => {
       const rows = [{ts:10,values:{sample:40}}, {ts:20,values:{sample:42}}, {ts:40,values:{sample:null}}, {ts:80,values:{sample:35}}];
       const plot = {rows, group:{points:[{id:'sample'}]}, start:0, now:100, left:0, right:100, maxGap:15, x:time=>time};
@@ -261,7 +290,7 @@ async function main() {
     await parameterTime(checkedPoints[0]).waitFor({state: "attached"});
     assert.equal(await parameterTime(checkedPoints[0]).getAttribute("datetime"), null);
     const parameters = await finished(await submit("#readParameters", "/api/parameters/read"));
-    assert.equal(parameters.done, 405);
+    assert.equal(parameters.done, 406);
     await expectSubmissionNotice();
     const extras = await get("/api/state?parameters=1");
     for (const id of checkedPoints) {
@@ -307,7 +336,7 @@ async function main() {
       'co8.f01': ['co8.f01'],
       'co8.f02': ['co8.f02'],
       'sensor-measurements': ['sensor.af1','sensor.sf1','sensor.sf2','sensor.rf2','sensor.ruef1','sensor.ruef2','sensor.rf1','sensor.vf1','sensor.vf2','sensor.vf3','sensor.vf4','sensor.fg1','sensor.fg2'],
-      'sensor-operation': ['heating.up1','hotwater.zp','hotwater.slp','rk1.operating-mode','dhw.operating-mode']
+      'sensor-operation': ['heating.control-output','heating.up1','hotwater.zp','hotwater.slp','rk1.operating-mode','dhw.operating-mode']
     };
     const inactiveInBothProfiles = new Set([
       ...['co1.f05','co1.f09','co1.f13','co4.f03','co4.f06','co4.f08','co4.f13','co4.f14']
@@ -395,7 +424,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1.1 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1.2 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -525,7 +554,7 @@ async function main() {
     assert.equal((await get("/api/state?parameters=1")).parameterValues[runtime].v, oldRuntime);
     await page.locator("[data-hours='48']").click();
     const swatches = await page.locator("#legend .swatch").evaluateAll(items => items.map(item => getComputedStyle(item).color));
-    assert.equal(swatches.length, 12);
+    assert.equal(swatches.length, 13);
     assert.equal(new Set(swatches).size, swatches.length);
     assert.equal(await page.locator('#legend [data-series="system.alarm"]').count(), 0);
     const pumpSeries = page.locator('#legend [data-series="heating.up1"]');
@@ -629,6 +658,9 @@ async function main() {
     await page.locator("[data-nav=parameters]").click();
     await finished(await submit("#readParameters", "/api/parameters/read"));
     const legacyParameters = await get("/api/state?parameters=1");
+    const legacyReadTime = new Date(legacyParameters.parameterValues["co1.f02"].ts * 1000).toISOString();
+    await wait(async () => await parameterTime("co1.f02").getAttribute("datetime") === legacyReadTime,
+      "legacy profile values rendered");
     assert.deepEqual((await parameterRows('#params')).sort(), legacyParameters.parameterPoints.filter(p => !hiddenForStandardHeating(p) && !inactiveInBothProfiles.has(p.id)).map(p => p.id).sort());
     assert.deepEqual(await blockRows('rk1'), normalHeatingRows);
     assert.deepEqual(await blockRows('co1.f12'), expectedBlocks['co1.f12'].filter(id => !inactiveInBothProfiles.has(id)));
@@ -642,6 +674,12 @@ async function main() {
     await page.locator('#deviceOptions input[value="rk1.operating-mode"]').check();
     await page.locator("#deviceFilter").fill("HR40140");
     await page.locator('#deviceOptions input[value="meter.flow-limit"]').check();
+    await page.locator("#deviceFilter").fill("HR40107");
+    await page.locator('#deviceOptions input[value="heating.control-output"]').check();
+    await page.locator("#deviceFilter").fill("HR41065");
+    await page.locator('#deviceOptions input[value="rk1.controller.kp"]').check();
+    await page.locator("#deviceFilter").fill("HR41006");
+    await page.locator('#deviceOptions input[value="rk1.curve.slope"]').check();
     await page.locator("#deviceFilter").fill("AF1");
     await page.locator('#deviceOptions input[value="sensor.af1"]').uncheck();
     await page.locator("#saveDeviceSelection").click();
@@ -655,10 +693,32 @@ async function main() {
     await flowSeries.waitFor({state: "visible"});
     assert.equal(await page.locator('#legend [data-series="sensor.af1"], #legend [data-series="rk1.operating-mode"]').count(), 0);
     assert.equal(await page.locator('#readings [data-id="meter.flow-limit"] .reading-register').textContent(), "HR40140");
+    const controlOutput = page.locator('#readings [data-id="heating.control-output"]');
+    assert.equal(await controlOutput.locator('.reading-register').textContent(), "HR40107");
+    assert.match(await controlOutput.textContent(), /8\s*%/);
+    assert.equal(await controlOutput.locator('button').count(), 0);
     assert.equal(await flowSeries.getAttribute("aria-pressed"), "false");
     await flowSeries.click();
     await page.locator('#additionalPlots canvas[data-unit="m³/h"]').waitFor({state: "visible"});
     await flowSeries.click();
+
+    const kpSeries = page.locator('#legend [data-series="rk1.controller.kp"]');
+    assert.equal(await kpSeries.getAttribute("aria-label"), "Verstärkungsfaktor Kp HK1");
+    assert.match(await page.locator('#readings [data-id="rk1.controller.kp"]').textContent(), /Verstärkungsfaktor Kp HK1/);
+    const slopeSeries = page.locator('#legend [data-series="rk1.curve.slope"]');
+    const unitlessPlot = page.locator('#additionalPlots .additional-plot:has(canvas[data-unit=""])');
+    const subtitle = unitlessPlot.locator('h3');
+    await kpSeries.click();
+    assert.equal(await subtitle.textContent(), "Verstärkungsfaktor Kp HK1");
+    assert.equal(await unitlessPlot.locator('canvas').getAttribute('aria-label'), "Verstärkungsfaktor Kp HK1");
+    await page.locator("#language").selectOption("en");
+    assert.equal(await subtitle.textContent(), "Proportional gain Kp HC1");
+    await page.locator("#language").selectOption("de");
+    await slopeSeries.click();
+    assert.equal(await subtitle.textContent(), "Ohne Einheit");
+    await slopeSeries.click();
+    assert.equal(await subtitle.textContent(), "Verstärkungsfaktor Kp HK1");
+    await kpSeries.click();
 
     const quickMode = page.locator('#readings [data-id="rk1.operating-mode"] button');
     await quickMode.click();

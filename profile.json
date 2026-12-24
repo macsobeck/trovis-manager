@@ -129,6 +129,24 @@
       "evidence": "EMDB_DEC_REG 1800; STR_HoldingReg HR41800"
     },
     {
+      "id": "heating.control-output",
+      "de": "Stellwert Rk1",
+      "en": "Control output HC1",
+      "address": 106,
+      "kind": "holding",
+      "scale": 1,
+      "signed": false,
+      "unit": "%",
+      "group": "heating",
+      "write": false,
+      "reference": "HR40107",
+      "demoRaw": 8,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "evidence": "SAMSON 5573 Rev. 2.54 STR_HoldingReg HR40107"
+    },
+    {
       "id": "system.alarm",
       "de": "Sammelstörung",
       "en": "Common alarm",

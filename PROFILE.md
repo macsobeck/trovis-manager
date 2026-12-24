@@ -18,6 +18,7 @@ Die Vorschau von TROVIS-VIEW-Originaldateien des 5573-1 ist für die Modulversio
 | Raum RF1, bei aktivem Sensor | HR40020 | 19 | Lesen |
 | Warmwasserspeicher SF1 | HR40023 | 22 | Lesen |
 | Sollwerte Vorlauf HK1 / Trinkwasser | HR41000 / HR41800 | 999 / 1799 | Lesen |
+| Stellwert Rk1 | HR40107 | 106 | Lesen (0–100 %) |
 | Sammelstörung | CL1 | 0 | Lesen |
 | Ausgänge UP1 / SLP / ZP | CL57 / CL60 / CL61 | 56 / 59 / 60 | Lesen |
 | Raum-Solltemperatur HK1 Tag / Nacht | HR41003 / HR41004 | 1002 / 1003 | Lesen und einzeln schreiben |
@@ -30,6 +31,10 @@ Temperaturwerte verwenden ein vorzeichenbehaftetes Wort in Zehntelgrad. Bei Sens
 - **Anlagenvariante.** Das Schaltbild für Anlage 2.1 und ihre Sensoroptionen stehen auf Seite 82. Kapitel 8.3 und die Parameterübersichten auf Seiten 109 und 166 beschreiben die lokalen Sollwerte. Die hier verlinkte Anleitung gilt ausdrücklich für Firmware 3.11.xx. [SAMSON EB 5573-1, Ausgabe Juli 2026](https://www.samsongroup.com/document/e55731de_3.11.xx.pdf)
 - **Modbus-Abgleich.** Das lokale Referenzprojekt `trovis-proxy/reference/fw309-register-matrix.json` belegt Modellwort, Offsets, Temperaturformat und FC06 für dieselben HK1-Raumsollwerte anhand der dort referenzierten Bibliothek. Die ältere SAMSON-Reglertabelle `5573_FW2.14/STR_HoldingReg.txt` bestätigt für HR41003/4 die Schreibkennzeichnung, Skalierung und Grenzen der Familie. `STR_Coils.txt` ordnet CL57/60/61 den Pumpenausgängen zu. Diese älteren Quellen dienen dem Abgleich mit den Einträgen des 5573-1-Moduls. [Referenzimplementierung, geprüfter Stand](https://github.com/Tom-Bom-badil/trovis-modbus_python-library/tree/c4a8349b64fc5407aced981ec79ac81217db876a)
 - **Firmware-Referenz.** Die Datei `5573-5578_V3_11_00.B55` wurde für den 5573-1 bereitgestellt. Der SHA-256-Prüfwert ist `f90d61409c24a1368b1b7645ef192a1aac5dd67bd058debb9aef49987d1163af`. Die Webanwendung verwendet die oben genannten Registertabellen und Gerätekennwörter.
+
+## Register- und Coil-Scans weiterer Regler
+
+Die Entwicklungsreferenz `reference/controller-scans.md` dokumentiert zehn reale Adressscans weiterer TROVIS-Regler einschließlich Firmwarestand, Hardwarestand, Anlagenkennziffer und Regelkreiseinstellungen. Die Daten liegen in `reference/controller-scans-2026-12-23.txt` und `reference/controller-scans-discussion-99.txt`; `python3 -B reference/compare_controller_scans.py` gleicht sie mit den jeweils aktuellen Profilen und Katalogen ab. Für neue Profile sind Lesbarkeit, Registerbedeutung und Schreibfreigaben sowie die Anlagenvariante gesondert zu belegen.
 
 ## Stand der Hardwareprüfung
 

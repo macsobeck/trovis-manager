@@ -129,6 +129,24 @@
       "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg/STR_Coils"
     },
     {
+      "id": "heating.control-output",
+      "de": "Stellwert Rk1",
+      "en": "Control output HC1",
+      "address": 106,
+      "kind": "holding",
+      "scale": 1,
+      "signed": false,
+      "unit": "%",
+      "group": "heating",
+      "write": false,
+      "reference": "HR40107",
+      "demoRaw": 8,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "evidence": "SAMSON TROVIS 5573 FW 2.14 STR_HoldingReg HR40107"
+    },
+    {
       "id": "system.alarm",
       "de": "Sammelstörung",
       "en": "Common alarm",
