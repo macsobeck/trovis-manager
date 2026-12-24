@@ -291,6 +291,14 @@ async function main() {
     assert.deepEqual(saved.dashboard.seriesStyles[flow], savedStyle);
     assert.ok(saved.dashboard.devicePoints.includes("system.alarm"));
     assert.deepEqual(saved.dashboard.topDevicePoints, customTop);
+    const backupComment = "Before changing the controller";
+    const configActions = page.locator("#configFileDialog");
+    await page.locator("#backupFiles").getByRole("button", {name: /Add comment/}).click();
+    await configActions.getByLabel("Comment", {exact: true}).fill(backupComment);
+    await configActions.getByRole("button", {name: "Save"}).click();
+    await page.locator("#backupFiles").getByText(backupComment, {exact: true}).waitFor();
+    await page.reload();
+    await page.locator("#backupFiles").getByText(backupComment, {exact: true}).waitFor();
     await page.locator("[data-nav=parameters]").click();
     const checkedPoints = ["co1.f01", "rk1.controller.hysteresis", "week.hk1.mon"];
     const parameterTime = id => page.locator(`#params .paramrow[data-id="${id}"] .parameter-read-time`);
@@ -431,7 +439,7 @@ async function main() {
     assert.equal(await group.locator(".paramgrid").evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length), 2);
     await page.evaluate(() => window.scrollTo(0, 750));
     assert.ok(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector("#siteHeader").getBoundingClientRect().top) < 1));
-    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1.2 · Design by macsobeck");
+    assert.equal(await page.locator("#siteFooter").textContent(), "Release 1.1.3 · Design by macsobeck");
     assert.equal(await page.locator("#parameters .device-picker").count(), 0);
     assert.equal(await page.locator("#parameters #deviceValues").count(), 0);
     await page.locator("#controllerValues > summary").click();
@@ -532,6 +540,17 @@ async function main() {
     await page.locator("#previewConfig").click();
     await page.locator("#configPreview:visible").waitFor({timeout:60000});
     assert.ok((await page.locator("#configDifferences").innerText()).includes("°C"));
+    const comparisonSummary = page.locator("#configPreview > summary");
+    const comparisonCount = (await state()).jobs.filter(job => job.type === "config-preview").length;
+    await comparisonSummary.press("Enter");
+    await page.locator("#configDifferences").waitFor({state: "hidden"});
+    await page.locator("#language").selectOption("de");
+    assert.equal(await comparisonSummary.textContent(), "Vergleichsergebnis");
+    assert.ok(await page.locator("#configDifferences").isHidden());
+    await page.locator("#language").selectOption("en");
+    await comparisonSummary.click();
+    await page.locator("#configDifferences").waitFor({state: "visible"});
+    assert.equal((await state()).jobs.filter(job => job.type === "config-preview").length, comparisonCount);
     const facts = await page.locator("#configSource > div, #configSummary > div").evaluateAll(rows =>
       rows.map(row => ({label: row.querySelector("dt").textContent,
         value: row.querySelector("dd").textContent, y: row.getBoundingClientRect().top})));
@@ -555,6 +574,15 @@ async function main() {
     assert.deepEqual((await state()).seriesStyles[flow], savedStyle);
     assert.ok((await state()).devicePoints.some(point => point.id === "system.alarm"));
     assert.deepEqual((await state()).topDevicePoints, customTop);
+    const commentedRow = page.locator("#backupFiles .backup-row").filter({hasText: backupComment});
+    const deleteBackup = commentedRow.getByRole("button", {name: /^Delete/});
+    await deleteBackup.click();
+    await configActions.getByRole("button", {name: "Cancel"}).click();
+    assert.equal(await commentedRow.count(), 1);
+    await deleteBackup.click();
+    await configActions.getByRole("button", {name: "Delete", exact: true}).click();
+    await commentedRow.waitFor({state: "detached"});
+    assert.deepEqual((await state()).configBackups.map(item => item.id), [restored.beforeBackupId]);
     await page.locator("[data-nav=overview]").click();
     await read();
     assert.equal((await state()).values["rk1.room.day"].v, before);

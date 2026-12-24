@@ -29,7 +29,7 @@ from modbus import (
     RTU_OVER_TCP, ModbusClient, ModbusError, ModbusException, ModbusTimeout,
     RtuOverTcpClient,
 )
-from native_config import archive_table
+from native_config import archive_table, site_token
 from simulator import Simulator
 from schedule_rules import CALENDARS
 from registers import numeric, decode, encode, batches
@@ -144,6 +144,11 @@ class Service:
         row = self.db.execute("SELECT payload FROM settings WHERE id=1").fetchone()
         self.cfg = self.validate_profile(json.loads(row[0]) if row else DEFAULT.copy())
         self._load_controller()
+        with self.db:
+            for table in ("config_files", "native_files"):
+                columns = self.db.execute(f"PRAGMA table_info({table})")
+                if not any(column[1] == "comment" for column in columns):
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN comment TEXT NOT NULL DEFAULT ''")
         self.jobs = {}
         self._restore_writes()
         self.q = queue.Queue()
@@ -745,6 +750,44 @@ class Service:
                     "DELETE FROM snapshots WHERE id=? AND site=?", (key, self.site())
                 )
                 return {"deleted": result.rowcount == 1}
+
+    def update_config_file(self, action, payload):
+        kind = payload.get("kind")
+        if kind == "backup":
+            table, id_length = "config_files", 32
+        elif kind == "native":
+            table, id_length = "native_files", 64
+        else:
+            raise ValueError("INVALID_CONFIG_FILE_ID")
+        key = payload.get("id")
+        if not isinstance(key, str) or len(key) != id_length or not re.fullmatch(r"[a-f0-9]+", key):
+            raise ValueError("INVALID_CONFIG_FILE_ID")
+        if action == "comment":
+            comment = payload.get("comment")
+            if (
+                not isinstance(comment, str)
+                or len(comment) > 500
+                or re.search(r"[\x00\ud800-\udfff]", comment)
+            ):
+                raise ValueError("INVALID_CONFIG_COMMENT")
+            comment = comment.strip()
+        elif payload.get("confirmed") is not True:
+            raise ValueError("CONFIG_FILE_DELETE_CONFIRMATION")
+
+        with self.lock, self.db:
+            self._check_expected_profile(payload, required=True)
+            site = self.site()
+            if kind == "native" and payload.get("site") != site_token(site):
+                raise ValueError("PROFILE_CHANGED")
+            if action == "comment":
+                result = self.db.execute(
+                    f"UPDATE {table} SET comment=? WHERE id=? AND site=?", (comment, key, site)
+                )
+                if not result.rowcount:
+                    raise KeyError(key)
+                return {"comment": comment}
+            result = self.db.execute(f"DELETE FROM {table} WHERE id=? AND site=?", (key, site))
+            return {"deleted": result.rowcount == 1}
 
     def _check_expected_profile(self, payload, required=False):
         if not required and "expectedProfile" not in payload:

@@ -95,6 +95,7 @@
         meta.image && tr('image') + ' ' + meta.image.bytes + ' B',
       ].filter(Boolean).join(' · ');
       row.append(name, node('p',subtitle,'muted'));
+      if (file.comment) row.append(node('p', file.comment, 'muted config-file-comment'));
       const buttons = node('div','','native-buttons');
       const download = node('a',tr('download'));
       download.download = '';
@@ -110,6 +111,9 @@
       } else {
         row.append(node('p',tr('mismatch'),'config-omitted'));
       }
+      appendConfigFileActions(buttons, {
+        ...file, label: file.name, kind: 'native', site: catalogue.site, reload: refresh,
+      });
       row.append(buttons, entries(file));
       return row;
     });

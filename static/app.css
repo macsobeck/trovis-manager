@@ -138,6 +138,7 @@ nav a[aria-current] {
 
 button,
 select,
+textarea,
 input {
   font: inherit;
   color: var(--ink)
@@ -145,6 +146,7 @@ input {
 
 button,
 select,
+textarea,
 input:not([type=checkbox]) {
   background: var(--surface);
   border: 1px solid #aeb8af;
@@ -165,6 +167,7 @@ select:hover {
 
 button:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
 select:focus-visible,
 a:focus-visible,
 summary:focus-visible {
@@ -1477,10 +1480,17 @@ dialog::backdrop {
 .config-status.bad,.config-omitted {color:var(--alert)}
 .backup-row {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding:7px 0}
 .backup-row a {color:var(--deep);font-weight:650}
-.backup-meta {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.backup-meta,.backup-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.config-file-comment {
+  flex-basis:100%;
+  margin:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+#configComment {width:100%;resize:vertical}
 .config-panel input[type=file] {max-width:100%;width:min(360px,100%);height:auto}
 #configPreview {margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-#configPreview h3 {font-size:14px}
+#configPreview > summary {font-size:14px}
 .config-table-wrap {overflow:auto;max-height:24em;margin:8px 0}
 .config-table {width:100%;border-collapse:collapse;font-size:12px}
 .config-table th,.config-table td {text-align:start;border-bottom:1px solid var(--line);padding:5px 6px;vertical-align:top}

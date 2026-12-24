@@ -113,7 +113,8 @@ class ConfigurationStore:
             raise ValueError("Duplicate configuration address")
         self.app.db.execute("""CREATE TABLE IF NOT EXISTS config_files
             (id TEXT PRIMARY KEY, site TEXT NOT NULL, ts REAL NOT NULL, mode TEXT NOT NULL,
-             count INTEGER NOT NULL, missing_count INTEGER NOT NULL, payload TEXT NOT NULL)""")
+             count INTEGER NOT NULL, missing_count INTEGER NOT NULL, payload TEXT NOT NULL,
+             comment TEXT NOT NULL DEFAULT '')""")
 
     def parameter_info(self, p):
         fields = (
@@ -243,13 +244,13 @@ class ConfigurationStore:
 
     def index(self):
         rows = self.app.db.execute(
-            """SELECT id,ts,mode,count,missing_count FROM config_files
+            """SELECT id,ts,mode,count,missing_count,comment FROM config_files
                                     WHERE site=? ORDER BY ts DESC""",
             (self.app.site(),),
         )
         return [
-            dict(id=key, ts=ts, mode=m, count=c, missingCount=n, complete=(n == 0))
-            for key, ts, m, c, n in rows
+            dict(id=key, ts=ts, mode=m, count=c, missingCount=n, complete=(n == 0), comment=comment)
+            for key, ts, m, c, n, comment in rows
         ]
 
     def file(self, key):
@@ -333,7 +334,8 @@ class ConfigurationStore:
     def _store_file(self, key, document):
         with self.app.lock:
             self.app.db.execute(
-                "INSERT INTO config_files VALUES (?,?,?,?,?,?,?)",
+                """INSERT INTO config_files (id,site,ts,mode,count,missing_count,payload)
+                   VALUES (?,?,?,?,?,?,?)""",
                 (
                     key,
                     self.app.site(),

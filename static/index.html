@@ -137,14 +137,14 @@
           <button type="submit" id="previewConfig" data-t="configCheck" disabled></button>
         </form>
         <p id="configStatus" class="config-status" role="status" aria-live="polite"></p>
-        <div id="configPreview" hidden>
-          <h3 data-t="configComparison"></h3>
+        <details id="configPreview" hidden>
+          <summary data-t="configComparison"></summary>
           <dl id="configSource" class="config-facts"></dl>
           <dl id="configSummary" class="config-facts"></dl>
           <div id="configDifferences"></div>
           <label class="check" id="skipBlockedLabel" hidden><input type="checkbox" id="skipBlocked"><span data-t="configSkip"></span></label>
           <div class="panelactions"><button type="button" id="applyConfig" class="primary" data-t="configApply" disabled></button></div>
-        </div>
+        </details>
       </article>
       <section id="native-config" class="panel"></section>
     </section>
@@ -217,11 +217,26 @@
     </section>
     <section id="reviewPanel" class="panel confirmation" hidden><div class="kicker" data-t="confirmation"></div><h2 data-t="reviewTitle"></h2><div id="reviewRows"></div><div class="actions"><button id="cancel" data-t="back"></button><button id="send" class="primary" data-t="send"></button></div></section>
   </main>
-  <footer id="siteFooter" class="frame site-footer">Release 1.1.2 · Design by macsobeck</footer>
+  <footer id="siteFooter" class="frame site-footer">Release 1.1.3 · Design by macsobeck</footer>
   <section id="closedView" class="frame closed-view" hidden>
     <h1 data-t="interfaceClosed"></h1><p id="closedText"></p>
     <button type="button" id="reopen" data-t="reopen"></button>
   </section>
+  <dialog id="configFileDialog" aria-labelledby="configFileActionTitle" aria-describedby="configFileActionTarget">
+    <h2 id="configFileActionTitle"></h2>
+    <p id="configFileActionTarget"></p>
+    <form id="configFileActionForm">
+      <label id="configCommentField" class="stacked-field">
+        <span data-t="configComment"></span>
+        <textarea id="configComment" rows="3" maxlength="500"></textarea>
+      </label>
+      <p id="configFileActionError" class="notice error" role="alert" hidden></p>
+      <div class="actions dialog-actions">
+        <button type="button" id="cancelConfigFileAction" data-t="cancel"></button>
+        <button type="submit" id="confirmConfigFileAction"></button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="deleteSnapshotDialog" aria-labelledby="deleteSnapshotTitle" aria-describedby="deleteSnapshotTarget">
     <h2 id="deleteSnapshotTitle" data-t="deleteSnapshotTitle"></h2>
     <p id="deleteSnapshotTarget"></p>

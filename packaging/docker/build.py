@@ -36,7 +36,7 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.1.2-Docker.tar.gz"))
+    parser.add_argument("--output", type=Path, default=Path("TROVIS-Web-v1.1.3-Docker.tar.gz"))
     args = parser.parse_args()
     args.output.write_bytes(build())
 

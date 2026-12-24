@@ -238,7 +238,8 @@ def mapped_native(service, key):
 def archive_table(db):
     db.execute("""CREATE TABLE IF NOT EXISTS native_files (
         site TEXT, id TEXT, name TEXT NOT NULL, received REAL NOT NULL,
-        metadata TEXT NOT NULL, original BLOB NOT NULL, PRIMARY KEY(site,id))""")
+        metadata TEXT NOT NULL, original BLOB NOT NULL, comment TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(site,id))""")
 
 
 def site_token(site):
@@ -288,7 +289,8 @@ def handle(handler, app, path, post):
                 return handler.reply(409, {"error": "NATIVE_SITE_CHANGED"})
             with app.db:
                 cursor = app.db.execute(
-                    "INSERT OR IGNORE INTO native_files VALUES (?,?,?,?,?,?)",
+                    """INSERT OR IGNORE INTO native_files (site,id,name,received,metadata,original)
+                       VALUES (?,?,?,?,?,?)""",
                     (
                         site,
                         digest,
@@ -305,7 +307,7 @@ def handle(handler, app, path, post):
     if not tail:
         with app.lock:
             rows = app.db.execute(
-                """SELECT id,name,received,metadata,length(original)
+                """SELECT id,name,received,metadata,length(original),comment
                 FROM native_files WHERE site=? ORDER BY received DESC""",
                 (site,),
             ).fetchall()
@@ -319,9 +321,10 @@ def handle(handler, app, path, post):
                         "name": name,
                         "received": ts,
                         "bytes": size,
+                        "comment": comment,
                         "metadata": native_summary(json.loads(info), controller),
                     }
-                    for key, name, ts, info, size in rows
+                    for key, name, ts, info, size, comment in rows
                 ],
             },
         )

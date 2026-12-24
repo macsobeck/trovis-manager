@@ -22,7 +22,7 @@ import native_config
 from service import BASE, Service
 
 
-RELEASE = "1.1.2"
+RELEASE = "1.1.3"
 APP_ID = "trovis-web-5573"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -218,6 +218,9 @@ class Handler(BaseHTTPRequestHandler):
             if path.path == "/api/jobs/clear":
                 app.clear_job_list(payload)
                 return self.reply(200, {"ok": True})
+            if path.path in ("/api/config/files/comment", "/api/config/files/delete"):
+                action = path.path.rsplit("/", 1)[1]
+                return self.reply(200, app.update_config_file(action, payload))
             if path.path in (
                 "/api/config/backup",
                 "/api/config/preview",

@@ -1,7 +1,7 @@
 services:
   trovis-manager:
     container_name: trovis-manager
-    image: macsobeck/trovis-manager:1.1.2
+    image: macsobeck/trovis-manager:1.1.3
     build: .
     restart: unless-stopped
     user: "1000:1000"

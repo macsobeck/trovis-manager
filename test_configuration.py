@@ -410,6 +410,49 @@ class ConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(self.app.sim.writes, 0)
 
+    def test_config_file_comments_and_deletion(self):
+        backup = self.initial_read["id"]
+        backup_path = "/api/config/files/" + backup
+        saved_backup = self.request(backup_path)[2]
+        other = self.job("/api/config/backup", {})["id"]
+        original_data = original()
+        site = self.api("/api/native-config")["site"]
+        archive = self.api("/api/native-config?site=" + site, original_data, 201)["id"]
+
+        for kind, key, path, content in (
+            ("backup", backup, backup_path, saved_backup),
+            ("native", archive, "/api/native-config/" + archive + "/file", original_data),
+        ):
+            with self.subTest(kind=kind):
+                target = dict(kind=kind, id=key, expectedProfile=self.profile, site=site)
+
+                def list_item():
+                    files = (
+                        self.api("/api/state")["configBackups"] if kind == "backup"
+                        else self.api("/api/native-config")["files"]
+                    )
+                    return next((item for item in files if item["id"] == key), None)
+
+                self.assertEqual(list_item()["comment"], "")
+                comment = "Vor der Änderung 🌡"
+                self.api("/api/config/files/comment", dict(target, comment="x" * 501), 400)
+                self.api("/api/config/files/comment", dict(target, comment=" " + comment + " "))
+                self.assertEqual(list_item()["comment"], comment)
+                self.assertEqual(self.request(path)[2], content)
+                self.api("/api/config/files/comment", dict(target, comment=""))
+                self.assertEqual(list_item()["comment"], "")
+
+                self.api("/api/config/files/delete", target, 400)
+                self.api("/api/config/files/delete", dict(target, expectedProfile={}, confirmed=True), 400)
+                if kind == "native":
+                    self.api("/api/config/files/delete", dict(target, site="stale", confirmed=True), 400)
+                self.assertIsNotNone(list_item())
+                self.assertTrue(self.api("/api/config/files/delete", dict(target, confirmed=True))["deleted"])
+                self.assertIsNone(list_item())
+                self.assertEqual(self.request(path)[0], 404)
+
+        self.assertEqual([item["id"] for item in self.api("/api/state")["configBackups"]], [other])
+
     def test_native_roundtrip_and_preview(self):
         original_data = original()
         site = self.api("/api/native-config")["site"]

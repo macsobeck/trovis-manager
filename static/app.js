@@ -237,7 +237,7 @@ Object.assign(dictionaries, {
   configImport: ['Konfiguration wiederherstellen', 'Restore configuration'],
   configFile: ['Sicherungsdatei (JSON)', 'Backup file (JSON)'],
   configCheck: ['Mit Regler vergleichen', 'Compare with controller'],
-  configComparison: ['Vorschau der Wiederherstellung', 'Restore preview'],
+  configComparison: ['Vergleichsergebnis', 'Comparison result'],
   configApply: ['Änderungen wiederherstellen', 'Apply configuration changes'],
   configDashboardScope: ['Sichert auch Geräteauswahl, Kurvenfarben und Linienmuster.', 'Also backs up selected readings, curve colors and line patterns.'],
   configDashboard: ['Übersicht', 'Overview'],
@@ -247,6 +247,17 @@ Object.assign(dictionaries, {
   configSkip: ['Ausgelassene und gesperrte Einträge akzeptieren. Nur die aufgeführten anwendbaren Änderungen schreiben.',
     'Accept the omitted and blocked entries and write only the listed eligible changes.'],
   configDownload: ['JSON herunterladen', 'Download JSON'],
+  configComment: ['Kommentar', 'Comment'],
+  configAddComment: ['Kommentar hinzufügen', 'Add comment'],
+  configEditComment: ['Kommentar bearbeiten', 'Edit comment'],
+  configCommentSaved: ['Kommentar gespeichert.', 'Comment saved.'],
+  configDeleteFile: ['Löschen', 'Delete'],
+  configDeleteFileTitle: ['Konfigurationsdatei löschen?', 'Delete configuration file?'],
+  configFileDeleted: ['Konfigurationsdatei gelöscht.', 'Configuration file deleted.'],
+  configFileUnavailable: ['Die Konfigurationsdatei ist nicht mehr verfügbar.', 'The configuration file is no longer available.'],
+  INVALID_CONFIG_COMMENT: ['Der Kommentar darf höchstens 500 Zeichen enthalten.', 'The comment may contain up to 500 characters.'],
+  INVALID_CONFIG_FILE_ID: ['Ungültige Konfigurationsdatei.', 'Invalid configuration file.'],
+  CONFIG_FILE_DELETE_CONFIRMATION: ['Bitte das Löschen der Konfigurationsdatei bestätigen.', 'Confirm deletion of the configuration file.'],
   configBackupEmpty: ['Für diese Verbindung liegt noch keine Sicherungsdatei vor.',
     'No backup files for this connection yet.'],
   configFilePartial: ['Teilsicherung', 'Partial backup'],
@@ -621,7 +632,7 @@ function presentState(s) {
   }
   if (state?.lastSuccess !== s.lastSuccess) lastHistory = 0;
   if (profileKey && (changedConnection || reset)) {
-    for (const id of ['scheduleDialog', 'calendarDialog', 'deviceEditDialog', 'devicePickerDialog', 'deleteSnapshotDialog']) {
+    for (const id of ['scheduleDialog', 'calendarDialog', 'deviceEditDialog', 'devicePickerDialog', 'deleteSnapshotDialog', 'configFileDialog']) {
       if (byId(id).open) byId(id).close();
     }
     drafts.clear();
@@ -1972,7 +1983,7 @@ async function readParameters() {
 const activeJob = job => ['queued', 'running'].includes(job.status);
 let jobKey = '', clearingJobs = false;
 
-function renderJobDetails(job) {
+function renderJobDetails(job, hasBackup) {
   const body = el('div', 'jobdetails');
   body.append(el('p', '', job.id));
   const metrics = job.metrics || {};
@@ -1980,7 +1991,7 @@ function renderJobDetails(job) {
     .filter(k => metrics[k] !== undefined)
     .map(k => t(k) + ' ' + fmt(metrics[k]) + (k === 'duration' ? ' s' : '')).join(' · ')));
   if (job.error) body.append(el('p', 'stale', deviceError(job.error)));
-  if (job.beforeBackupId) {
+  if (hasBackup) {
     const backup = el('a', '', t('configBeforeBackup'));
     backup.href = '/api/config/files/' + encodeURIComponent(job.beforeBackupId);
     backup.download = '';
@@ -2008,7 +2019,8 @@ function renderJobDetails(job) {
 
 function renderJobs() {
   byId('clearJobs').disabled = clearingJobs || !state.jobs.some(job => !activeJob(job));
-  const next = JSON.stringify([language, state.jobs]);
+  const backupIds = new Set(state.configBackups.map(item => item.id));
+  const next = JSON.stringify([language, state.jobs, state.jobs.map(job => backupIds.has(job.beforeBackupId))]);
   if (next === jobKey) return;
   jobKey = next;
   const container = byId('jobs'),
@@ -2031,7 +2043,7 @@ function renderJobs() {
     }
     d.append(s);
     const showDetails = () => {
-      if (d.open && d.children.length === 1) d.append(renderJobDetails(job));
+      if (d.open && d.children.length === 1) d.append(renderJobDetails(job, backupIds.has(job.beforeBackupId)));
     };
     showDetails();
     d.ontoggle = showDetails;
@@ -2208,6 +2220,69 @@ function configTarget() {
   const {host, port, unit, controller} = state.profile;
   return {mode: state.mode, host, port, unit, controller};
 }
+const configFileDialog = byId('configFileDialog');
+let configFileAction;
+
+function appendConfigFileActions(actions, file) {
+  const comment = el('button', '', t(file.comment ? 'configEditComment' : 'configAddComment'));
+  const remove = el('button', 'danger-outline', t('configDeleteFile'));
+  for (const button of [comment, remove]) {
+    button.type = 'button';
+    button.setAttribute('aria-label', button.textContent + ' · ' + file.label);
+  }
+  comment.onclick = () => openConfigFileAction(file, 'comment');
+  remove.onclick = () => openConfigFileAction(file, 'delete');
+  actions.append(comment, remove);
+}
+
+function openConfigFileAction(file, action) {
+  const deleting = action === 'delete';
+  const comment = byId('configComment'), submit = byId('confirmConfigFileAction');
+  configFileAction = {file, action, expectedProfile: configTarget()};
+  byId('configFileActionTitle').textContent = t(deleting ? 'configDeleteFileTitle' : 'configComment');
+  byId('configFileActionTarget').textContent = file.label;
+  byId('configCommentField').hidden = deleting;
+  comment.value = deleting ? '' : file.comment;
+  submit.textContent = t(deleting ? 'configDeleteFile' : 'save');
+  submit.className = deleting ? 'danger' : 'primary';
+  const cancel = byId('cancelConfigFileAction');
+  submit.disabled = cancel.disabled = false;
+  dialogError('configFileActionError');
+  configFileDialog.showModal();
+  (deleting ? cancel : comment).focus();
+}
+
+byId('cancelConfigFileAction').onclick = () => configFileDialog.close();
+configFileDialog.oncancel = event => {
+  if (byId('confirmConfigFileAction').disabled) event.preventDefault();
+};
+byId('configFileActionForm').onsubmit = async event => {
+  event.preventDefault();
+  const context = configFileAction;
+  const submit = byId('confirmConfigFileAction'), cancel = byId('cancelConfigFileAction');
+  if (submit.disabled) return;
+  const {file, action, expectedProfile} = context;
+  const current = () => configFileDialog.open && configFileAction === context;
+  const payload = {id: file.id, kind: file.kind, site: file.site, expectedProfile};
+  if (action === 'comment') payload.comment = byId('configComment').value;
+  else payload.confirmed = true;
+  submit.disabled = cancel.disabled = true;
+  dialogError('configFileActionError');
+  try {
+    await api('/api/config/files/' + action, payload);
+    if (!current()) return;
+    configFileDialog.close();
+    notice(t(action === 'comment' ? 'configCommentSaved' : 'configFileDeleted'));
+    await file.reload();
+  } catch (error) {
+    if (current()) {
+      dialogError('configFileActionError', error.status === 404 ? t('configFileUnavailable') : error.message);
+    }
+  } finally {
+    if (configFileAction === context) submit.disabled = cancel.disabled = false;
+  }
+};
+
 function targetName() {
   const {model, firmware} = state.controller;
   const {host, port, unit} = state.profile;
@@ -2339,21 +2414,31 @@ function renderConfig() {
     configCatalogKey = catalog;
     const rows = files.map(item => {
       const row = el('div', 'backup-row'), meta = el('div','backup-meta');
-      meta.append(el('strong','',dateTime(item.ts)), el('span','pill',modeName(item.mode)));
+      const stamp = dateTime(item.ts);
+      meta.append(el('strong','',stamp), el('span','pill',modeName(item.mode)));
       if (!item.complete) meta.append(el('strong','config-omitted',t('configFilePartial')));
       meta.append(el('span','muted',t('configStored') + ' ' + fmt(item.count) + ' · ' + t('configMissing') + ' ' + fmt(item.missingCount)));
       const download = el('a','',t('configDownload'));
       download.href = '/api/config/files/' + encodeURIComponent(item.id);
       download.download = '';
-      row.append(meta, download);
+      const actions = el('div', 'backup-actions');
+      actions.append(download);
+      appendConfigFileActions(actions, {...item, label: stamp, kind: 'backup', reload: refresh});
+      row.append(meta, actions);
+      if (item.comment) row.append(el('p', 'muted config-file-comment', item.comment));
       if (item.missingCount > 0) row.append(missingDetails(item));
       return row;
     });
     byId('backupFiles').replaceChildren(...(rows.length ? rows : [el('p','muted',t('configBackupEmpty'))]));
   }
-  const preview = op?.preview;
-  byId('configPreview').hidden = !preview;
-  if (!preview) {configViewKey = '';return;}
+  const preview = op?.preview, panel = byId('configPreview');
+  panel.hidden = !preview;
+  if (!preview) {
+    panel.open = false;
+    configViewKey = '';
+    return;
+  }
+  if (!configViewKey) panel.open = true;
   const changes = preview.changes || [], blocked = preview.blocked || [];
   const key = JSON.stringify([language, op.id]);
   if (configViewKey !== key) {
