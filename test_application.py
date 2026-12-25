@@ -288,6 +288,36 @@ class WorkflowTests(unittest.TestCase):
                     [p["id"] for p in self.api("/api/state")[1]["devicePoints"]], selection
                 )
 
+    def test_curve_visibility_is_saved_per_profile(self):
+        path = "/api/curve-visibility"
+        expected = self.profile_target()
+        flow = dict(point="sensor.vf1", enabled=False, expectedProfile=expected)
+        pump = dict(point="heating.up1", enabled=True, expectedProfile=expected)
+
+        def visibility():
+            return self.api("/api/state")[1]["curveVisibility"]
+
+        self.assertEqual(visibility(), {})
+        self.assertEqual(self.api(path, dict(flow, enabled="false"))[0], 400)
+        self.assertEqual(self.api(path, dict(flow, point="system.alarm"))[0], 400)
+        self.assertEqual(self.api(path, flow), (200, {"enabled": False}))
+        self.assertEqual(self.api(path, pump), (200, {"enabled": True}))
+        selected = {"sensor.vf1": False, "heating.up1": True}
+        self.assertEqual(visibility(), selected)
+
+        self.app.configure(dict(DEFAULT, controller="5573-214", pollSeconds=0))
+        self.assertEqual(visibility(), {})
+        self.assertEqual(self.api(path, flow)[1]["error"], "PROFILE_CHANGED")
+        self.app.configure(dict(DEFAULT, pollSeconds=0))
+        self.app.close()
+        self.app = Service(self.temp.name)
+        self.server.application = self.app
+        self.assertEqual(visibility(), selected)
+        self.assertEqual(self.api("/api/data/reset", {"scope": "history", "confirmed": True})[0], 200)
+        self.assertEqual(visibility(), selected)
+        self.assertEqual(self.api("/api/data/reset", {"scope": "all", "confirmed": True})[0], 200)
+        self.assertEqual(visibility(), {})
+
     def test_default_control_output_device_reading(self):
         point_id = "heating.control-output"
         for controller in ("5573-1-311", "5573-214"):

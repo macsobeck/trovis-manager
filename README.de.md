@@ -1,4 +1,4 @@
-# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1.2
+# TROVIS MANAGER – Modbus-Software für SAMSON TROVIS 5573 und 5573-1 · v1.1.3
 
 [English](README.md) | Deutsch
 
@@ -8,15 +8,13 @@ TROVIS MANAGER ist ein Ersatz für die MS-Windows-Anwendung TROVIS-VIEW. Die lok
 
 Die Nutzung von TROVIS MANAGER erfolgt nach eigenem Ermessen.
 
-[TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/tree/main/dist)
+[TROVIS MANAGER für macOS, Windows, Linux oder Docker herunterladen](https://github.com/macsobeck/trovis-manager/releases/tag/v1.1.3)
 
-> **Neu in 1.1.2**
+> **Neu in 1.1.3**
 >
-> - Die Gerätewerte lassen sich nach rechts einklappen, damit die Diagramme mehr Platz haben.
-> - Auf Touchscreens zeigt ein Tipp ins Diagramm die Wertebox am gewählten Messzeitpunkt.
-> - Zusatzdiagramme mit einer sichtbaren Kurve tragen den Kurvennamen als Überschrift. Die Kp-Werte heißen einheitlich Verstärkungsfaktor Kp.
-> - Stellwert Rk1 (HR40107) in Prozent gehört zur Standardauswahl der Gerätewerte.
-> - Die verzögerte Außentemperaturanpassung (HR40118) verwendet bei FW 3.08–3.11 den Bereich 0,2–6,0 K/h in Schritten von 0,1 K/h. Ein Hinweis bei CO1 F02 erläutert die Witterungsführung.
+> - Die Auswahl der sichtbaren Kurven bleibt pro Verbindungsprofil über Anmeldung und Neustart hinweg erhalten.
+> - JSON-Sicherungen und archivierte TROVIS-VIEW-Dateien lassen sich einzeln kommentieren und nach Bestätigung löschen.
+> - Das Vergleichsergebnis lässt sich ein- und ausklappen. Beim Wiederöffnen ist kein erneutes Auslesen erforderlich.
 
 ## Hauptvorteile
 
@@ -67,9 +65,9 @@ Das macOS-Paket und das Linux-App-Icon öffnen ein eigenes Fenster. Über **Fens
 
 ## Docker-Distribution (NAS und Linux-Server)
 
-Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1.2`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
+Ab Version 1.0.7 ist TROVIS MANAGER auch als eigenständiges Multi-Plattform-Docker-Image [`macsobeck/trovis-manager:1.1.3`](https://hub.docker.com/r/macsobeck/trovis-manager) für ARM64 und AMD64 verfügbar. Für den Zugriff auf die Weboberfläche sind **Benutzername und Passwort erforderlich**. Der Container verwendet die gleiche Weboberfläche und speichert Messhistorie, Konfigurationen und Sicherungen dauerhaft in `monitor.sqlite3` im Compose-Projektordner, der als `/data` eingebunden wird.
 
-1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein veröffentlichtes Image `docker pull macsobeck/trovis-manager:1.1.2` ausführen oder `TROVIS-MANAGER-v1.1.2.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.2.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
+1. Zum Erstellen aus dem Quellcode das Quellcodearchiv entpacken oder das Repository klonen. Für ein veröffentlichtes Image `docker pull macsobeck/trovis-manager:1.1.3` ausführen oder `TROVIS-MANAGER-v1.1.3.tar` (AMD64) über den Image-Import in Docker oder `docker load -i TROVIS-MANAGER-v1.1.3.tar` laden. `compose.yaml` und `.env.example` im Projektordner ablegen, für das fertige Image `build: .` aus der Compose-Datei entfernen und den Eintrag `image:` auf den Tag des Images einstellen. `.env.example` nach `.env` kopieren. `TROVIS_PUBLIC_URL` auf die tatsächliche Browseradresse (z. B. `http://192.168.1.10:8791`) einstellen. `TROVIS_USER` legt den Benutzernamen fest.
 2. In `.env` unter `TROVIS_PASSWORD` ein eigenes starkes Passwort eintragen. Die Datei mit `chmod 600 .env` schützen. Compose übergibt die Zugangsdaten über Umgebungsvariablen, auch für den Betrieb auf NAS-Systemen. Der Dienst unterstützt weiterhin `TROVIS_PASSWORD_FILE` für Installationen mit Passwortdatei.
 3. Der Compose-Container läuft mit UID/GID `1000:1000`. Dieser Benutzer benötigt Lese- und Schreibrechte im eingebundenen Projektordner sowie auf einer vorhandenen Datenbank. Bei Bedarf den Eintrag `user:` an die lokale UID/GID anpassen. Bei einer Migration vom bisherigen benannten Volume die vorhandene Datenbank bei gestopptem Dienst in den eingebundenen Ordner kopieren.
 4. Für den Build aus dem Quellcode `docker compose up -d --build` oder für ein importiertes Image `docker compose up -d` ausführen. Die konfigurierte Adresse im Browser öffnen und sich auf der zweisprachigen TROVIS-MANAGER-Anmeldeseite mit Benutzername und Passwort anmelden.
@@ -120,7 +118,7 @@ TROVIS 5573-1 mit Firmware 3.08–3.11 und TROVIS 5573 mit Firmware 2.10–2.19,
 
 Unter **Übersicht → Gerätewerte → Auswählen** legst du fest, welche Werte angezeigt werden. Unter **Werte oberhalb des Diagramms** kannst du vier ausgewählte Werte frei anordnen. Die Auswahl und Reihenfolge werden für die Verbindung gespeichert. Alle angezeigten Werte führen ihre Registerreferenz. Schreibbare Werte lassen sich direkt aus der Anzeige bearbeiten. Der Stellwert Rk1 (HR40107) ist standardmäßig als Gerätewert ausgewählt und wird in Prozent aufgezeichnet. Mit dem Pfeil neben **Auswählen** klappst du die Gerätewerte nach rechts ein. Über die verbleibende Leiste **Gerätewerte** öffnest du sie wieder.
 
-Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
+Die Übersicht zeigt standardmäßig Außen-, Vorlauf-, Rücklauf-, Raum- und Speichertemperatur, Sollwerte, Pumpenausgänge und Sammelstörung. Die Zeitfenster betragen 6, 24 und 48 Stunden. Über die Legende aktivierst du ausgewählte Mess- und Sollwerte sowie Pumpenausgänge. Die App speichert die Auswahl der sichtbaren Kurven pro Verbindungsprofil. Unterschiedliche Einheiten haben eigene Skalen. Pumpen erscheinen als Ein/Aus-Spuren. Der Verlauf neuer Messreihen beginnt mit der Erfassung. Temperaturwerte unter −60 °C oder über 160 °C bilden Lücken im Verlauf.
 
 Unter **Übersicht → Kurvenstile** kannst du je Messreihe eine Farbe und ein Linienmuster wählen. **Standard** setzt die gewählte Kurve auf ihren Standardstil zurück. Änderungen werden für die aktuelle Verbindung gespeichert. Feine Rasterlinien passen sich der Achsenskalierung an. Beim Überfahren des Diagramms mit dem Mauszeiger erscheinen Zeitpunkt und gespeicherte Werte der sichtbaren Kurven am nächstgelegenen Messpunkt. Auf Touchscreens öffnet ein Tipp ins Diagramm die Wertebox. Ein Tipp außerhalb schließt sie.
 
@@ -149,6 +147,8 @@ Unter **Wartung → Regler → Stationsadresse ändern** liest die App zunächst
 1. **Konfiguration → Auslesen und Sicherung erstellen** liest den Modbus-Katalog des gewählten Profils frisch vom Regler und sichert die Geräteauswahl, die vier Kopfzeilenwerte mit ihrer Reihenfolge, Kurvenfarben und Linienmuster. Nach Abschluss **JSON herunterladen** wählen und die `.trovis-config.json` ablegen.
 2. Unter **Konfiguration wiederherstellen** die JSON-Datei auswählen und mit dem aktuellen Stand vergleichen. Die Vorschau zeigt auch, ob die Einstellungen der Übersicht aus der Datei übernommen werden. Nach Bestätigung speichert die App den aktuellen Stand, schreibt freigegebene Reglerwerte und liest sie zur Kontrolle zurück. Weicht allein die Übersicht ab, kannst du sie mit **Übersicht wiederherstellen** übernehmen. Ältere kompatible JSON-Dateien können weiterhin für die Reglerwerte verwendet werden.
 3. Unter **TROVIS-VIEW Konfigurationsdateien** kannst du `.tro_55xx` archivieren und unverändert herunterladen. Die App kann die zugeordneten Einstellungen mit dem Regler vergleichen. Das vollständige Herstellerabbild lässt sich aus der Originaldatei mit TROVIS-VIEW wiederherstellen.
+
+Für jede gespeicherte Datei kannst du in der Liste einen Kommentar hinzufügen, bearbeiten oder leeren und die Datei nach Bestätigung löschen. Öffne oder schließe die Vergleichsvorschau über **Vergleichsergebnis**.
 
 Der [Konfigurationsumfang](COVERAGE.md) dokumentiert, welche Daten die App liest, direkt einspielt und als Originaldatei archiviert.
 

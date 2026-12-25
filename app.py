@@ -246,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, app.set_device_selection(payload))
             if path.path == "/api/curve-style":
                 return self.reply(200, app.set_curve_style(payload))
+            if path.path == "/api/curve-visibility":
+                return self.reply(200, app.set_curve_visibility(payload))
             actions = {
                 "/api/calendars/read": "calendar-read",
                 "/api/station/prepare": "station-prepare",

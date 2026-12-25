@@ -391,6 +391,23 @@ class Service:
             self._save_display_setting("curve_styles", overrides)
             return {"style": style}
 
+    def set_curve_visibility(self, payload):
+        with self.lock, self.db:
+            self._check_expected_profile(payload, required=True)
+            point, enabled = payload.get("point"), payload.get("enabled")
+            options = self._selectable_values()
+            if (
+                type(enabled) is not bool
+                or not isinstance(point, str)
+                or point not in options
+                or chart_unit(options[point]) is None
+            ):
+                raise ValueError("INVALID_CURVE_VISIBILITY")
+            visibility = self._display_setting("curve_visibility", {})
+            visibility[point] = enabled
+            self._save_display_setting("curve_visibility", visibility)
+            return {"enabled": enabled}
+
     def dashboard(self, options=None):
         if options is None:
             options = self._selectable_values()
@@ -564,7 +581,7 @@ class Service:
                         "DELETE FROM app_state WHERE key LIKE 'jobs_cleared/%' "
                         "OR key LIKE 'device_values/%' OR key LIKE 'site_alias/%' "
                         "OR key LIKE 'calendar_comments/%' OR key LIKE 'curve_styles/%' "
-                        "OR key LIKE 'top_device_values/%'"
+                        "OR key LIKE 'top_device_values/%' OR key LIKE 'curve_visibility/%'"
                     )
                 self.db.execute(
                     "INSERT OR REPLACE INTO app_state(key,value) VALUES ('last_reset',?)",
@@ -643,6 +660,7 @@ class Service:
                 ],
                 topDevicePoints=dashboard["topDevicePoints"],
                 seriesStyles=dashboard["seriesStyles"],
+                curveVisibility=self._display_setting("curve_visibility", {}),
                 parameterChoices=self.configuration.catalog.get("choices", {}),
                 stationAddress=values.get(STATION_POINT, {}).get("v"),
                 points=[

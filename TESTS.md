@@ -1,5 +1,10 @@
 # Testprotokoll
 
+## Version 1.1.3 · 25. Dezember 2026
+
+- Alle 71 Python-Tests einschließlich der beiden Modbus-Proxy-Integrationen bestanden. Die Tests prüften auch das Speichern von Kommentaren, das einzelne Löschen von Sicherungen und Archiven sowie die pro Verbindungsprofil gespeicherte Kurvenauswahl nach einem Neustart.
+- Der vollständige Chrome-Simulatortest bestand. Zusätzlich wurden das Auf- und Zuklappen des Reglervergleichs, TROVIS-VIEW-Archive bei 390 Pixeln und die Kurvenauswahl beim Abmelden und erneuten Einloggen geprüft.
+
 ## Version 1.1.2 · 24. Dezember 2026
 
 - 26 gezielte Python-Tests prüften das Auslesen der Gerätewerte in beiden Profilen, die Umrechnung und das Schreiben von HR40118 am Simulator sowie die Modbus-Transporte einschließlich beider Proxy-Integrationen.

@@ -35,6 +35,7 @@ const dictionaries = {
   curveOrange: ['Orange', 'Orange'],
   curveGrey: ['Grau', 'Gray'],
   INVALID_CURVE_STYLE: ['Farbe oder Linienmuster für diese Messreihe ungültig.', 'Invalid color or line pattern for this series.'],
+  INVALID_CURVE_VISIBILITY: ['Die Kurvenauswahl konnte nicht gespeichert werden.', 'Could not save the selected chart series.'],
   unitlessChart: ['Ohne Einheit', 'Unitless'],
   controllerValues: ['Reglerwerte', 'Controller values'],
   deviceValues: ['Gerätewerte', 'Device readings'],
@@ -441,8 +442,9 @@ let drafts = new Map(),
   parameterReadBusy = false;
 const parameterGroupOpen = new Map();
 const defaultChartSeries = new Set(['sensor.vf1', 'heating.flow.target', 'sensor.ruef1']);
-const chartVisibility = new Map();
-const seriesEnabled = id => chartVisibility.get(id) ?? defaultChartSeries.has(id);
+let pendingCurveVisibility = new Map();
+const seriesEnabled = id => pendingCurveVisibility.get(id)?.enabled ??
+  state?.curveVisibility?.[id] ?? defaultChartSeries.has(id);
 const el = (tag, cls, value) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -624,7 +626,8 @@ function presentState(s) {
   const next = JSON.stringify([s.mode, s.profile?.host, s.profile?.port, s.profile?.unit, s.profile?.controller]);
   const reset = state && state.dataReset?.id !== s.dataReset?.id ? s.dataReset : null;
   const changedConnection = profileKey !== next;
-  const stylesChanged = JSON.stringify(state?.seriesStyles) !== JSON.stringify(s.seriesStyles);
+  const chartChanged = JSON.stringify([state?.seriesStyles, state?.curveVisibility]) !==
+    JSON.stringify([s.seriesStyles, s.curveVisibility]);
   if (!changedConnection && !reset && !s.parameterPoints && state?.parameterPoints) {
     s.parameterPoints = state.parameterPoints;
     s.parameterValues = state.parameterValues;
@@ -645,7 +648,7 @@ function presentState(s) {
     lastHistory = 0;
     paramKey = '';
     snapKey = '';
-    chartVisibility.clear();
+    if (changedConnection || reset?.scope === 'all') pendingCurveVisibility = new Map();
     if (reset) {
       if (reset.scope === 'all') {
         profileDirty = false;
@@ -662,7 +665,7 @@ function presentState(s) {
     window.dispatchEvent(new Event('trovis-profile-changed'));
   }
   renderState();
-  if (changedConnection || reset || stylesChanged) drawChart();
+  if (changedConnection || reset || chartChanged) drawChart();
 }
 async function refresh() {
   if (refreshing || interfaceClosed) return;
@@ -851,6 +854,7 @@ async function submitProfile(e) {
   };
   for (const k of ['port', 'unit', 'timeout']) body[k] = Number(byId(k).value);
   try {
+    await curveSave;
     await api('/api/profile', body);
     profileDirty = false;
     await refresh();
@@ -894,6 +898,30 @@ function paintCurveSwatch(swatch, color, pattern) {
 
 let curvePickerKey = '';
 let curveSave = Promise.resolve();
+
+function toggleCurveVisibility(point) {
+  const pending = pendingCurveVisibility;
+  const change = {point, enabled: !seriesEnabled(point), expectedProfile: configTarget()};
+  pending.set(point, change);
+  drawChart();
+  curveSave = curveSave.then(async () => {
+    if (pending !== pendingCurveVisibility || pending.get(point) !== change) return;
+    try {
+      const {enabled} = await api('/api/curve-visibility', change);
+      if (pending !== pendingCurveVisibility) return;
+      // A refresh begun before this save may still carry the previous visibility.
+      stateEpoch++;
+      state.curveVisibility = {...state.curveVisibility, [point]: enabled};
+    } catch (error) {
+      if (pending === pendingCurveVisibility) notice(error.message, true);
+    } finally {
+      if (pending === pendingCurveVisibility && pending.get(point) === change) {
+        pending.delete(point);
+        if (seriesEnabled(point) !== change.enabled) drawChart();
+      }
+    }
+  });
+}
 
 function saveCurveStyle(style) {
   const profile = profileKey;
@@ -997,10 +1025,7 @@ function renderLegend(lines) {
       swatch.setAttribute('aria-hidden', 'true');
       const short = shortSeriesNames[point.id]?.[language === 'en' ? 1 : 0];
       button.append(swatch, el('span', 'series-label', short || label(point)));
-      button.onclick = () => {
-        chartVisibility.set(point.id, !seriesEnabled(point.id));
-        drawChart();
-      };
+      button.onclick = () => toggleCurveVisibility(point.id);
       return button;
     }));
     legendKey = signature;
@@ -3339,6 +3364,7 @@ byId('confirmReset').onclick = async () => {
   controls.forEach(control => { control.disabled = true; });
   dialogError('resetError');
   try {
+    await curveSave;
     await api('/api/data/reset', {scope, confirmed:true});
     stateEpoch++;
     historyEpoch++;
@@ -3367,6 +3393,7 @@ function closeInterface(stopped) {
 
 byId('logout').onclick = async () => {
   try {
+    await curveSave;
     await api('/api/logout', {});
     location.replace('/login');
   } catch (error) { notice(error.message, true); }
